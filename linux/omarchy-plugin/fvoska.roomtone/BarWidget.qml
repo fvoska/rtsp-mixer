@@ -58,7 +58,9 @@ BarWidget {
 
   function openApp() {
     root.close()
-    root.bar.run("hyprctl dispatch focuswindow class:tech.voska.rtsp_mixer | grep -q ok || gtk-launch roomtone")
+    // Omarchy's own helper: focuses the window by class (in whichever
+    // dispatch syntax this Hyprland speaks) and launches only if there's none.
+    root.bar.run("omarchy-launch-or-focus tech.voska.rtsp_mixer 'gtk-launch roomtone'")
   }
 
   onPopupOpenChanged: if (popupOpen) poll()
