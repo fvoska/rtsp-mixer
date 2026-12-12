@@ -1,5 +1,7 @@
 #include "my_application.h"
 
+#include <cstring>
+
 #include <flutter_linux/flutter_linux.h>
 #ifdef GDK_WINDOWING_X11
 #include <gdk/gdkx.h>
@@ -17,6 +19,18 @@ G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
 // Called when first Flutter frame received.
 static void first_frame_cb(MyApplication* self, FlView* view) {
   gtk_widget_show(gtk_widget_get_toplevel(GTK_WIDGET(view)));
+}
+
+// Whether XDG_CURRENT_DESKTOP names a tiling compositor.
+static gboolean is_tiling_desktop() {
+  const gchar* desktop = g_getenv("XDG_CURRENT_DESKTOP");
+  if (desktop == nullptr) return FALSE;
+  g_autofree gchar* lower = g_ascii_strdown(desktop, -1);
+  const gchar* tiling[] = {"hyprland", "sway", "niri", "river", nullptr};
+  for (int i = 0; tiling[i] != nullptr; i++) {
+    if (strstr(lower, tiling[i]) != nullptr) return TRUE;
+  }
+  return FALSE;
 }
 
 // Implements GApplication::activate.
@@ -42,7 +56,13 @@ static void my_application_activate(GApplication* application) {
     }
   }
 #endif
-  if (use_header_bar) {
+  // Tiling Wayland compositors (Hyprland on Omarchy, sway, niri, river) draw
+  // no window decorations and their users expect none, but GTK would draw
+  // its own title bar. Skip it there; the title still names the window.
+  if (is_tiling_desktop()) {
+    gtk_window_set_title(window, "Roomtone");
+    gtk_window_set_decorated(window, FALSE);
+  } else if (use_header_bar) {
     GtkHeaderBar* header_bar = GTK_HEADER_BAR(gtk_header_bar_new());
     gtk_widget_show(GTK_WIDGET(header_bar));
     gtk_header_bar_set_title(header_bar, "Roomtone");
