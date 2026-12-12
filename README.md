@@ -93,7 +93,8 @@ See sound without turning the volume up.
 ## Platforms
 
 - **Android** — the primary, fully-supported target. Streaming, background operation, and overnight reliability are all built and tested here.
-- **macOS / Windows / Linux** — desktop scaffolds exist in the repo and are useful for development, but Android is where the app is meant to run.
+- **Linux** (built and tested on Omarchy / Arch + Hyprland) — each release ships `rtsp-mixer-<version>-linux-x64.tar.gz`. It uses the system mpv, so install that first (`sudo pacman -S mpv` on Arch), then extract the tarball and run `./install.sh`: Roomtone goes to `~/.local/share/roomtone` and shows up in the app launcher. While monitoring, it holds a systemd-logind lock that stops the machine from sleeping or idle-suspending. The Unifi API key and any camera URLs that can carry credentials are stored in the desktop keyring (via `secret-tool`); all other settings and session history go to `~/.config/roomtone/`. Unifi streams play over plain RTSP on Linux, because the system FFmpeg can't complete the TLS handshake with the console's RTSPS endpoint.
+- **macOS / Windows** — desktop builds exist and are useful for development, but Android is where the app is meant to run.
 - **Web** — **not supported for streaming**. Browsers cannot play RTSP directly, so there is no web monitor.
 
 Built with **Flutter / Dart** and **media_kit** (libmpv/FFmpeg) for the RTSP audio pipeline.
