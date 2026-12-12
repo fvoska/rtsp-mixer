@@ -31,10 +31,18 @@ class LocalNotificationsManager {
         appUserModelId: 'tech.voska.rtsp_mixer',
         guid: '9b5e3f8a-7c4d-4a2e-bf91-8d6c5e4f3a2b',
       );
+      // Linux: the plugin throws "Linux settings must be set" without these.
+      // The icon is the `roomtone` theme icon that linux/packaging/install.sh
+      // registers; if it's missing the daemon just shows no icon.
+      final linuxInit = LinuxInitializationSettings(
+        defaultActionName: 'Open Roomtone',
+        defaultIcon: ThemeLinuxIcon('roomtone'),
+      );
       await _plugin.initialize(
-        settings: const InitializationSettings(
+        settings: InitializationSettings(
           android: androidInit,
           windows: windowsInit,
+          linux: linuxInit,
         ),
       );
       const channel = AndroidNotificationChannel(
@@ -91,6 +99,11 @@ class LocalNotificationsManager {
         notificationDetails: const NotificationDetails(
           android: details,
           windows: windowsDetails,
+          // Critical: notification daemons (mako on Omarchy) keep it on screen
+          // until dismissed instead of timing it out.
+          linux: LinuxNotificationDetails(
+            urgency: LinuxNotificationUrgency.critical,
+          ),
         ),
       );
     } catch (e) {
