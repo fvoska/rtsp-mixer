@@ -19,5 +19,7 @@ cp "$ROOT/linux/packaging/roomtone.desktop" \
    "$ROOT/linux/packaging/install.sh" \
    "$ROOT/linux/packaging/roomtone.png" \
    "$ROOT/linux/packaging/INSTALL.md" "$STAGE/$NAME/"
+mkdir -p "$STAGE/$NAME/omarchy-plugin"
+cp -r "$ROOT/linux/omarchy-plugin/fvoska.roomtone" "$STAGE/$NAME/omarchy-plugin/"
 tar -C "$STAGE" -czf "$ROOT/$NAME.tar.gz" "$NAME"
 echo "$ROOT/$NAME.tar.gz"

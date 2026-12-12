@@ -28,3 +28,24 @@ if [ -f "$DATA/icons/hicolor/index.theme" ] && command -v gtk-update-icon-cache 
 fi
 
 echo "Installed Roomtone to $DEST"
+
+# Omarchy: install the bar widget (linux/omarchy-plugin) and put it on the bar.
+PLUGIN_SRC="$SRC/omarchy-plugin/fvoska.roomtone"
+PLUGINS="${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/plugins"
+if [ -d "$PLUGIN_SRC" ] && command -v omarchy >/dev/null && [ -d "$(dirname "$PLUGINS")" ]; then
+  if [ -L "$PLUGINS/fvoska.roomtone" ]; then
+    # A developer's symlink into a checkout: leave it pointing where it does.
+    echo "Bar widget is a symlink ($(readlink "$PLUGINS/fvoska.roomtone")), leaving it"
+  else
+    mkdir -p "$PLUGINS"
+    rm -rf "$PLUGINS/fvoska.roomtone"
+    cp -r "$PLUGIN_SRC" "$PLUGINS/fvoska.roomtone"
+    rm -rf "$PLUGINS/fvoska.roomtone/tests"
+    echo "Installed the Roomtone bar widget to $PLUGINS/fvoska.roomtone"
+  fi
+  omarchy-shell shell reloadPlugins >/dev/null 2>&1 || true
+  sleep 1
+  omarchy bar put fvoska.roomtone --section right >/dev/null 2>&1 \
+    && echo "Roomtone is on the bar" \
+    || echo "Add it to the bar with: omarchy bar put fvoska.roomtone --section right"
+fi
