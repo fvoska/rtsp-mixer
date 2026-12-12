@@ -19,7 +19,10 @@ void main() {
 
     test('tolerates newHost pasted with a scheme prefix', () {
       expect(
-        replaceUrlHost('rtsps://10.0.0.5:7441/abc?enableSrtp', 'https://100.64.0.9'),
+        replaceUrlHost(
+          'rtsps://10.0.0.5:7441/abc?enableSrtp',
+          'https://100.64.0.9',
+        ),
         'rtsps://100.64.0.9:7441/abc?enableSrtp',
       );
       expect(
@@ -37,7 +40,10 @@ void main() {
 
     test('tolerates newHost with scheme prefix AND trailing slash', () {
       expect(
-        replaceUrlHost('rtsps://10.0.0.5:7441/abc?enableSrtp', 'https://100.64.0.9/'),
+        replaceUrlHost(
+          'rtsps://10.0.0.5:7441/abc?enableSrtp',
+          'https://100.64.0.9/',
+        ),
         'rtsps://100.64.0.9:7441/abc?enableSrtp',
       );
     });
@@ -50,8 +56,10 @@ void main() {
     });
 
     test('returns the original URL unchanged when URL parsing fails', () {
-      expect(replaceUrlHost('not a url at all %%%', '100.64.0.9'),
-          'not a url at all %%%');
+      expect(
+        replaceUrlHost('not a url at all %%%', '100.64.0.9'),
+        'not a url at all %%%',
+      );
       expect(replaceUrlHost('', '100.64.0.9'), '');
     });
 
@@ -72,7 +80,10 @@ void main() {
 
     test('works with hostname (Tailscale MagicDNS) as newHost', () {
       expect(
-        replaceUrlHost('rtsps://10.0.0.5:7441/abc?enableSrtp', 'nvr.tailnet.ts.net'),
+        replaceUrlHost(
+          'rtsps://10.0.0.5:7441/abc?enableSrtp',
+          'nvr.tailnet.ts.net',
+        ),
         'rtsps://nvr.tailnet.ts.net:7441/abc?enableSrtp',
       );
     });
@@ -86,14 +97,11 @@ void main() {
     };
 
     test('points every URL at the console host (Tailscale hostname)', () {
-      expect(
-        rewriteStreamUrlHosts(apiUrls, 'udm-pro.tail084b7.ts.net'),
-        {
-          'low': 'rtsps://udm-pro.tail084b7.ts.net:7441/aaa?enableSrtp',
-          'medium': 'rtsps://udm-pro.tail084b7.ts.net:7441/bbb?enableSrtp',
-          'high': 'rtsps://udm-pro.tail084b7.ts.net:7441/ccc?enableSrtp',
-        },
-      );
+      expect(rewriteStreamUrlHosts(apiUrls, 'udm-pro.tail084b7.ts.net'), {
+        'low': 'rtsps://udm-pro.tail084b7.ts.net:7441/aaa?enableSrtp',
+        'medium': 'rtsps://udm-pro.tail084b7.ts.net:7441/bbb?enableSrtp',
+        'high': 'rtsps://udm-pro.tail084b7.ts.net:7441/ccc?enableSrtp',
+      });
     });
 
     test('is a no-op when the console host matches the embedded IP', () {
@@ -108,21 +116,46 @@ void main() {
 
     test('leaves unparseable URLs untouched, rewrites the rest', () {
       expect(
-        rewriteStreamUrlHosts(
-          {'low': 'not a url %%%', 'high': 'rtsp://192.168.1.1:7447/ccc'},
-          'nvr.tailnet.ts.net',
-        ),
-        {
+        rewriteStreamUrlHosts({
           'low': 'not a url %%%',
-          'high': 'rtsp://nvr.tailnet.ts.net:7447/ccc',
-        },
+          'high': 'rtsp://192.168.1.1:7447/ccc',
+        }, 'nvr.tailnet.ts.net'),
+        {'low': 'not a url %%%', 'high': 'rtsp://nvr.tailnet.ts.net:7447/ccc'},
       );
     });
 
     test('never throws on garbage input', () {
-      expect(() => rewriteStreamUrlHosts({'x': '::::'}, ':::'),
-          returnsNormally);
+      expect(
+        () => rewriteStreamUrlHosts({'x': '::::'}, ':::'),
+        returnsNormally,
+      );
       expect(() => rewriteStreamUrlHosts(const {}, 'host'), returnsNormally);
+    });
+  });
+
+  group('resolveStreamUrl', () {
+    const rtsps = 'rtsps://192.168.1.1:7441/abc?enableSrtp';
+    const rtsp = 'rtsp://192.168.1.1:7447/abc';
+
+    test('keeps RTSPS when the setting is off and the platform allows TLS', () {
+      expect(resolveStreamUrl(rtsps, useRtsp: false, forcePlain: false), rtsps);
+    });
+
+    test('uses plain RTSP when the setting is on', () {
+      expect(resolveStreamUrl(rtsps, useRtsp: true, forcePlain: false), rtsp);
+    });
+
+    test('forces plain RTSP on platforms whose TLS fails with Unifi', () {
+      expect(resolveStreamUrl(rtsps, useRtsp: false, forcePlain: true), rtsp);
+    });
+
+    test('Linux and Windows force plain RTSP, others do not', () {
+      expect(platformForcesPlainRtsp(isWindows: true, isLinux: false), isTrue);
+      expect(platformForcesPlainRtsp(isWindows: false, isLinux: true), isTrue);
+      expect(
+        platformForcesPlainRtsp(isWindows: false, isLinux: false),
+        isFalse,
+      );
     });
   });
 }

@@ -5,16 +5,18 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 /// Constructs unencrypted RTSP URL for a Protect camera.
 /// Port 7447 is Unifi Protect's RTSP port (must be enabled per-camera).
 String rtspUrl(String nvrHost, String cameraId) {
-  final host =
-      nvrHost.endsWith('/') ? nvrHost.substring(0, nvrHost.length - 1) : nvrHost;
+  final host = nvrHost.endsWith('/')
+      ? nvrHost.substring(0, nvrHost.length - 1)
+      : nvrHost;
   return 'rtsp://$host:7447/$cameraId';
 }
 
 /// Constructs encrypted RTSPS URL for a Protect camera.
 /// Port 7441 is Unifi Protect's RTSPS port with SRTP.
 String rtspsUrl(String nvrHost, String cameraId) {
-  final host =
-      nvrHost.endsWith('/') ? nvrHost.substring(0, nvrHost.length - 1) : nvrHost;
+  final host = nvrHost.endsWith('/')
+      ? nvrHost.substring(0, nvrHost.length - 1)
+      : nvrHost;
   return 'rtsps://$host:7441/$cameraId?enableSrtp';
 }
 
@@ -33,7 +35,9 @@ String replaceUrlHost(String url, String newHost) {
   try {
     var host = newHost.trim();
     // Strip a pasted scheme prefix like "https://" or "rtsp://".
-    final schemeMatch = RegExp(r'^[a-zA-Z][a-zA-Z0-9+.\-]*://').firstMatch(host);
+    final schemeMatch = RegExp(
+      r'^[a-zA-Z][a-zA-Z0-9+.\-]*://',
+    ).firstMatch(host);
     if (schemeMatch != null) host = host.substring(schemeMatch.end);
     // Strip trailing slashes.
     while (host.endsWith('/')) {
@@ -83,17 +87,44 @@ String rtspsToRtsp(String rtspsUrl) {
   return url;
 }
 
+/// Whether this platform must use plain RTSP for Unifi streams, whatever the
+/// user's setting.
+///
+/// Unifi Protect's RTSPS endpoint drops the TLS handshake for some TLS
+/// backends, and there is no stream without TLS working:
+/// - Windows: the prebuilt media_kit libmpv uses mbedtls, which fails the
+///   handshake (Unifi closes the socket mid-handshake —
+///   `MBEDTLS_ERR_NET_SEND_FAILED` / `-0x4e`).
+/// - Linux: media_kit uses the SYSTEM libmpv/FFmpeg. On Arch (Omarchy) that
+///   FFmpeg uses GnuTLS: mpv 0.42 verifies certificates by default
+///   (`tls-verify=yes`) and rejects the console's self-signed cert, and with
+///   verification off GnuTLS still fails ("The specified session has been
+///   invalidated"). Plain RTSP on 7447 plays fine (verified with mpv CLI).
+///
+/// Android and macOS use OpenSSL / SecureTransport and don't hit this. The
+/// LAN-only constraint means dropping encryption costs nothing.
+bool platformForcesPlainRtsp({
+  required bool isWindows,
+  required bool isLinux,
+}) => isWindows || isLinux;
+
+bool _forcePlainRtsp() =>
+    !kIsWeb &&
+    platformForcesPlainRtsp(
+      isWindows: Platform.isWindows,
+      isLinux: Platform.isLinux,
+    );
+
 /// Returns the appropriate URL based on the useRtsp setting.
 ///
-/// On Windows we always force plain RTSP regardless of the setting: the
-/// prebuilt media_kit libmpv ships with mbedtls as its TLS backend, and
-/// mbedtls cannot negotiate a handshake with Unifi Protect's RTSPS
-/// endpoint (Unifi closes the socket mid-handshake — see
-/// `MBEDTLS_ERR_NET_SEND_FAILED` / `-0x4e`). Android and macOS builds use
-/// OpenSSL / SecureTransport and don't hit this. LAN-only constraint means
-/// dropping encryption costs nothing.
-bool _forcePlainRtsp() => !kIsWeb && Platform.isWindows;
-
-String resolveStreamUrl(String rtspsUrl, {required bool useRtsp}) {
-  return (useRtsp || _forcePlainRtsp()) ? rtspsToRtsp(rtspsUrl) : rtspsUrl;
+/// [forcePlain] overrides the platform check (tests); see
+/// [platformForcesPlainRtsp].
+String resolveStreamUrl(
+  String rtspsUrl, {
+  required bool useRtsp,
+  bool? forcePlain,
+}) {
+  return (useRtsp || (forcePlain ?? _forcePlainRtsp()))
+      ? rtspsToRtsp(rtspsUrl)
+      : rtspsUrl;
 }
