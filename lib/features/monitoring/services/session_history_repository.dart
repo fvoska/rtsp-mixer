@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:path_provider/path_provider.dart';
 
 import '../../../core/logging/app_logger.dart';
+import '../../../core/storage/linux_storage.dart';
 import '../models/session.dart';
 
 /// Persists session history to `<appDocumentsDir>/sessions.json`.
@@ -100,6 +101,13 @@ class SessionHistoryRepository {
   }
 
   Future<File> _file() async {
+    // Linux keeps app state in ~/.config/roomtone (XDG), not ~/Documents.
+    // Not under `flutter test` (CI runs on Linux): never touch the real one.
+    if (Platform.isLinux && !Platform.environment.containsKey('FLUTTER_TEST')) {
+      final dir = linuxConfigDirectory();
+      await dir.create(recursive: true);
+      return File('${dir.path}/$_filename');
+    }
     final dir = await getApplicationDocumentsDirectory();
     return File('${dir.path}${Platform.pathSeparator}$_filename');
   }

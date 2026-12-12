@@ -93,7 +93,65 @@ See sound without turning the volume up.
 ## Platforms
 
 - **Android** — the primary, fully-supported target. Streaming, background operation, and overnight reliability are all built and tested here.
-- **macOS / Windows / Linux** — desktop scaffolds exist in the repo and are useful for development, but Android is where the app is meant to run.
+- **Linux** — built and tested on Omarchy (Arch + Hyprland). Each release ships a tarball; see [Install on Linux](#install-on-linux).
+- **macOS / Windows** — desktop builds exist and are useful for development, but Android is where the app is meant to run.
 - **Web** — **not supported for streaming**. Browsers cannot play RTSP directly, so there is no web monitor.
 
 Built with **Flutter / Dart** and **media_kit** (libmpv/FFmpeg) for the RTSP audio pipeline.
+
+## Install on Linux
+
+Built and tested on [Omarchy](https://omarchy.org) (Arch + Hyprland); any x86-64 desktop with systemd and a Secret Service keyring (GNOME Keyring, or KWallet with Secret Service enabled) should work.
+
+**1. Install mpv.** Roomtone plays streams through the system's libmpv instead of bundling its own:
+
+```bash
+sudo pacman -S mpv            # Arch / Omarchy
+sudo apt install libmpv2      # Debian / Ubuntu
+```
+
+**2. Download and install** `rtsp-mixer-<version>-linux-x64.tar.gz` from the [latest release](https://github.com/fvoska/rtsp-mixer/releases/latest):
+
+```bash
+tar -xzf rtsp-mixer-*-linux-x64.tar.gz
+cd rtsp-mixer-*-linux-x64
+./install.sh
+```
+
+Roomtone is installed for your user only (no sudo) to `~/.local/share/roomtone`, and shows up in the app launcher (on Omarchy: <kbd>Super</kbd> + <kbd>Space</kbd>, type "Roomtone").
+
+**On Omarchy**, `install.sh` also adds a **Roomtone widget to the bar**: a baby-face icon that is dimmed when Roomtone isn't monitoring, normal while every camera is live, and turns the bar's urgent colour when one is reconnecting or failed. Click it for a card listing each monitored camera with its status, a volume slider (right-click or the speaker button mutes) and a live level meter, plus an "Open Roomtone" button. The widget talks to the running app over a private socket (`$XDG_RUNTIME_DIR/roomtone/control.sock`, readable only by your user); its source is in [`linux/omarchy-plugin/`](linux/omarchy-plugin/fvoska.roomtone). Developing it: symlink that folder to `~/.config/omarchy/plugins/fvoska.roomtone` and saving a file reloads it on the bar (`install.sh` leaves such a symlink alone).
+
+**Updating:** when the in-app banner offers a new version, download the new tarball and run its `./install.sh` again. It replaces the app and keeps your login and settings.
+
+**Build from source** instead (needs Flutter 3.47.5, plus `clang`, `ninja`, `cmake`, `gtk3` and `mpv`):
+
+```bash
+flutter build linux --release
+linux/packaging/package.sh dev    # writes rtsp-mixer-dev-linux-x64.tar.gz
+tar -xzf rtsp-mixer-dev-linux-x64.tar.gz && rtsp-mixer-dev-linux-x64/install.sh
+```
+
+**What it does on Linux**
+
+- While monitoring, Roomtone holds a systemd-logind lock so the machine doesn't sleep or idle-suspend (`systemd-inhibit --list` shows it). The lock goes away when you stop, or if the app exits for any reason.
+- The UniFi API key, and any camera URLs that can contain passwords or tokens, are kept in your desktop keyring (`secret-tool search application roomtone`). Everything else (console address, settings, camera selection, session history) is in `~/.config/roomtone/`.
+- UniFi streams play over plain RTSP (port 7447): the system FFmpeg can't complete the TLS handshake with the console's RTSPS endpoint. On a home LAN that costs nothing.
+- On tiling compositors (Hyprland, sway, niri, river) the window has no title bar, like other apps there.
+
+**Uninstall**
+
+```bash
+rm -rf ~/.local/share/roomtone \
+       ~/.local/share/applications/roomtone.desktop \
+       ~/.local/share/icons/hicolor/512x512/apps/roomtone.png
+rm -rf ~/.config/roomtone                 # settings and session history
+secret-tool clear application roomtone    # saved API key and camera secrets
+rm -rf ~/.config/omarchy/plugins/fvoska.roomtone   # the Omarchy bar widget
+```
+
+**Troubleshooting**
+
+- *"warning: libmpv not found"* during install, or the app doesn't start: install mpv (step 1).
+- *You have to log in again after every start:* your keyring isn't reachable. Check that `secret-tool` is installed and a keyring is running and unlocked. Roomtone keeps working, but keeps the API key in memory only for that session.
+- The app log is at `/tmp/rtsp_mixer.log`, and in the app under the log tab.

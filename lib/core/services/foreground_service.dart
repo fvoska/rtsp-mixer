@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 
 import '../logging/app_logger.dart';
+import 'sleep_inhibitor.dart';
 
 /// Top-level callback entry point for the foreground service.
 /// Must be annotated to survive tree-shaking in release builds.
@@ -105,6 +106,10 @@ class ForegroundServiceManager {
     List<String> cameraNames, {
     String title = 'Listening',
   }) async {
+    // Linux desktop has no foreground service; what keeps it listening
+    // overnight is a logind sleep/idle inhibitor. No-op elsewhere, never
+    // throws.
+    await SleepInhibitor.instance.acquire();
     if (kIsWeb || !Platform.isAndroid) {
       appLog('FGS',
           'Foreground service unsupported on this platform — skipping start');
@@ -238,6 +243,7 @@ class ForegroundServiceManager {
   /// its notification flips to the host copy instead — stopping it would
   /// silently kill the nursery phone's stream.
   static Future<void> stop() async {
+    await SleepInhibitor.instance.release();
     if (kIsWeb || !Platform.isAndroid) return;
     _monitorActive = false;
     if (_hostActive) {

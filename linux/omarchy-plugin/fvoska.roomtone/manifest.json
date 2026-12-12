@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "fvoska.roomtone",
+  "name": "Roomtone",
+  "version": "0.1.0",
+  "author": "fvoska",
+  "description": "Roomtone baby monitor in the bar: which cameras are live, a volume slider and a level meter for each.",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "BarWidget.qml" },
+  "barWidget": {
+    "displayName": "Roomtone",
+    "description": "Roomtone baby monitor: camera status, volume and levels",
+    "category": "Media",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

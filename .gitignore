@@ -60,3 +60,4 @@ app.*.map.json
 .claude/gsd-file-manifest.json
 .claude/gsd-install-state.json
 .claude/gsd-migration-journal/
+/rtsp-mixer-*-linux-x64.tar.gz

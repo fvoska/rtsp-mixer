@@ -41,7 +41,7 @@ A baby monitor app that connects to Unifi Protect cameras, extracts audio from R
 |------------|---------|---------|-----|
 | dio | ^5.11+ | HTTP client for Protect API | Industry-standard Flutter HTTP client. Supports interceptors for auth token refresh, cookie management, and self-signed certificate handling (Unifi consoles use self-signed certs). |
 | web_socket_channel | ^3.0+ | WebSocket client for real-time events | Dart-native WebSocket implementation. Connects to Protect's `wss://` updates endpoint for smart detection events (baby crying). |
-| flutter_secure_storage | ^11.2+ | Credential storage | Stores Unifi Protect API key. On macOS without signing, falls back to in-memory storage (see memory note). |
+| flutter_secure_storage | ^11.2+ | Credential storage | Stores Unifi Protect API key. On macOS without signing, falls back to in-memory storage (see memory note). **Not used on Linux**: its Linux backend keeps every value in one keyring blob and lost the login on rewrite, so `LinuxStorageBackend` (`lib/core/storage/linux_storage.dart`) puts `api_key`/`manual_cameras`/`peer_cameras` in the keyring (one item each, via `secret-tool`) and everything else in `~/.config/roomtone/config.json`. Under `flutter test` Linux keeps the plugin so tests never touch the real config/keyring. |
 | Endpoint | Method | Purpose |
 |----------|--------|---------|
 | `/proxy/protect/integration/v1/cameras` | GET | List cameras (X-API-Key auth) |
