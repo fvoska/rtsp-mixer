@@ -42,3 +42,20 @@ logged in, streamed Fiona with a live PCM meter, sleep lock listed in
 **Left open**
 - The GTK header bar shows on Hyprland (cosmetic).
 - First real `build-linux` CI run happens on the next release.
+
+## Follow-up: Omarchy bar widget (design: docs/superpowers/specs/2026-12-12-omarchy-bar-widget-design.md)
+
+- App: `lib/features/desktop_control/` serves line-delimited JSON on
+  `$XDG_RUNTIME_DIR/roomtone/control.sock` (0700): `status`, `setVolume`,
+  `toggleMute` by camera id via the notifier's own paths. Verified against the
+  live app (Fiona: status, volume 100→60→100, levels 0–0.22, bad op rejected).
+- Widget: `linux/omarchy-plugin/fvoska.roomtone/` (BarWidget + PopupCard +
+  PanelSlider, Model.js with node tests). Symlinked into
+  `~/.config/omarchy/plugins/` on the dev machine and on the bar.
+- install.sh installs/puts it on the bar on Omarchy (leaves a dev symlink);
+  tarball carries it; CI runs the node tests.
+- Found while testing: `hyprctl dispatch focuswindow` fails on Hyprland 0.57's
+  Lua config → "Open Roomtone" now uses `omarchy-launch-or-focus`; and the
+  app is now single-instance (G_APPLICATION_DEFAULT_FLAGS + present existing
+  window), so a second launch can't double every stream.
+- AUR packaging deferred: `.planning/notes/2026-12-12-aur-package.md`.
