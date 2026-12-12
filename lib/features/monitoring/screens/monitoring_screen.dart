@@ -138,6 +138,20 @@ class _MonitoringScreenState extends ConsumerState<MonitoringScreen>
       } catch (e) {
         appLog('AUDIO_SERVICE', 'Failed to init audio handler: $e');
       }
+    } else if ((ref.read(cameraNotifierProvider).value?.selectedCameras ?? [])
+        .isEmpty) {
+      // Nothing to start: resume with a lost or empty camera selection.
+      // startMonitoring() bails out, so drop the resume signal too; otherwise
+      // the screen shows "Connecting…" forever and the next launch retries.
+      // Only for an empty selection: a start that failed for another reason
+      // (console unreachable at boot) must keep resuming.
+      appLog('UI', 'No cameras selected — clearing resume state');
+      try {
+        ref.read(authNotifierProvider.notifier).clearResumeFlag();
+        await ref.read(storageProvider).delete('was_monitoring');
+      } catch (e) {
+        appLog('UI', 'failed to clear resume state (continuing): $e');
+      }
     }
   }
 
