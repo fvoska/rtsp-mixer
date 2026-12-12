@@ -1,0 +1,21 @@
+{
+  "tooltip.off": "Roomtone isn't monitoring",
+  "tooltip.live": "Listening: %1",
+  "tooltip.problem": "Needs attention: %1",
+  "card.title": "Roomtone",
+  "card.live": "Listening",
+  "card.problem": { "one": "%1 camera needs attention", "other": "%1 cameras need attention" },
+  "card.notRunning": "Roomtone isn't running.",
+  "card.idle": "Roomtone is open but not monitoring. Pick cameras in the app to start.",
+  "card.open": "Open Roomtone",
+  "status.live": "Live",
+  "status.connecting": "Connecting…",
+  "status.reconnecting": "Reconnecting…",
+  "status.failed": "Failed",
+  "status.idle": "Idle",
+  "volume.muted": "Muted",
+  "volume.percent": "%1%",
+  "mute": "Mute %1",
+  "unmute": "Unmute %1",
+  "volume.label": "Volume for %1"
+}

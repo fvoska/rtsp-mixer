@@ -120,6 +120,8 @@ cd rtsp-mixer-*-linux-x64
 
 Roomtone is installed for your user only (no sudo) to `~/.local/share/roomtone`, and shows up in the app launcher (on Omarchy: <kbd>Super</kbd> + <kbd>Space</kbd>, type "Roomtone").
 
+**On Omarchy**, `install.sh` also adds a **Roomtone widget to the bar**: a baby-face icon that is dimmed when Roomtone isn't monitoring, normal while every camera is live, and turns the bar's urgent colour when one is reconnecting or failed. Click it for a card listing each monitored camera with its status, a volume slider (right-click or the speaker button mutes) and a live level meter, plus an "Open Roomtone" button. The widget talks to the running app over a private socket (`$XDG_RUNTIME_DIR/roomtone/control.sock`, readable only by your user); its source is in [`linux/omarchy-plugin/`](linux/omarchy-plugin/fvoska.roomtone). Developing it: symlink that folder to `~/.config/omarchy/plugins/fvoska.roomtone` and saving a file reloads it on the bar (`install.sh` leaves such a symlink alone).
+
 **Updating:** when the in-app banner offers a new version, download the new tarball and run its `./install.sh` again. It replaces the app and keeps your login and settings.
 
 **Build from source** instead (needs Flutter 3.47.5, plus `clang`, `ninja`, `cmake`, `gtk3` and `mpv`):
@@ -145,6 +147,7 @@ rm -rf ~/.local/share/roomtone \
        ~/.local/share/icons/hicolor/512x512/apps/roomtone.png
 rm -rf ~/.config/roomtone                 # settings and session history
 secret-tool clear application roomtone    # saved API key and camera secrets
+rm -rf ~/.config/omarchy/plugins/fvoska.roomtone   # the Omarchy bar widget
 ```
 
 **Troubleshooting**
