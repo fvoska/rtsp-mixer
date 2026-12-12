@@ -102,6 +102,7 @@ class StorageService {
     try {
       await _storage.delete(key: key);
     } catch (e) {
+      appLog('STORAGE', 'Secure delete failed, switching to in-memory fallback: $e');
       _useFallback = true;
       _fallback.remove(key);
     }
@@ -115,6 +116,7 @@ class StorageService {
     try {
       await _storage.deleteAll();
     } catch (e) {
+      appLog('STORAGE', 'Secure deleteAll failed, switching to in-memory fallback: $e');
       _useFallback = true;
       _fallback.clear();
     }
