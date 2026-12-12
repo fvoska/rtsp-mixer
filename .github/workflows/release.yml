@@ -259,13 +259,7 @@ jobs:
             --build-number=${{ github.run_number }}
 
       - name: Package tarball
-        run: |
-          NAME="rtsp-mixer-${{ needs.release-please.outputs.version }}-linux-x64"
-          mkdir -p "dist/$NAME"
-          cp -r build/linux/x64/release/bundle/. "dist/$NAME/"
-          cp linux/packaging/roomtone.desktop linux/packaging/install.sh \
-            linux/packaging/roomtone.png "dist/$NAME/"
-          tar -C dist -czf "$NAME.tar.gz" "$NAME"
+        run: linux/packaging/package.sh "${{ needs.release-please.outputs.version }}"
 
       - name: Upload to release
         env:
