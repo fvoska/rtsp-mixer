@@ -17,6 +17,7 @@ mkdir -p "$STAGE/$NAME"
 cp -r "$BUNDLE/." "$STAGE/$NAME/"
 cp "$ROOT/linux/packaging/roomtone.desktop" \
    "$ROOT/linux/packaging/install.sh" \
-   "$ROOT/linux/packaging/roomtone.png" "$STAGE/$NAME/"
+   "$ROOT/linux/packaging/roomtone.png" \
+   "$ROOT/linux/packaging/INSTALL.md" "$STAGE/$NAME/"
 tar -C "$STAGE" -czf "$ROOT/$NAME.tar.gz" "$NAME"
 echo "$ROOT/$NAME.tar.gz"
