@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.17.0](https://github.com/fvoska/rtsp-mixer/compare/v1.16.1...v1.17.0) (2026-12-20)
+
+
+### Features
+
+* **linux:** Linux desktop build for Omarchy with a bar widget ([#64](https://github.com/fvoska/rtsp-mixer/issues/64)) ([fdba1b2](https://github.com/fvoska/rtsp-mixer/commit/fdba1b267db87b6e44dffc5acd9bed48fc5eddab))
+
 ## [1.16.1](https://github.com/fvoska/rtsp-mixer/compare/v1.16.0...v1.16.1) (2026-09-27)
 
 
