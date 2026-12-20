@@ -1,32 +1,52 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart' show visibleForTesting;
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:path_provider/path_provider.dart';
 
 import '../logging/app_logger.dart';
+import 'key_value_backend.dart';
+import 'linux_storage.dart';
 
-/// Persistent encrypted storage using platform keystore/keychain.
+/// Persistent storage.
 /// - Android: EncryptedSharedPreferences (backed by Android Keystore)
 /// - iOS/macOS: Keychain Services
+/// - Windows: flutter_secure_storage (DPAPI)
+/// - Linux: secrets in the desktop keyring, everything else in
+///   `~/.config/roomtone/config.json` (see linux_storage.dart)
 ///
 /// Falls back to in-memory storage if keychain/keystore is unavailable
 /// (e.g. unsigned macOS builds during development).
 class StorageService {
-  static const _storage = FlutterSecureStorage();
   static const _installMarkerFilename = '.install_marker';
   final Map<String, String> _fallback = {};
   bool _useFallback = false;
 
-  StorageService();
+  StorageService({KeyValueBackend? backend})
+    : _storage = backend ?? _platformBackend();
+
+  final KeyValueBackend _storage;
+
+  /// Linux gets its own backend, except under `flutter test` (CI runs on
+  /// Linux): tests must never touch the real ~/.config or keyring, so there
+  /// they keep the plugin, whose missing channel falls back to memory.
+  static KeyValueBackend _platformBackend() {
+    if (!kIsWeb &&
+        Platform.isLinux &&
+        !Platform.environment.containsKey('FLUTTER_TEST')) {
+      return LinuxStorageBackend.system();
+    }
+    return const SecureStorageBackend();
+  }
 
   /// Test-only: skip the platform keystore entirely. Widget tests have no
   /// plugin backing the secure-storage channel, and an unanswered channel
   /// call can hang under the fake-async clock instead of failing fast into
   /// the in-memory fallback.
   @visibleForTesting
-  StorageService.inMemory() : _useFallback = true;
+  StorageService.inMemory()
+    : _storage = const SecureStorageBackend(),
+      _useFallback = true;
 
   /// Single-flight guard for the fresh-install check so concurrent callers
   /// share one wipe attempt and we never re-wipe within a process.
@@ -48,6 +68,9 @@ class StorageService {
   }
 
   Future<void> _runFreshInstallCheck() async {
+    // Linux has no keychain that outlives an uninstall, and the marker would
+    // land in ~/Documents. Nothing to guard against there.
+    if (_storage is LinuxStorageBackend) return;
     try {
       final dir = await getApplicationDocumentsDirectory();
       final marker = File(
@@ -55,15 +78,14 @@ class StorageService {
       );
       if (await marker.exists()) return;
 
-      appLog('STORAGE',
-          'install marker missing — wiping stale secure storage (likely reinstall)');
+      appLog(
+        'STORAGE',
+        'install marker missing — wiping stale secure storage (likely reinstall)',
+      );
       await deleteAll();
 
       await marker.create(recursive: true);
-      await marker.writeAsString(
-        DateTime.now().toIso8601String(),
-        flush: true,
-      );
+      await marker.writeAsString(DateTime.now().toIso8601String(), flush: true);
     } catch (e) {
       appLog('STORAGE', 'Fresh-install check failed (continuing): $e');
     }
@@ -75,9 +97,12 @@ class StorageService {
       return;
     }
     try {
-      await _storage.write(key: key, value: value);
+      await _storage.write(key, value);
     } catch (e) {
-      appLog('STORAGE', 'Secure write failed, switching to in-memory fallback: $e');
+      appLog(
+        'STORAGE',
+        'Secure write failed, switching to in-memory fallback: $e',
+      );
       _useFallback = true;
       _fallback[key] = value;
     }
@@ -86,9 +111,12 @@ class StorageService {
   Future<String?> read(String key) async {
     if (_useFallback) return _fallback[key];
     try {
-      return await _storage.read(key: key);
+      return await _storage.read(key);
     } catch (e) {
-      appLog('STORAGE', 'Secure read failed, switching to in-memory fallback: $e');
+      appLog(
+        'STORAGE',
+        'Secure read failed, switching to in-memory fallback: $e',
+      );
       _useFallback = true;
       return _fallback[key];
     }
@@ -100,8 +128,12 @@ class StorageService {
       return;
     }
     try {
-      await _storage.delete(key: key);
+      await _storage.delete(key);
     } catch (e) {
+      appLog(
+        'STORAGE',
+        'Secure delete failed, switching to in-memory fallback: $e',
+      );
       _useFallback = true;
       _fallback.remove(key);
     }
@@ -115,6 +147,10 @@ class StorageService {
     try {
       await _storage.deleteAll();
     } catch (e) {
+      appLog(
+        'STORAGE',
+        'Secure deleteAll failed, switching to in-memory fallback: $e',
+      );
       _useFallback = true;
       _fallback.clear();
     }

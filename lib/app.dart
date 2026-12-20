@@ -10,6 +10,9 @@ import 'core/providers/settings_provider.dart';
 import 'core/router/app_router.dart';
 import 'core/services/foreground_service.dart';
 import 'core/theme/app_theme.dart';
+import 'features/desktop_control/control_protocol.dart';
+import 'features/desktop_control/control_server.dart';
+import 'features/desktop_control/monitoring_control_target.dart';
 import 'features/monitoring/helpers/session_status.dart';
 import 'features/monitoring/providers/audio_player_provider.dart';
 import 'features/peer/providers/peer_host_provider.dart';
@@ -22,12 +25,15 @@ class App extends ConsumerStatefulWidget {
 }
 
 class _AppState extends ConsumerState<App> {
+  ControlServer? _controlServer;
+
   @override
   void initState() {
     super.initState();
     if (!kIsWeb && Platform.isAndroid) {
       FlutterForegroundTask.addTaskDataCallback(_onTaskData);
     }
+    _startDesktopControl();
   }
 
   @override
@@ -35,7 +41,36 @@ class _AppState extends ConsumerState<App> {
     if (!kIsWeb && Platform.isAndroid) {
       FlutterForegroundTask.removeTaskDataCallback(_onTaskData);
     }
+    _controlServer?.stop();
     super.dispose();
+  }
+
+  /// Linux: answer the Omarchy bar widget (linux/omarchy-plugin) on a private
+  /// Unix socket. Off under `flutter test`; a failure just means no widget.
+  void _startDesktopControl() {
+    try {
+      if (kIsWeb ||
+          !Platform.isLinux ||
+          Platform.environment.containsKey('FLUTTER_TEST')) {
+        return;
+      }
+      final path = defaultControlSocketPath();
+      if (path == null) return;
+      final target = MonitoringControlTarget(
+        read: () => ref.read(audioPlayerProvider).value,
+        setVolume: (i, v) =>
+            ref.read(audioPlayerProvider.notifier).setVolume(i, v),
+        toggleMute: (i) => ref.read(audioPlayerProvider.notifier).toggleMute(i),
+      );
+      final server = ControlServer(
+        path: path,
+        handle: (line) => handleControlRequest(line, target),
+      );
+      _controlServer = server;
+      server.start();
+    } catch (e) {
+      appLog('CONTROL', 'not started (continuing): $e');
+    }
   }
 
   void _onTaskData(Object data) {
@@ -91,8 +126,8 @@ class _AppState extends ConsumerState<App> {
   }
 
   String _currentNotificationTitle() => sessionNotificationTitle(
-        resolveSessionStatus(ref.read(audioPlayerProvider)),
-      );
+    resolveSessionStatus(ref.read(audioPlayerProvider)),
+  );
 
   @override
   Widget build(BuildContext context) {

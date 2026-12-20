@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Roomtone
+GenericName=Baby Monitor
+Comment=Listen to two rooms at once from Unifi Protect and RTSP cameras
+Exec=@BUNDLE_DIR@/rtsp_mixer
+Icon=roomtone
+Terminal=false
+Categories=AudioVideo;Audio;Player;
+Keywords=baby;monitor;rtsp;unifi;protect;camera;
+StartupWMClass=tech.voska.rtsp_mixer

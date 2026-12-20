@@ -224,3 +224,47 @@ jobs:
           gh release upload "${{ needs.release-please.outputs.tag_name }}" `
             "build\windows\installer\rtsp-mixer-${{ needs.release-please.outputs.version }}-windows-setup.exe" `
             --clobber
+
+  build-linux:
+    needs: release-please
+    if: needs.release-please.outputs.release_created == 'true'
+    # Built on Ubuntu, run on Arch/Omarchy (newer glibc, so forward-compatible).
+    # libmpv is NOT bundled: media_kit on Linux loads the system libmpv, so the
+    # tarball needs the `mpv` package installed (Arch: `pacman -S mpv`).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config \
+            libgtk-3-dev liblzma-dev libstdc++-12-dev \
+            libmpv-dev libepoxy-dev libsecret-1-dev
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          # Pinned (and mirrored in .claude/hooks/session-start.sh). Bump
+          # deliberately, together with the hook.
+          flutter-version: 3.47.5
+          cache: true
+
+      - run: flutter pub get
+
+      - name: Build Linux app
+        run: |
+          flutter build linux --release \
+            --build-name=${{ needs.release-please.outputs.version }} \
+            --build-number=${{ github.run_number }}
+
+      - name: Package tarball
+        run: linux/packaging/package.sh "${{ needs.release-please.outputs.version }}"
+
+      - name: Upload to release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "${{ needs.release-please.outputs.tag_name }}" \
+            "rtsp-mixer-${{ needs.release-please.outputs.version }}-linux-x64.tar.gz" \
+            --clobber
