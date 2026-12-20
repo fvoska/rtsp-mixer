@@ -86,7 +86,7 @@ jobs:
 
       - name: Test the Omarchy bar widget's logic
         working-directory: linux/omarchy-plugin/fvoska.roomtone
-        run: node --test tests/
+        run: node --test 'tests/*.test.js'
 
       - name: Build Linux app
         run: flutter build linux --release
