@@ -156,14 +156,30 @@ abstract final class ToyArt {
         ),
       ];
 
+  static const cable = Color(_black);
+  static const cableWidth = 6.0;
+
+  /// The cable of a plug in its socket at the origin: up over the [edge] of the
+  /// channel that far away, round in a bow and down behind it, [side] further
+  /// on. [lift] is how far the plug is out of its socket. The bow is painted
+  /// before the channel and its rising half once more after it.
+  static Path cableLoop(double edge, {required double side, double lift = 0}) {
+    final top = -edge - 8 - lift;
+    return Path()
+      ..moveTo(0, -12 - lift)
+      ..cubicTo(0, top + 5, side * 0.1, top, side * 0.48, top)
+      ..cubicTo(side * 0.86, top, side, top + 5, side, 40 - edge);
+  }
+
+  /// From behind the channel over its [edge] to where [looseCable] hangs.
+  static Path looseLoop(double edge) => Path()
+    ..moveTo(16, 40 - edge)
+    ..cubicTo(16, -edge - 6, 8, -edge - 11, -1, -edge - 11)
+    ..quadraticBezierTo(-6, -edge - 11, -8.6, -edge - 9);
+
   /// In its socket, seen from the front: a round cap that fills it, so no
-  /// metal shows. The cable leaves upwards.
+  /// metal shows.
   static final plugIn = [
-    (
-      path: toyPath('M0 -44 V-8'),
-      color: const Color(_black),
-      stroke: 6.0,
-    ),
     _box(-6, -21, 12, 14, 4, _black),
     (
       path: toyPath('M-6 -15 h12'),

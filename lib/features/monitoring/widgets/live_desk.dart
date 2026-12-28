@@ -51,7 +51,9 @@ class LiveDesk extends StatefulWidget {
   /// Builds a channel. It puts [lift] around what lies behind its keys and
   /// fader, so none of them is ever taken for the handle. Null when there is
   /// nothing to change places with.
-  final Widget Function(RoomSpot spot, LiftWrapper? lift) channel;
+  /// With the whole layout while nothing is being moved, otherwise without.
+  final Widget Function(
+      RoomSpot spot, LiftWrapper? lift, MonitorLayout? resting) channel;
 
   /// Gets the ids of all rooms in their new order.
   final ValueChanged<List<String>>? onReorder;
@@ -234,7 +236,9 @@ class _LiveDeskState extends State<LiveDesk> {
           scale: held ? 1.04 : 1,
           duration: glide,
           child: widget.channel(
-              spot, movable ? (body) => _handle(id, body) : null),
+              spot,
+              movable ? (body) => _handle(id, body) : null,
+              _order == null ? layout : null),
         ),
       );
     }

@@ -39,7 +39,7 @@ class ToyChannelPainter extends CustomPainter {
     this.picture,
     this.cover,
     this.coverFailed = false,
-    this.longCable = true,
+    this.wired = false,
   }) : super(repaint: motion);
 
   final ChannelGeometry geometry;
@@ -51,8 +51,9 @@ class ToyChannelPainter extends CustomPainter {
   final SpeakerHoles? holes;
   final ChannelMotion motion;
 
-  /// False: the cable ends just behind the edge of the channel.
-  final bool longCable;
+  /// A cable to the picture of this room goes on from the edge. Otherwise it
+  /// bends over the edge and goes behind the channel.
+  final bool wired;
 
   /// The sticker, when it is a picture and once it is open.
   final ui.Image? picture;
@@ -75,6 +76,7 @@ class ToyChannelPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     if (geometry.size.isEmpty) return;
+    _paintCableBehind(canvas);
     if (geometry.hasHandle) _paintHandle(canvas);
     _paintBody(canvas);
     _paintPlug(canvas);
@@ -136,22 +138,28 @@ class ToyChannelPainter extends CustomPainter {
         paint..color = ToyColors.black);
 
     canvas.save();
-    canvas.translate(at.dx, at.dy);
-    if (!geometry.standing) canvas.rotate(-math.pi / 2);
-    canvas.scale(geometry.plugScale);
+    _toPlug(canvas);
     if (ChannelMotion.isPlugged(mood)) {
-      if (!longCable) {
-        // Just over the edge. Upwards is where the cable goes, whatever the
-        // channel does.
-        final toEdge = (geometry.standing ? at.dy - geometry.body.top : at.dx) /
-            geometry.plugScale;
-        canvas.clipRect(Rect.fromLTRB(-60, -toEdge - 2.5, 60, 60));
+      final lift = -motion.plugDrop;
+      if (wired) {
+        // Straight to the edge, where the cable to the picture goes on.
+        canvas.drawLine(Offset(0, -8 - lift), Offset(0, -_edge - 1), _cable);
+      } else {
+        final side = _loopSide;
+        canvas.save();
+        // Only the half that comes over the edge; the other one is behind.
+        canvas.clipRect(Rect.fromLTRB(side > 0 ? -60 : side * 0.48, -120,
+            side > 0 ? side * 0.48 : 60, 60));
+        canvas.drawPath(
+            ToyArt.cableLoop(_edge, side: side, lift: math.max(0, lift)),
+            _cable);
+        canvas.restore();
       }
-      canvas.translate(0, motion.plugDrop);
+      canvas.translate(0, -lift);
       paintShapes(canvas, ToyArt.plugIn);
     } else {
       final swing = motion.loosePlug;
-      canvas.translate(-12, -40);
+      canvas.translate(-12, -_edge - 4);
       canvas.rotate(swing.angle);
       canvas.translate(swing.dx, swing.dy);
       paintShapes(canvas, ToyArt.looseCable);
@@ -159,6 +167,50 @@ class ToyChannelPainter extends CustomPainter {
       canvas.rotate(10 * math.pi / 180);
       paintShapes(canvas, ToyArt.looseHead);
     }
+    canvas.restore();
+  }
+
+  static final _cable = Paint()
+    ..color = ToyArt.cable
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = ToyArt.cableWidth
+    ..strokeCap = StrokeCap.round;
+
+  /// To the socket, with up being where the cable leaves.
+  void _toPlug(Canvas canvas) {
+    canvas.translate(geometry.plug.dx, geometry.plug.dy);
+    if (!geometry.standing) canvas.rotate(-math.pi / 2);
+    canvas.scale(geometry.plugScale);
+  }
+
+  /// From the socket to the edge the cable goes over.
+  double get _edge =>
+      (geometry.standing
+          ? geometry.plug.dy - geometry.body.top
+          : geometry.plug.dx - geometry.body.left) /
+      geometry.plugScale;
+
+  /// Which way the cable bends, and how far: to where the edge is straight. On
+  /// a lying channel it hangs down.
+  double get _loopSide {
+    if (!geometry.standing) return -27;
+    final right = geometry.body.right - geometry.bodyRadius;
+    return geometry.plug.dx + 30 < right ? 28 : -24;
+  }
+
+  /// No cable ends in the air: they all come from behind the channel.
+  void _paintCableBehind(Canvas canvas) {
+    final plugged = ChannelMotion.isPlugged(mood);
+    if (plugged && wired) return;
+    canvas.save();
+    _toPlug(canvas);
+    canvas.drawPath(
+      plugged
+          ? ToyArt.cableLoop(_edge,
+              side: _loopSide, lift: math.max(0, -motion.plugDrop))
+          : ToyArt.looseLoop(_edge),
+      _cable,
+    );
     canvas.restore();
   }
 
@@ -359,7 +411,7 @@ class ToyChannelPainter extends CustomPainter {
       picture != old.picture ||
       cover != old.cover ||
       coverFailed != old.coverFailed ||
-      longCable != old.longCable ||
+      wired != old.wired ||
       holes != old.holes ||
       motion != old.motion ||
       threshold != old.threshold ||

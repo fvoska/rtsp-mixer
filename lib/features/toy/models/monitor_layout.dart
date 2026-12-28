@@ -102,8 +102,8 @@ class DeskSpacing {
     this.columnGap = 0,
   });
 
-  /// Toys stand apart. A standing one needs 14 for its cable to reach the
-  /// header, and the right one of two lying ones takes its cable through the
+  /// Toys stand apart. A standing one needs 14 for the bow of its cable,
+  /// and the right one of two lying ones takes its cable through the
   /// gap between them.
   static const apart = DeskSpacing._(
     lieTop: 6,

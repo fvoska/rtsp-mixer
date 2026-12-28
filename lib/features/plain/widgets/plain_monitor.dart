@@ -76,7 +76,7 @@ class _PlainMonitorState extends ConsumerState<PlainMonitor>
       );
     }
 
-    Widget channel(RoomSpot spot, LiftWrapper? lift) {
+    Widget channel(RoomSpot spot, LiftWrapper? lift, MonitorLayout? _) {
       final camera = cameras[spot.room];
       // A channel has a hairline of its own below it, or on its right when it
       // stands. Lying ones side by side need one more.

@@ -92,10 +92,22 @@ class _ToyMonitorState extends ConsumerState<ToyMonitor> with LiveDeskActions {
       );
     }
 
-    ToyChannel channel(RoomSpot spot, LiftWrapper? lift) => ToyChannel(
+    List<PictureWire> wires(MonitorLayout layout) => pictureWires(
+          layout,
+          pictures: {
+            for (final (i, c) in cameras.indexed)
+              if (pictures.contains(c.cameraId)) i,
+          },
+          // A room that is gone has its cable hanging loose.
+          wired: (room) => ChannelMotion.isPlugged(rooms[room].mood),
+        );
+
+    ToyChannel channel(
+            RoomSpot spot, LiftWrapper? lift, MonitorLayout? resting) =>
+        ToyChannel(
           lift: lift,
-          // To the display only when nothing stands in between.
-          longCable: pictures.isEmpty && spot.form == ChannelForm.strip,
+          wired: resting != null &&
+              wires(resting).any((wire) => wire.room == spot.room),
           camera: rooms[spot.room].camera,
           form: spot.form,
           dress: rooms[spot.room].dress,
@@ -133,15 +145,7 @@ class _ToyMonitorState extends ConsumerState<ToyMonitor> with LiveDeskActions {
         channel: channel,
         over: (layout, scroll) => CustomPaint(
           painter: PictureWirePainter(
-            wires: pictureWires(
-              layout,
-              pictures: {
-                for (final (i, c) in cameras.indexed)
-                  if (pictures.contains(c.cameraId)) i,
-              },
-              // A room that is gone has its cable hanging loose.
-              wired: (room) => ChannelMotion.isPlugged(rooms[room].mood),
-            ),
+            wires: wires(layout),
             desk: layout.desk,
             scroll: scroll,
           ),

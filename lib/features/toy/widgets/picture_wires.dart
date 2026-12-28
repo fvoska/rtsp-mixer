@@ -128,7 +128,14 @@ class PictureWirePainter extends CustomPainter {
         ..quadraticBezierTo(at.dx, at.dy, out.dx, out.dy);
     }
     final end = points.last;
-    path.lineTo(end.dx, end.dy);
+    if (points.length == 2) {
+      // Short and straight up: with a little slack.
+      final from = points.first, way = end - from;
+      path.cubicTo(from.dx + 7, from.dy + way.dy * 0.3, end.dx - 7,
+          from.dy + way.dy * 0.7, end.dx, end.dy);
+    } else {
+      path.lineTo(end.dx, end.dy);
+    }
     canvas.drawPath(
       path,
       Paint()

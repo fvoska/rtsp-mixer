@@ -966,6 +966,28 @@ void main() {
       }
     });
 
+    test('no cable ends in the air: it bows over the edge and goes behind', () {
+      for (final edge in [18.75, 26.0]) {
+        for (final (loop, name) in [
+          (ToyArt.cableLoop(edge, side: 28), 'right'),
+          (ToyArt.cableLoop(edge, side: -27), 'down'),
+          (ToyArt.cableLoop(edge, side: 28, lift: 34), 'being plugged in'),
+          (ToyArt.looseLoop(edge), 'loose'),
+        ]) {
+          final line = loop.computeMetrics().single;
+          final ends = [
+            line.getTangentForOffset(0)!.position,
+            line.getTangentForOffset(line.length)!.position,
+          ];
+          expect(ends.where((p) => p.dy > -edge + 10), isNotEmpty,
+              reason: '$name: one end is behind the channel');
+          final box = loop.getBounds();
+          expect(box.top, lessThan(-edge - 6), reason: '$name: can be seen');
+          expect(box.width, greaterThan(15), reason: '$name: is no line');
+        }
+      }
+    });
+
     test('reads the path notation of the drawings', () {
       final box = toyPath('M1 2 h10 v5 H1 Z m2 1 l3 0');
       expect(box.getBounds(), const Rect.fromLTRB(1, 2, 11, 7));

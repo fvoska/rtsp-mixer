@@ -67,7 +67,8 @@ Anti-goals
   number on a fader never lies over a detail of it.
 - A cable only leads to a picture from the room that is in it, and only where
   that is plain: the picture stands above its channel or is the only one. All
-  other cables go over the edge of their channel and down its back.
+  other cables go over the edge of their channel in a bow and down its back.
+  No cable ends in the air, not even the loose one of a lost room.
 - "•••" opens inside the channel: Dress up, Reorder, Quality, Details, Remove.
 - A channel held by its plastic (not by a key or the fader) comes off the desk
   and can be put down elsewhere; "Reorder" does the same in a list.

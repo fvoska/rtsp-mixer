@@ -39,7 +39,7 @@ class ToyChannel extends StatefulWidget {
     this.showSpeaker = true,
     this.showMenu = true,
     this.lift,
-    this.longCable = true,
+    this.wired = false,
   });
 
   final CameraAudioState camera;
@@ -61,10 +61,10 @@ class ToyChannel extends StatefulWidget {
   /// being looked at.
   final bool showMenu;
 
-  /// The cable goes on beyond the channel. Without it the cable goes over the
-  /// edge and down the back, so it never seems to lead into what is next to
-  /// it.
-  final bool longCable;
+  /// Someone draws a cable from the edge of the channel to its picture. Without
+  /// one the cable goes over the edge and down the back, so it never ends in
+  /// the air or seems to lead into what is next to it.
+  final bool wired;
 
   /// Makes the plastic itself, without keys and fader, the handle to move the
   /// channel by.
@@ -392,7 +392,7 @@ class _ToyChannelState extends State<ToyChannel>
               picture: _picture,
               cover: _cover,
               coverFailed: _coverFailed,
-              longCable: widget.longCable,
+              wired: widget.wired,
             ),
           )),
         ),
