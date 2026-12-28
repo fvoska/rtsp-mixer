@@ -54,7 +54,10 @@ Anti-goals
 - Keys on a picture grow out of its frame, in the frame's own colour. No gap.
 - Up to four pictures are always on screen together and only the channels
   scroll. From five on a picture never gets lower than 80 dp and scrolls too.
-- The sticker can be any emoji of the system, drawn by the system.
+- The sticker can be any emoji of the system, or a photo cropped to a circle.
+- A cable only leads to a picture from the room that is in it, and only where
+  that is plain: the picture stands above its channel or is the only one. All
+  other cables go over the edge of their channel and down its back.
 - "•••" opens inside the channel: Dress up, Reorder, Quality, Details, Remove.
 - A channel held by its plastic (not by a key or the fader) comes off the desk
   and can be put down elsewhere; "Reorder" does the same in a list.

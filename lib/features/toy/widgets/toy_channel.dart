@@ -1,9 +1,11 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/toy_theme.dart';
 import '../../monitoring/models/player_state.dart';
+import '../helpers/sticker_picture.dart';
 import '../models/channel_contract.dart';
 import '../models/channel_dress.dart';
 import '../models/channel_geometry.dart';
@@ -36,6 +38,7 @@ class ToyChannel extends StatefulWidget {
     this.showSpeaker = true,
     this.showMenu = true,
     this.lift,
+    this.longCable = true,
   });
 
   final CameraAudioState camera;
@@ -57,6 +60,11 @@ class ToyChannel extends StatefulWidget {
   /// being looked at.
   final bool showMenu;
 
+  /// The cable goes on beyond the channel. Without it the cable goes over the
+  /// edge and down the back, so it never seems to lead into what is next to
+  /// it.
+  final bool longCable;
+
   /// Makes the plastic itself, without keys and fader, the handle to move the
   /// channel by.
   final Widget Function(Widget body)? lift;
@@ -70,6 +78,9 @@ class _ToyChannelState extends State<ToyChannel>
   late final ChannelMotion _motion;
   SpeakerHoles? _holes;
   bool _open = false;
+
+  /// The picture on the sticker, once it is open.
+  ui.Image? _picture;
   bool _visible = true;
 
   /// Layout of the last build, kept while nothing it depends on changed:
@@ -83,11 +94,25 @@ class _ToyChannelState extends State<ToyChannel>
     super.initState();
     _motion = ChannelMotion(this);
     WidgetsBinding.instance.addObserver(this);
+    _openPicture();
+  }
+
+  Future<void> _openPicture() async {
+    final data = widget.dress.picture;
+    final picture = data == null ? null : await openSticker(data);
+    // Another one may have been picked meanwhile.
+    if (mounted && widget.dress.picture == data && picture != _picture) {
+      setState(() => _picture = picture);
+    }
   }
 
   @override
   void didUpdateWidget(ToyChannel old) {
     super.didUpdateWidget(old);
+    if (old.dress.picture != widget.dress.picture) {
+      _picture = null;
+      _openPicture();
+    }
     if (old.camera.cameraId != widget.camera.cameraId || !widget.showMenu) {
       _open = false;
     }
@@ -342,6 +367,8 @@ class _ToyChannelState extends State<ToyChannel>
               holes: holes,
               motion: _motion,
               covered: covered,
+              picture: _picture,
+              longCable: widget.longCable,
             ),
           )),
         ),

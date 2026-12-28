@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,13 +9,17 @@ import '../../../core/providers/settings_provider.dart';
 import '../../../core/theme/toy_theme.dart';
 import '../../monitoring/models/player_state.dart';
 import '../../monitoring/providers/audio_player_provider.dart';
+import '../../../core/logging/app_logger.dart';
 import '../helpers/dress_preview.dart';
+import '../helpers/sticker_picture.dart';
 import '../models/channel_contract.dart';
 import '../models/channel_dress.dart';
 import '../providers/channel_dress_provider.dart';
 import '../widgets/dress_icons.dart';
 import '../widgets/dress_option.dart';
 import '../widgets/emoji_sheet.dart';
+import '../widgets/sticker_picture_view.dart';
+import 'sticker_crop_screen.dart';
 import '../widgets/toy_channel.dart';
 import '../widgets/toy_key.dart';
 
@@ -91,6 +96,31 @@ class _DressUpScreenState extends ConsumerState<DressUpScreen> {
     final emoji = await showEmojiSheet(context, worn: worn);
     if (emoji != null && mounted) {
       _pickAwake((d) => d.copyWith(emoji: emoji));
+    }
+  }
+
+  Future<void> _pickPicture() async {
+    void refuse() => ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('That picture could not be opened.')));
+    ui.Image? picture;
+    try {
+      final bytes = await ref.read(stickerSourceProvider)();
+      if (bytes == null) return;
+      picture = await openPicture(bytes);
+      if (!mounted) return;
+      if (picture == null) return refuse();
+      final sticker =
+          await Navigator.of(context).push(StickerCropScreen.route(picture));
+      if (sticker != null && mounted) {
+        _pickAwake((d) => d.copyWith(picture: sticker));
+      }
+    } catch (e) {
+      appLog('LOOK', 'Could not take a picture as sticker: $e');
+      if (mounted) refuse();
+    } finally {
+      // Not while the page that shows it is still sliding away.
+      final done = picture;
+      if (done != null) Timer(const Duration(seconds: 2), done.dispose);
     }
   }
 
@@ -491,7 +521,9 @@ class _DressUpScreenState extends ConsumerState<DressUpScreen> {
       group(
         'Sticker',
         ToySticker.values,
-        worn: dress.emoji == null ? dress.sticker : null,
+        worn: dress.emoji == null && dress.picture == null
+            ? dress.sticker
+            : null,
         label: (v) => v == ToySticker.none ? 'No sticker' : '${_word(v)} sticker',
         glyph: stickerGlyph,
         onPick: (v) => _pickAwake((d) => d.copyWith(sticker: v)),
@@ -507,6 +539,16 @@ class _DressUpScreenState extends ConsumerState<DressUpScreen> {
                 ? const Icon(Icons.add_reaction_outlined,
                     size: 26, color: ToyColors.black)
                 : EmojiView(dress.emoji!, size: 26),
+          ),
+          DressOption(
+            label: 'Picture sticker',
+            selected: dress.picture != null,
+            pitch: pitch,
+            onTap: _pickPicture,
+            child: dress.picture == null
+                ? const Icon(Icons.add_photo_alternate_outlined,
+                    size: 26, color: ToyColors.black)
+                : StickerPictureView(dress.picture!, size: 32),
           ),
         ],
       ),

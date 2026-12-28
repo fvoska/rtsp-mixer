@@ -16,7 +16,9 @@ import '../providers/channel_dress_provider.dart';
 import '../screens/dress_up_screen.dart';
 import '../screens/toy_picture_screen.dart';
 import 'picture_tile.dart';
+import 'picture_wires.dart';
 import 'toy_channel.dart';
+import 'toy_channel_motion.dart';
 import 'toy_display.dart';
 
 /// The live monitor of the Playful look: header, wall of pictures, desk.
@@ -92,6 +94,8 @@ class _ToyMonitorState extends ConsumerState<ToyMonitor> with LiveDeskActions {
 
     ToyChannel channel(RoomSpot spot, LiftWrapper? lift) => ToyChannel(
           lift: lift,
+          // To the display only when nothing stands in between.
+          longCable: pictures.isEmpty && spot.form == ChannelForm.strip,
           camera: rooms[spot.room].camera,
           form: spot.form,
           dress: rooms[spot.room].dress,
@@ -127,6 +131,21 @@ class _ToyMonitorState extends ConsumerState<ToyMonitor> with LiveDeskActions {
         pictures: pictures,
         tile: tile,
         channel: channel,
+        over: (layout, scroll) => CustomPaint(
+          painter: PictureWirePainter(
+            wires: pictureWires(
+              layout,
+              pictures: {
+                for (final (i, c) in cameras.indexed)
+                  if (pictures.contains(c.cameraId)) i,
+              },
+              // A room that is gone has its cable hanging loose.
+              wired: (room) => ChannelMotion.isPlugged(rooms[room].mood),
+            ),
+            desk: layout.desk,
+            scroll: scroll,
+          ),
+        ),
         onReorder: props.onReorder,
       );
     });

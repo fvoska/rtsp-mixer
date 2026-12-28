@@ -64,7 +64,7 @@ int dressDifference(ChannelDress a, ChannelDress b) => [
       a.plastic != b.plastic,
       a.speaker != b.speaker,
       a.knob != b.knob,
-      (a.sticker, a.emoji) != (b.sticker, b.emoji),
+      (a.sticker, a.emoji, a.picture) != (b.sticker, b.emoji, b.picture),
       a.muffler != b.muffler,
     ].where((differs) => differs).length;
 

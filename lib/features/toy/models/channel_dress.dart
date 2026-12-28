@@ -1,5 +1,7 @@
 import 'package:flutter/widgets.dart' show StringCharacters, immutable;
 
+import '../helpers/sticker_picture.dart';
+
 /// The plastic a channel is moulded from. Grey is missing on purpose: a grey
 /// channel always means the room is lost.
 enum ToyPlastic { tomato, sunflower, tangerine, pink, grape, sky, leaf, cream }
@@ -44,6 +46,9 @@ class ChannelDress {
   /// Any emoji this phone can draw, stuck on in place of [sticker].
   final String? emoji;
 
+  /// Or a picture of one's own; see [cutSticker].
+  final String? picture;
+
   const ChannelDress({
     this.plastic = ToyPlastic.tomato,
     this.speaker = ToySpeaker.dots,
@@ -51,6 +56,7 @@ class ChannelDress {
     this.sticker = ToySticker.none,
     this.muffler = ToyMuffler.sock,
     this.emoji,
+    this.picture,
   });
 
   /// Neighbours get plastics that are easy to tell apart, in the order rooms
@@ -78,14 +84,21 @@ class ChannelDress {
     ToySticker? sticker,
     ToyMuffler? muffler,
     String? emoji,
+    String? picture,
   }) =>
       ChannelDress(
         plastic: plastic ?? this.plastic,
         speaker: speaker ?? this.speaker,
         knob: knob ?? this.knob,
         // There is one place for a sticker: a new one replaces the other kind.
-        sticker: emoji != null ? ToySticker.none : sticker ?? this.sticker,
-        emoji: emoji ?? (sticker == null ? this.emoji : null),
+        sticker: sticker ??
+            (emoji == null && picture == null
+                ? this.sticker
+                : ToySticker.none),
+        emoji: emoji ??
+            (sticker == null && picture == null ? this.emoji : null),
+        picture: picture ??
+            (sticker == null && emoji == null ? this.picture : null),
         muffler: muffler ?? this.muffler,
       );
 
@@ -96,6 +109,7 @@ class ChannelDress {
         'sticker': sticker.name,
         'muffler': muffler.name,
         'emoji': ?emoji,
+        'picture': ?picture,
       };
 
   /// Tolerant: an unknown part keeps its default, the rest still applies.
@@ -116,6 +130,7 @@ class ChannelDress {
       sticker: pick(ToySticker.values, 'sticker'),
       muffler: pick(ToyMuffler.values, 'muffler'),
       emoji: emojiIn(raw['emoji']),
+      picture: stickerPictureIn(raw['picture']),
     );
   }
 
@@ -127,9 +142,10 @@ class ChannelDress {
       knob == other.knob &&
       sticker == other.sticker &&
       muffler == other.muffler &&
-      emoji == other.emoji;
+      emoji == other.emoji &&
+      picture == other.picture;
 
   @override
   int get hashCode => 
-      Object.hash(plastic, speaker, knob, sticker, muffler, emoji);
+      Object.hash(plastic, speaker, knob, sticker, muffler, emoji, picture);
 }

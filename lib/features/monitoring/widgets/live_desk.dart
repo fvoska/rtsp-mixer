@@ -29,6 +29,7 @@ class LiveDesk extends StatefulWidget {
     required this.tile,
     required this.channel,
     this.onReorder,
+    this.over,
     this.spacing = DeskSpacing.apart,
   });
 
@@ -56,6 +57,10 @@ class LiveDesk extends StatefulWidget {
   final ValueChanged<List<String>>? onReorder;
   final DeskSpacing spacing;
 
+  /// Drawn over pictures and channels, under the header, on everything below
+  /// it. Not while a channel is being moved.
+  final Widget Function(MonitorLayout layout, ScrollController scroll)? over;
+
   @override
   State<LiveDesk> createState() => _LiveDeskState();
 }
@@ -64,6 +69,7 @@ class _LiveDeskState extends State<LiveDesk> {
   static const _glide = Duration(milliseconds: 200);
 
   final _deskKey = GlobalKey();
+  final _scroll = ScrollController();
 
   /// The order on screen while a channel is in the hand and until all have
   /// come to rest, as camera ids. Null leaves it to the widget.
@@ -94,6 +100,7 @@ class _LiveDeskState extends State<LiveDesk> {
   @override
   void dispose() {
     _rest?.cancel();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -252,7 +259,7 @@ class _LiveDeskState extends State<LiveDesk> {
           key: const ValueKey('desk'),
           rect: layout.desk.translate(0, headerHeight),
           child: SingleChildScrollView(
-            primary: false,
+            controller: _scroll,
             physics:
                 layout.scrolls ? null : const NeverScrollableScrollPhysics(),
             clipBehavior: layout.scrolls ? Clip.hardEdge : Clip.none,
@@ -277,6 +284,12 @@ class _LiveDeskState extends State<LiveDesk> {
             ),
           ),
         ),
+        if (widget.over case final over? when _order == null)
+          Positioned.fill(
+            key: const ValueKey('over'),
+            top: headerHeight,
+            child: IgnorePointer(child: over(layout, _scroll)),
+          ),
         Positioned(
           key: const ValueKey('header'),
           left: 0,

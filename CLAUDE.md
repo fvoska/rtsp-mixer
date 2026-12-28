@@ -175,6 +175,12 @@ Two looks over one app: `AppLook.toy` ("Playful", a toy mixing desk) and `AppLoo
 
 Pages around the monitor (settings, help, logs, session details, phones) are built from `lib/core/widgets/look_page.dart`: `LookPage` instead of `Scaffold` + `AppBar`, `LookGroup` instead of `Card`, `LookNotice` for errors, `lookDangerStyle` for buttons that take something away. These read the look from the theme. Buttons, switches, segments, list tiles and text fields are styled in `ToyTheme`/`AppTheme`, so leave their `style` and `border` alone. `test/features/look/pages_test.dart` sweeps every page in both looks; add new pages there.
 
+### Stickers and cables
+
+A `ChannelDress` has one place for a sticker: a drawn one, an `emoji` or a `picture`; `copyWith` with one clears the others. A picture is a 112 px JPEG as base64 inside the dress (`cutSticker`), so that it travels with copied settings; keep it small, every 480 characters are one more QR code. Open it only through `openSticker`, which refuses files that claim to be huge.
+
+Cables to pictures come from `pictureWires`, which routes them clear of every other channel (`picture_wires_test.dart` checks all combinations). A channel draws only its own end; `longCable` is for channels with nothing but the display above them.
+
 ### Order of the rooms
 
 The live monitor always shows rooms in the user's own order (`AppSettings.cameraOrder`), whatever the picker sorts by: sorted by use, faders would change places from night to night. Only the view is ordered (`MonitoringScreen._roomsOf`); the notifier's list keeps the order rooms were started in, so look a room up by id, never by its place on screen. `LiveDesk` moves channels; a channel puts the `lift` it is given behind its keys and fader, so that holding one of those never lifts it.

@@ -227,6 +227,12 @@ class ChannelGeometry {
     };
   }
 
+  /// Where the cable of a room with a camera goes over the edge of its channel.
+  static Offset cableLeaves(ChannelForm form, Size size) {
+    final g = ChannelGeometry.of(form, size, videoKey: true);
+    return g.standing ? Offset(g.plug.dx, g.body.top) : Offset(0, g.plug.dy);
+  }
+
   /// Like [Rect.fromLTRB], but empty instead of inside out.
   static Rect _box(double l, double t, double r, double b) =>
       Rect.fromLTRB(l, t, math.max(l, r), math.max(t, b));

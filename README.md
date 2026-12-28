@@ -109,6 +109,7 @@ See sound without turning the volume up.
 ## Persistence & UX
 
 - **Your order on the monitor** — hold a room and drag it to another place, or use **Reorder** in its menu. It is the same order as "Your order" in the camera list.
+- **Dress up each room** — plastic, speaker, fader and a sticker: one of ours, any emoji, or a photo you crop yourself.
 - **Copy settings to another phone** — the look, the order and dress of the rooms, and if you like the cameras too, as a QR code from phone to phone or as a file. With the cameras in it, whoever has the code or the file can listen in.
 - **Sort the camera list your way** — drag it into your own order, or sort A to Z, by recently used, or by most used in the last 7 days (3 to 90).
 - **Volume and mute persisted** across restarts.

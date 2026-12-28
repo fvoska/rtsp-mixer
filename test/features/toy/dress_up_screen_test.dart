@@ -251,7 +251,7 @@ void main() {
         'Wrench sticker', 'Heart sticker',
         'Cork when muted', 'Mitten when muted',
       };
-      expect(find.byType(DressOption), findsNWidgets(27));
+      expect(find.byType(DressOption), findsNWidgets(28));
       for (final label in {...worn, ...others}) {
         expect(
           tester.getSemantics(option(label)),

@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -34,6 +35,8 @@ class ToyChannelPainter extends CustomPainter {
     required this.holes,
     required this.motion,
     this.covered = false,
+    this.picture,
+    this.longCable = true,
   }) : super(repaint: motion);
 
   final ChannelGeometry geometry;
@@ -44,6 +47,12 @@ class ToyChannelPainter extends CustomPainter {
   final double threshold;
   final SpeakerHoles? holes;
   final ChannelMotion motion;
+
+  /// False: the cable ends just behind the edge of the channel.
+  final bool longCable;
+
+  /// The sticker, when it is a picture and once it is open.
+  final ui.Image? picture;
 
   /// The menu lies over the readings: what would stick out from under it is
   /// left out.
@@ -123,6 +132,13 @@ class ToyChannelPainter extends CustomPainter {
     if (!geometry.standing) canvas.rotate(-math.pi / 2);
     canvas.scale(geometry.plugScale);
     if (ChannelMotion.isPlugged(mood)) {
+      if (!longCable) {
+        // Just over the edge. Upwards is where the cable goes, whatever the
+        // channel does.
+        final toEdge = (geometry.standing ? at.dy - geometry.body.top : at.dx) /
+            geometry.plugScale;
+        canvas.clipRect(Rect.fromLTRB(-60, -toEdge - 2.5, 60, 60));
+      }
       canvas.translate(0, motion.plugDrop);
       paintShapes(canvas, ToyArt.plugIn);
     } else {
@@ -194,16 +210,28 @@ class ToyChannelPainter extends CustomPainter {
     }
 
     final sticker = ToyArt.stickers[dress.sticker], emoji = dress.emoji;
-    if ((sticker != null || emoji != null) && !geometry.tight) {
+    final picture = this.picture;
+    if (sticker != null || emoji != null || picture != null) {
       canvas.translate(r * 0.74, r * 0.74);
-      if (!geometry.standing) canvas.scale(0.72);
+      if (!geometry.standing || geometry.tight) canvas.scale(0.75);
       canvas.rotate(-10 * math.pi / 180);
       const radius = ToyArt.stickerRadius;
       canvas.drawCircle(const Offset(1.5, 2.5), radius,
           paint..color = ToyColors.black.withValues(alpha: 0.35));
       canvas.drawCircle(
           Offset.zero, radius, paint..color = const Color(0xFFFFFFFF));
-      if (emoji != null) {
+      if (picture != null) {
+        final all = Rect.fromCircle(center: Offset.zero, radius: radius - 1.5);
+        canvas
+          ..clipPath(Path()..addOval(all))
+          ..drawImageRect(
+            picture,
+            Offset.zero &
+                Size(picture.width.toDouble(), picture.height.toDouble()),
+            all,
+            Paint()..filterQuality = FilterQuality.medium,
+          );
+      } else if (emoji != null) {
         paintEmoji(canvas, emoji, 21);
       } else {
         paintShapes(canvas, [
@@ -315,6 +343,8 @@ class ToyChannelPainter extends CustomPainter {
       geometry != old.geometry ||
       palette != old.palette ||
       dress != old.dress ||
+      picture != old.picture ||
+      longCable != old.longCable ||
       holes != old.holes ||
       motion != old.motion ||
       threshold != old.threshold ||
