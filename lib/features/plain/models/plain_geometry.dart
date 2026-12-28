@@ -26,6 +26,7 @@ class PlainGeometry {
     required this.valueBox,
     required this.mute,
     required this.more,
+    required this.video,
   });
 
   /// The shortest slot a standing fader is ever given.
@@ -72,6 +73,10 @@ class PlainGeometry {
   final Rect mute;
   final Rect more;
 
+  /// Turns the picture on and off. Null without a camera, and where there is
+  /// no room for a third key; then the menu has it.
+  final Rect? video;
+
   double get _inset => standing ? capSize.height / 2 : 0;
 
   /// How far a finger moves the cap from 0 to 100.
@@ -104,7 +109,7 @@ class PlainGeometry {
         columns: math.max(1, items),
       );
     }
-    final bottom = math.max(0.0, more.top - 10);
+    final bottom = math.max(0.0, math.min(mute.top, more.top) - 10);
     final wanted = slot.top - (chart == null ? _chartGap : 40);
     bool fits(int columns) =>
         bottom - header.bottom >= (items / columns).ceil() * 44;
@@ -124,7 +129,8 @@ class PlainGeometry {
   /// [headerHeight] is what name and words need now, [headerReserve] what
   /// they may come to need in another state. [valueWidth] is what "100%"
   /// takes. [pictureOn] gives the fader more of the height: the room is on
-  /// screen, so its chart matters less.
+  /// screen, so its chart matters less. [videoKey] asks for a key for the
+  /// picture.
   factory PlainGeometry.of(
     ChannelForm form,
     Size size, {
@@ -133,6 +139,7 @@ class PlainGeometry {
     double valueWidth = 40,
     double textScale = 1,
     bool pictureOn = false,
+    bool videoKey = false,
   }) {
     double sane(double v) => v.isFinite ? v.clamp(0.0, 4000.0) : 0;
     final w = sane(size.width), h = sane(size.height);
@@ -145,10 +152,11 @@ class PlainGeometry {
           math.max(sane(headerHeight), sane(headerReserve)),
           sane(textScale),
           pictureOn,
+          videoKey,
         ),
       ChannelForm.row ||
       ChannelForm.slim =>
-        _lying(w, h, sane(valueWidth), sane(textScale)),
+        _lying(w, h, sane(valueWidth), sane(textScale), videoKey),
     };
   }
 
@@ -157,12 +165,16 @@ class PlainGeometry {
       Rect.fromLTRB(l, t, math.max(l, r), math.max(t, b));
 
   static PlainGeometry _standing(double w, double h, double headerHeight,
-      double headerReserve, double textScale, bool pictureOn) {
+      double headerReserve, double textScale, bool pictureOn, bool videoKey) {
     final narrow = w < 150, middle = w / 2;
+    // Too narrow for three keys in a row: mute gets a row of its own, also in
+    // a room without a camera, whose fader stands beside the others.
+    final stacked = w < 168 && h >= 400;
+    final three = videoKey && (stacked || w >= 168);
     final pad = narrow ? 12.0 : 18.0;
     final header = Rect.fromLTWH(
         0, 0, w, math.min(h, math.max(_standingHeader, headerHeight)));
-    final end = math.max(0.0, h - 82);
+    final end = math.max(0.0, h - (stacked ? 138 : 82));
 
     // Planned with the usual header, so a name over two lines costs its own
     // chart some height and nobody's fader a pixel.
@@ -183,11 +195,29 @@ class PlainGeometry {
     final capSize = Size(w < 120 ? 52 : (narrow ? 60 : 72), 36);
     final chart =
         hasChart ? _box(pad, chartTop, w - pad, top - axisBlock) : null;
-    final keyW = narrow
-        ? ((w - 12) / 2).clamp(0.0, 50.0)
-        : (w - 46) / 2;
-    final keyX = narrow ? ((w - 2 * keyW - 4) / 2).clamp(0.0, 10.0) : 18.0;
     final keyY = math.max(0.0, h - 64);
+    final Rect mute, more;
+    Rect? video;
+    if (stacked) {
+      final x = w < 120 ? 3.0 : 10.0;
+      final half = (w - 2 * x - 6) / 2;
+      mute = Rect.fromLTWH(x, keyY - 56, w - 2 * x, 50);
+      more = videoKey
+          ? Rect.fromLTWH(w - x - half, keyY, half, 50)
+          : Rect.fromLTWH(x, keyY, w - 2 * x, 50);
+      if (videoKey) video = Rect.fromLTWH(x, keyY, half, 50);
+    } else if (three) {
+      final x = w < 190 ? 10.0 : 18.0, third = (w - 2 * x - 16) / 3;
+      mute = Rect.fromLTWH(x, keyY, third, 50);
+      video = Rect.fromLTWH(x + third + 8, keyY, third, 50);
+      more = Rect.fromLTWH(w - x - third, keyY, third, 50);
+    } else {
+      final keyW =
+          narrow ? ((w - 12) / 2).clamp(0.0, 50.0) : (w - 46) / 2;
+      final keyX = narrow ? ((w - 2 * keyW - 4) / 2).clamp(0.0, 10.0) : 18.0;
+      mute = Rect.fromLTWH(keyX, keyY, keyW, 50);
+      more = Rect.fromLTWH(math.max(0, w - keyX - keyW), keyY, keyW, 50);
+    }
     return PlainGeometry._(
       size: Size(w, h),
       standing: true,
@@ -210,16 +240,21 @@ class PlainGeometry {
       grip: _box(0, top, w, end),
       capSize: capSize,
       valueBox: null,
-      mute: Rect.fromLTWH(keyX, keyY, keyW, 50),
-      more: Rect.fromLTWH(math.max(0, w - keyX - keyW), keyY, keyW, 50),
+      mute: mute,
+      more: more,
+      video: video,
     );
   }
 
   static PlainGeometry _lying(
-      double w, double h, double valueWidth, double textScale) {
+      double w, double h, double valueWidth, double textScale, bool videoKey) {
     const pad = 20.0;
     final controls = math.max(lyingHeader, h - 56), y = controls + 27;
     final valueX = math.max(0.0, w - pad - valueWidth);
+    final video = videoKey && valueX - 140 >= minSlot
+        ? Rect.fromLTWH(56, controls + 3, 48, 48)
+        : null;
+    final faderX = video == null ? 60.0 : 108.0;
     final axisHeight = 13 * textScale;
     final hasAxis = h >= 240;
     final chart = h >= 140
@@ -240,12 +275,13 @@ class PlainGeometry {
           ? Rect.zero
           : _box(pad, 56, w - pad, controls),
       meter: null,
-      slot: _box(72, y - 3, valueX - 20, y + 3),
-      grip: _box(60, controls + 3, valueX - 8, controls + 51),
+      slot: _box(faderX + 12, y - 3, valueX - 20, y + 3),
+      grip: _box(faderX, controls + 3, valueX - 8, controls + 51),
       capSize: const Size.square(20),
       valueBox: _box(valueX, controls + 3, w - pad, controls + 51),
       mute: Rect.fromLTWH(8, controls + 3, 48, 48),
       more: Rect.fromLTWH(math.max(0, w - 54), 0, 48, 48),
+      video: video,
     );
   }
 
@@ -258,9 +294,13 @@ class PlainGeometry {
       chart == other.chart &&
       axis == other.axis &&
       slot == other.slot &&
+      mute == other.mute &&
+      more == other.more &&
+      video == other.video &&
       valueBox == other.valueBox;
 
   @override
   int get hashCode =>
-      Object.hash(size, standing, header, chart, axis, slot, valueBox);
+      Object.hash(size, standing, header, chart, axis, slot, mute, more,
+          video, valueBox);
 }

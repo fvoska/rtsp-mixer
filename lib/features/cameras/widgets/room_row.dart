@@ -61,13 +61,14 @@ class RoomRowSkin {
     );
   }
 
-  factory RoomRowSkin.plain(ThemeData theme) {
+  /// [off]: a room that is switched off steps back.
+  factory RoomRowSkin.plain(ThemeData theme, {bool off = false}) {
     final scheme = theme.colorScheme;
     return RoomRowSkin(
       toy: false,
       face: Colors.transparent,
       edge: scheme.outlineVariant,
-      ink: scheme.onSurface,
+      ink: off ? scheme.onSurfaceVariant : scheme.onSurface,
       soft: scheme.onSurfaceVariant,
       key: scheme.secondaryContainer,
       keyInk: scheme.onSecondaryContainer,

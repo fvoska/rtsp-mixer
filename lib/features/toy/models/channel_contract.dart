@@ -38,6 +38,9 @@ class RoomActions {
   final VoidCallback onDetails;
   final VoidCallback onRemove;
 
+  /// Null with a single room: there is nothing to change places with.
+  final VoidCallback? onReorder;
+
   const RoomActions({
     required this.onVolume,
     required this.onToggleMute,
@@ -46,6 +49,7 @@ class RoomActions {
     required this.onQuality,
     required this.onDetails,
     required this.onRemove,
+    this.onReorder,
   });
 }
 
@@ -64,6 +68,9 @@ class LiveDeskProps {
   /// Called after the person confirmed.
   final ValueChanged<String> onRemoveRoom;
 
+  /// Gets the ids of all rooms in their new order.
+  final ValueChanged<List<String>> onReorder;
+
   /// The live picture of a camera, or null when it has none yet. A function
   /// so tests can stand in for media_kit's `Video`.
   final Widget? Function(String cameraId) picture;
@@ -76,6 +83,7 @@ class LiveDeskProps {
     required this.onAddRoom,
     required this.onStop,
     required this.onRemoveRoom,
+    required this.onReorder,
     required this.picture,
   });
 }

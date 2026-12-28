@@ -73,7 +73,8 @@ class _Audio extends AudioPlayerNotifier {
   }
 
   @override
-  Future<void> startMonitoring({bool videoPreview = false}) async =>
+  Future<void> startMonitoring(
+      {bool videoPreview = false, bool audible = false}) async =>
       calls.add('start');
 
   @override
@@ -205,6 +206,7 @@ Future<void> _pumpMonitor(
             onAddRoom: () {},
             onStop: () {},
             onRemoveRoom: (_) {},
+            onReorder: (_) {},
             picture: (_) => _pic,
           ),
         ),
@@ -660,9 +662,33 @@ void main() {
           ? tester.widget<ToyMonitor>(find.byType(ToyMonitor)).props
           : tester.widget<PlainMonitor>(find.byType(PlainMonitor)).props;
       expect(props.pictures, {'c0', 'c2'});
-      expect(props.cameras, same(before));
+      expect(props.cameras, orderedEquals(before));
       expect((props.cameras[1].volume, props.cameras[1].isMuted), (25, true));
     }
+    expect(audio.calls, isEmpty);
+  });
+
+  testWidgets('a room is moved by holding and dragging it', (tester) async {
+    final audio = await _pump(tester, _rooms(2));
+    List<String> order() => [
+          for (final c in tester
+              .widget<PlainMonitor>(find.byType(PlainMonitor))
+              .props
+              .cameras)
+            c.cameraId,
+        ];
+    expect(order(), ['c0', 'c1']);
+    // On the name, away from keys and fader.
+    final from = tester.getCenter(find.text('Nursery'));
+    final finger = await tester.startGesture(from);
+    await tester.pump(const Duration(milliseconds: 700));
+    for (var i = 1; i <= 5; i++) {
+      await finger.moveBy(const Offset(39, 0));
+      await tester.pump(const Duration(milliseconds: 60));
+    }
+    await finger.up();
+    await _settle(tester);
+    expect(order(), ['c1', 'c0']);
     expect(audio.calls, isEmpty);
   });
 }

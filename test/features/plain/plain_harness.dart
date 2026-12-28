@@ -93,6 +93,7 @@ class ActionLog {
         onQuality: quality ? () => calls.add('quality') : null,
         onDetails: () => calls.add('details'),
         onRemove: () => calls.add('remove'),
+        onReorder: () => calls.add('reorder'),
       );
 }
 

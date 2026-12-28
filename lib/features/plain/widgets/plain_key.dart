@@ -13,6 +13,7 @@ class PlainKey extends StatefulWidget {
     this.ring,
     this.radius = 8,
     this.expanded,
+    this.toggled,
   });
 
   /// Read out by a screen reader instead of the [child].
@@ -32,6 +33,9 @@ class PlainKey extends StatefulWidget {
 
   /// For a key that opens something: whether it is open.
   final bool? expanded;
+
+  /// For a key that switches something: whether it is on.
+  final bool? toggled;
   final Widget child;
 
   @override
@@ -57,6 +61,7 @@ class _PlainKeyState extends State<PlainKey> {
       button: true,
       label: widget.label,
       expanded: widget.expanded,
+      toggled: widget.toggled,
       onTap: widget.onTap,
       child: FocusableActionDetector(
         mouseCursor: SystemMouseCursors.click,
@@ -134,7 +139,7 @@ class _RingPainter extends CustomPainter {
       color != old.color || outside != old.outside || radius != old.radius;
 }
 
-enum PlainGlyph { sound, muted, more, close }
+enum PlainGlyph { sound, muted, more, close, video, videoOn }
 
 /// Line drawings on the keys.
 class PlainGlyphView extends StatelessWidget {
@@ -169,7 +174,18 @@ class _GlyphPainter extends CustomPainter {
       return;
     }
     final path = Path();
-    if (glyph == PlainGlyph.close) {
+    if (glyph == PlainGlyph.video || glyph == PlainGlyph.videoOn) {
+      path
+        ..addRRect(RRect.fromLTRBR(3, 7, 15, 17, const Radius.circular(2)))
+        ..moveTo(17.5, 11)
+        ..lineTo(21, 8.5)
+        ..lineTo(21, 15.5)
+        ..lineTo(17.5, 13)
+        ..close();
+      if (glyph == PlainGlyph.videoOn) {
+        canvas.drawPath(path, Paint()..color = color);
+      }
+    } else if (glyph == PlainGlyph.close) {
       path
         ..moveTo(6.5, 6.5)
         ..lineTo(17.5, 17.5)

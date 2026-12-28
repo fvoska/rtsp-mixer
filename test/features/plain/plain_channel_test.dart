@@ -594,7 +594,7 @@ void main() {
   });
 
   group('menu', () {
-    const all = ['Video', 'Quality', 'Details', 'Remove'];
+    const all = ['Reorder', 'Quality', 'Details', 'Remove'];
 
     Future<ActionLog> open(
       WidgetTester tester, {
@@ -621,7 +621,7 @@ void main() {
     }
 
     List<String> items(WidgetTester tester) => [
-          for (final label in ['Hide video', ...all, 'Dress up'])
+          for (final label in ['Video', 'Hide video', ...all, 'Dress up'])
             if (find.text(label).evaluate().isNotEmpty) label,
         ];
 
@@ -631,11 +631,40 @@ void main() {
       await open(tester);
       expect(items(tester), all);
       await tester.pumpWidget(const SizedBox());
-      await open(tester, pictureOn: true);
-      expect(items(tester), ['Hide video', 'Quality', 'Details', 'Remove']);
-      await tester.pumpWidget(const SizedBox());
       await open(tester, video: false, quality: false);
-      expect(items(tester), ['Details', 'Remove']);
+      expect(items(tester), ['Reorder', 'Details', 'Remove']);
+      // No room for a third key: the menu has it.
+      const small = (form: ChannelForm.strip, size: Size(120, 380));
+      for (final (on, words) in [(false, 'Video'), (true, 'Hide video')]) {
+        await tester.pumpWidget(const SizedBox());
+        await open(tester, shape: small, pictureOn: on);
+        expect(items(tester), [words, ...all]);
+      }
+      semantics.dispose();
+    });
+
+    testWidgets('the picture has its own key, which tells whether it is on',
+        (tester) async {
+      final semantics = tester.ensureSemantics();
+      for (final shape in [_strip, _row, _slim]) {
+        for (final on in [false, true]) {
+          final log = ActionLog();
+          useLargeSurface(tester);
+          await tester.pumpWidget(framed(
+            camera: room(),
+            form: shape.form,
+            size: shape.size,
+            pictureOn: on,
+            actions: log.actions(),
+          ));
+          final key = _label('Picture of Nursery');
+          expect(tester.getSemantics(key),
+              isSemantics(hasToggledState: true, isToggled: on));
+          await tester.tap(key);
+          await tester.pump(const Duration(milliseconds: 200));
+          expect(log.calls, ['video']);
+        }
+      }
       semantics.dispose();
     });
 
@@ -664,7 +693,9 @@ void main() {
           final why = '$shape text $scale';
           expect(tester.takeException(), isNull, reason: why);
           expect(tester.getSize(find.byType(PlainChannel)), shape.size);
-          for (final label in ['Hide video', 'Quality', 'Details', 'Remove']) {
+          // Four fit a narrow lying channel. Moving it by hand always works.
+          expect(items(tester), containsAll(['Quality', 'Details', 'Remove']));
+          for (final label in items(tester)) {
             final key = tester.getRect(_label(label));
             expect(key.height, greaterThanOrEqualTo(44), reason: why);
             final word = tester.renderObject<RenderParagraph>(find.descendant(

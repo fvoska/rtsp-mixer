@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rtsp_mixer/core/theme/toy_theme.dart';
 import 'package:rtsp_mixer/features/toy/models/channel_contract.dart';
 import 'package:rtsp_mixer/features/toy/models/channel_dress.dart';
 import 'package:rtsp_mixer/features/toy/models/channel_geometry.dart';
@@ -28,11 +29,18 @@ Iterable<(String, ChannelGeometry)> _all() sync* {
     for (final speaker in [true, false]) {
       for (final battery in [true, false]) {
         for (final text in [0.0, 80.0, 130.0]) {
-          yield (
-            '${form.name} $size speaker=$speaker battery=$battery text=$text',
-            ChannelGeometry.of(form, size,
-                speaker: speaker, battery: battery, textHeight: text),
-          );
+          // Only a phone has a battery, and a phone has no picture.
+          for (final video in [if (!battery) true, false]) {
+            yield (
+              '${form.name} $size speaker=$speaker battery=$battery '
+                  'text=$text video=$video',
+              ChannelGeometry.of(form, size,
+                  speaker: speaker,
+                  battery: battery,
+                  textHeight: text,
+                  videoKey: video),
+            );
+          }
         }
       }
     }
@@ -57,6 +65,7 @@ void main() {
           'grip': g.grip,
           'mute': g.mute,
           'more': g.more!,
+          'video': ?g.video,
           'speaker': ?g.speaker,
           'bars': ?g.bars,
         };
@@ -78,6 +87,7 @@ void main() {
                 reason: '$why: ${names[i]} $a over ${names[j]} $b');
           }
         }
+        if (g.video != null) continue;
         for (final other in ['socket', 'text', 'mute', 'more']) {
           expect(g.battery.deflate(0.01).overlaps(parts[other]!),
               other == 'text' && !g.hasBattery ? anything : isFalse,
@@ -103,7 +113,7 @@ void main() {
 
     test('keys are big enough to hit in the dark', () {
       for (final (why, g) in _all()) {
-        for (final key in [g.mute, g.more!]) {
+        for (final key in [g.mute, g.more!, ?g.video]) {
           expect(key.width, greaterThanOrEqualTo(44), reason: why);
           expect(key.height, greaterThanOrEqualTo(44), reason: why);
         }
@@ -278,6 +288,30 @@ void main() {
   });
 
   group('palette', () {
+    test('a room that is off has hardly any colour, and is not a lost one', () {
+      double colour(Color c) {
+        final high = [c.r, c.g, c.b].reduce(math.max);
+        final low = [c.r, c.g, c.b].reduce(math.min);
+        return high - low;
+      }
+
+      for (final (mode, ground) in [
+        (ToyMode.night, ToyColors.night.ground),
+        (ToyMode.day, ToyColors.day.ground),
+        (ToyMode.oled, ToyColors.oled.ground),
+      ]) {
+        for (final plastic in ToyPlastic.values) {
+          final off = ChannelPalette.off(plastic, mode);
+          final why = '${plastic.name} ${mode.name}';
+          expect(_contrast(off.ink, off.base), greaterThanOrEqualTo(4.5),
+              reason: why);
+          expect(colour(off.base), lessThan(colour(ground) + 0.06), reason: why);
+          expect(off.base,
+              isNot(ChannelPalette.of(plastic, mode, gone: true).base));
+        }
+      }
+    });
+
     test('text reads on every plastic, in every mode and state', () {
       for (final plastic in ToyPlastic.values) {
         for (final mode in ToyMode.values) {

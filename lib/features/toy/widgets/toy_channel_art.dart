@@ -285,6 +285,7 @@ abstract final class ToyArt {
       toyPath('M4 9.5 v5 h3.5 l4.5 4 v-13 l-4.5 4 z');
   static final wavesIcon =
       toyPath('M15.5 9 q2.6 3 0 6 M18.5 6.5 q4.6 5.5 0 11');
+  static final lensIcon = toyPath('M17 11 L22 7.5 L22 16.5 L17 13 Z');
   static final crossIcon = toyPath('M16 9.5 l5 5 M21 9.5 l-5 5');
 }
 

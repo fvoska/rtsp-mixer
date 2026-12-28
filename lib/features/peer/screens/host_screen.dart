@@ -148,12 +148,10 @@ class _StartStopButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (state.isBusy || !state.loaded) {
-      return const FilledButton(
+      return FilledButton.icon(
         onPressed: null,
-        child: SizedBox.square(
-          dimension: 20,
-          child: CircularProgressIndicator(strokeWidth: 2.5),
-        ),
+        icon: const LookSpinner(),
+        label: Text(state.isBusy ? 'Starting' : 'One moment'),
       );
     }
     if (state.isRunning) {

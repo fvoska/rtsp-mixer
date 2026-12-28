@@ -5,7 +5,11 @@ import '../../../core/logging/app_logger.dart';
 import '../../toy/models/channel_contract.dart';
 import '../../toy/widgets/room_sheets.dart';
 import '../models/player_state.dart';
+import '../helpers/desk_reading.dart';
+import '../models/video_view.dart';
 import '../providers/audio_player_provider.dart';
+import '../providers/video_views_provider.dart';
+import 'room_order_sheet.dart';
 
 /// What people can do on the live monitor, the same in both looks.
 ///
@@ -55,6 +59,15 @@ mixin LiveDeskActions<W extends ConsumerStatefulWidget> on ConsumerState<W> {
     props.onPictures(next);
   }
 
+  /// Remembers which part of a picture somebody zoomed to.
+  void setView(String id, VideoView view) {
+    try {
+      ref.read(videoViewsProvider.notifier).setView(id, view);
+    } catch (e) {
+      appLog('VIDEO', 'Could not remember picture zoom: $e');
+    }
+  }
+
   void showAllPictures() => props.onPictures({
         for (final c in props.cameras)
           if (!c.isPeer) c.cameraId,
@@ -78,6 +91,16 @@ mixin LiveDeskActions<W extends ConsumerStatefulWidget> on ConsumerState<W> {
     final sure = await confirmRemoveRoom(context, camera);
     if (sure && mounted && _camera(id) != null) props.onRemoveRoom(id);
   }
+
+  void _reorder() => showRoomOrder(
+        context,
+        rooms: [
+          for (final c in props.cameras) (id: c.cameraId, name: roomName(c)),
+        ],
+        onReorder: (ids) {
+          if (mounted) props.onReorder(ids);
+        },
+      );
 
   RoomActions actionsFor(CameraAudioState camera) {
     final id = camera.cameraId;
@@ -105,6 +128,7 @@ mixin LiveDeskActions<W extends ConsumerStatefulWidget> on ConsumerState<W> {
         pictureOn: pictures.contains(id),
       ),
       onRemove: () => _remove(id),
+      onReorder: props.cameras.length < 2 ? null : _reorder,
     );
   }
 }

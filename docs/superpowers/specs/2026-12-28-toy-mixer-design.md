@@ -50,7 +50,10 @@ Anti-goals
   nothing: a sleepy thumb must not jump the volume.
 - Channels adapt to height by shrinking the speaker, then dropping the sound
   bars, then the speaker, so the fader always has room.
-- "•••" opens inside the channel: Video, Dress up, Quality, Details, Remove.
+- A camera key on the channel turns the picture on and off; it is cream while on.
+- "•••" opens inside the channel: Dress up, Reorder, Quality, Details, Remove.
+- A channel held by its plastic (not by a key or the fader) comes off the desk
+  and can be put down elsewhere; "Reorder" does the same in a list.
 - Quality is never changed automatically: it reopens the stream.
 - Enlarging a picture turns the phone sideways; where that is not possible the
   same screen works upright.

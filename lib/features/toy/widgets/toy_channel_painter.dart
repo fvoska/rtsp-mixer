@@ -12,23 +12,14 @@ import '../models/channel_palette.dart';
 import 'toy_channel_art.dart';
 import 'toy_channel_motion.dart';
 
-/// The last minute as [count] bars of 0..1, newest at the right: the loudest
-/// moment of each stretch, so a short cry is never averaged away. While less
-/// than a minute has been heard the left side stays empty.
-List<double> soundBars(List<double> history, int count) {
-  final bars = List<double>.filled(math.max(0, count), 0);
-  if (count <= 0) return bars;
-  final missing = kLevelHistoryCapacity - history.length;
-  for (var i = math.max(0, -missing); i < history.length; i++) {
-    final v = history[i];
-    if (!v.isFinite) continue;
-    final bar = (i + missing) * count ~/ kLevelHistoryCapacity;
-    // Whole steps, so that a flicker nobody can see does not repaint.
-    final step = (v.clamp(0.0, 1.0) * 50).round() / 50;
-    if (step > bars[bar]) bars[bar] = step;
-  }
-  return bars;
-}
+/// The last minute as [count] bars of 0..1, newest at the right. While less
+/// than a minute has been heard the left side stays empty. For [total] see
+/// [levelBars].
+List<double> soundBars(List<double> history, int count, {int total = 0}) => [
+      for (final v in levelBars(history, count, total: total))
+        // Whole steps, so that a flicker nobody can see does not repaint.
+        ((v ?? 0) * 50).round() / 50,
+    ];
 
 /// The moulded body with everything that only shows something: plug, speaker,
 /// battery and sound bars. Paints a little outside its size (the cable).

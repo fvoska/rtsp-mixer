@@ -1,15 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/look/app_look.dart';
 import '../../../core/theme/status_colors.dart';
-import '../../../core/theme/toy_plate.dart';
 import '../../../core/widgets/look_page.dart';
 import '../../toy/models/channel_dress.dart';
-import '../../toy/models/channel_palette.dart';
 import '../../toy/providers/channel_dress_provider.dart';
+import '../../toy/widgets/plastic_swatch.dart';
 import '../helpers/camera_subtitle.dart';
 import '../models/protect_camera.dart';
 import 'camera_source_badge.dart';
+import 'picker_header.dart';
 
 /// Rooms that are not in the running session yet; a tap adds one to it. In
 /// Playful each shows the plastic its channel is going to have.
@@ -20,6 +21,7 @@ class AddCameraSheet extends ConsumerWidget {
     required this.showSource,
     required this.isThird,
     required this.onPick,
+    this.sortLabel,
   });
 
   final List<ProtectCamera> cameras;
@@ -28,6 +30,9 @@ class AddCameraSheet extends ConsumerWidget {
   /// Two rooms play already.
   final bool isThird;
   final void Function(String cameraId) onPick;
+
+  /// How [cameras] are ordered. Null when that is of no interest.
+  final String? sortLabel;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -46,12 +51,23 @@ class AddCameraSheet extends ConsumerWidget {
         children: [
           Padding(
             padding: EdgeInsets.fromLTRB(edge, 22, edge, 8),
-            child: Semantics(
-              header: true,
-              child: Text(
-                'Add camera to session',
-                style: theme.textTheme.titleLarge?.copyWith(fontSize: 20),
-              ),
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 12,
+              runSpacing: 4,
+              children: [
+                Semantics(
+                  header: true,
+                  child: Text(
+                    'Add camera to session',
+                    style: theme.textTheme.titleLarge?.copyWith(fontSize: 20),
+                  ),
+                ),
+                if (sortLabel case final label? when cameras.length > 1)
+                  CameraSortKey(
+                      look: toy ? AppLook.toy : AppLook.plain, label: label),
+              ],
             ),
           ),
           if (cameras.isEmpty)
@@ -95,7 +111,7 @@ class AddCameraSheet extends ConsumerWidget {
     return ListTile(
       enabled: trouble == null,
       leading: context.isToy
-          ? _Swatch(dress.plastic, gone: trouble != null)
+          ? PlasticSwatch(dress.plastic, gone: trouble != null)
           : Icon(
               Icons.circle,
               size: 12,
@@ -118,25 +134,6 @@ class AddCameraSheet extends ConsumerWidget {
         overflow: TextOverflow.ellipsis,
       ),
       onTap: trouble == null ? () => onPick(camera.id) : null,
-    );
-  }
-}
-
-/// A piece of the channel's plastic.
-class _Swatch extends StatelessWidget {
-  const _Swatch(this.plastic, {required this.gone});
-
-  final ToyPlastic plastic;
-  final bool gone;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette =
-        ChannelPalette.of(plastic, ToyMode.of(context), gone: gone);
-    return CustomPaint(
-      size: const Size(34, 38),
-      painter: ToyPlatePainter(
-          face: palette.base, edge: palette.dark, radius: 10, lip: 4),
     );
   }
 }

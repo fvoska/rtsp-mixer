@@ -16,6 +16,7 @@ class ToyChannelKey extends StatefulWidget {
     this.radius = 16,
     this.gap = EdgeInsets.zero,
     this.expanded,
+    this.toggled,
   });
 
   /// Read out by a screen reader instead of the [child].
@@ -33,6 +34,9 @@ class ToyChannelKey extends StatefulWidget {
 
   /// For a key that opens something: whether it is open.
   final bool? expanded;
+
+  /// For a key that switches something: whether it is on.
+  final bool? toggled;
   final Widget child;
 
   @override
@@ -54,6 +58,7 @@ class _ToyChannelKeyState extends State<ToyChannelKey> {
       button: true,
       label: widget.label,
       expanded: widget.expanded,
+      toggled: widget.toggled,
       child: FocusableActionDetector(
         mouseCursor: SystemMouseCursors.click,
         onShowFocusHighlight: (on) => setState(() => _focused = on),
@@ -139,7 +144,7 @@ class _KeyPainter extends CustomPainter {
       radius != old.radius;
 }
 
-enum ToyKeyIcon { sound, muted, more }
+enum ToyKeyIcon { sound, muted, more, video }
 
 class ToyKeyIconView extends StatelessWidget {
   const ToyKeyIconView(this.icon, {super.key, required this.color});
@@ -168,6 +173,15 @@ class _KeyIconPainter extends CustomPainter {
       for (final x in const [5.0, 12.0, 19.0]) {
         canvas.drawCircle(Offset(x, 12), 2.5, fill);
       }
+      return;
+    }
+    if (icon == ToyKeyIcon.video) {
+      canvas
+        ..drawRRect(
+            RRect.fromRectAndRadius(const Rect.fromLTRB(2, 6.5, 15.5, 17.5),
+                const Radius.circular(3)),
+            fill)
+        ..drawPath(ToyArt.lensIcon, fill);
       return;
     }
     final line = Paint()

@@ -68,6 +68,7 @@ void main() {
                       onAddRoom: () {},
                       onStop: () {},
                       onRemoveRoom: (_) {},
+            onReorder: (_) {},
                       picture: (_) => const Placeholder(),
                     ),
                   ),

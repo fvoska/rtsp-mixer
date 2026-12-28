@@ -174,7 +174,9 @@ class _RoomsStepState extends ConsumerState<RoomsStep> {
     final trouble = cameraTrouble(camera);
     final can = trouble == null;
     final mode = ToyMode.of(context);
-    final plastic = ChannelPalette.of(dress.plastic, mode, gone: !can);
+    final plastic = can && !on
+        ? ChannelPalette.off(dress.plastic, mode)
+        : ChannelPalette.of(dress.plastic, mode, gone: !can);
     final ink = style.isToy ? plastic.ink : style.ink;
     final name = camera.name?.trim() ?? '';
     final stacked = setupStacks(context);

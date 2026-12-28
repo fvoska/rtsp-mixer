@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/toy_theme.dart';
 import '../../monitoring/models/player_state.dart';
 import '../../monitoring/models/video_view.dart';
+import '../../monitoring/widgets/cropped_picture.dart';
 import '../models/channel_dress.dart';
 import '../models/channel_mood.dart';
 import '../models/channel_palette.dart';
@@ -26,6 +27,7 @@ class PictureTile extends StatelessWidget {
     required this.onOpen,
     required this.onHide,
     required this.onShow,
+    required this.onView,
     this.picture,
     this.view = VideoView.whole,
     this.named = true,
@@ -59,6 +61,9 @@ class PictureTile extends StatelessWidget {
   final VoidCallback onHide;
   final VoidCallback onShow;
 
+  /// Gets the crop after every zoom and move.
+  final ValueChanged<VideoView> onView;
+
   static const _grey = Color(0xFF6A7273);
   static const _dark = Color(0xFF23292A);
 
@@ -72,6 +77,11 @@ class PictureTile extends StatelessWidget {
   /// camera that only sends no sound still shows its room, so the tile keeps
   /// its colour while the channel turns grey.
   bool get _isBlind => _isLost || mood.state == ChannelState.connecting;
+
+  /// What there is to see, if anything.
+  Widget? get _live => _isPicture && !_isBlind ? picture : null;
+
+  String get _openLabel => '${roomName(camera)}, full screen';
 
   @override
   Widget build(BuildContext context) {
@@ -163,7 +173,15 @@ class PictureTile extends StatelessWidget {
                   ),
                 ),
               ),
-              if (!_isBlind && picture != null) _Cropped(view: view, child: picture!),
+              if (_live case final picture?)
+                CroppedPicture(
+                  label: _openLabel,
+                  view: view,
+                  onViewChanged: onView,
+                  onTap: onOpen,
+                  focusColor: ToyColors.yellow,
+                  child: picture,
+                ),
             ],
           ),
         );
@@ -175,10 +193,11 @@ class PictureTile extends StatelessWidget {
     final hideable = _isPicture && fit.isBig;
     final showName = named && (fit.hasTwoLines || _note == null);
     return [
-      if (kind != TileKind.soundOnly)
+      // A live picture answers to taps itself, beside its other gestures.
+      if (kind != TileKind.soundOnly && _live == null)
         Positioned.fill(
           child: _Press(
-            label: _isPicture ? '$name, full screen' : 'Show picture of $name',
+            label: _isPicture ? _openLabel : 'Show picture of $name',
             radius: fit.radius,
             onPressed: _isPicture ? onOpen : onShow,
           ),
@@ -435,38 +454,6 @@ class _Press extends StatelessWidget {
             focusColor: ToyColors.yellow.withValues(alpha: 0.35),
             onTap: onPressed,
           ),
-        ),
-      );
-}
-
-/// The part of the picture this camera was last zoomed to, filling the tile.
-/// The crop is stored for a 16:9 picture, so the picture gets that shape and
-/// the few pixels the frame takes from it are cut off evenly.
-class _Cropped extends StatelessWidget {
-  const _Cropped({required this.view, required this.child});
-
-  final VideoView view;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => IgnorePointer(
-        child: ExcludeSemantics(
-          child: LayoutBuilder(builder: (context, box) {
-            final width = math.max(box.maxWidth, box.maxHeight * 16 / 9);
-            final size = Size(width, width * 9 / 16);
-            return ClipRect(
-              child: OverflowBox(
-                minWidth: size.width,
-                maxWidth: size.width,
-                minHeight: size.height,
-                maxHeight: size.height,
-                child: Transform(
-                  transform: view.toMatrix(size),
-                  child: child,
-                ),
-              ),
-            );
-          }),
         ),
       );
 }

@@ -105,6 +105,7 @@ class _Desk {
         onQuality: quality ? () => calls.add('quality') : null,
         onDetails: () => calls.add('details'),
         onRemove: () => calls.add('remove'),
+        onReorder: () => calls.add('reorder'),
       );
 }
 
@@ -267,9 +268,26 @@ void main() {
       await _pump(tester, _Desk(_cam()), showSpeaker: false);
       expect(_geometry(tester).speaker, isNull);
       expect(_geometry(tester).grip, beside.grip);
-      await tester.tap(find.bySemanticsLabel('More options for Nursery'));
-      await tester.pumpAndSettle();
-      expect(find.text('Video'), findsOneWidget);
+    });
+
+    testWidgets('the picture has its own key, which tells whether it is on',
+        (tester) async {
+      final handle = tester.ensureSemantics();
+      final key = find.bySemanticsLabel('Picture of Nursery');
+      for (final form in ChannelForm.values) {
+        final desk = _Desk(_cam());
+        await _pump(tester, desk, form: form);
+        expect(tester.getSemantics(key),
+            isSemantics(hasToggledState: true, isToggled: false));
+        await tester.tap(key);
+        expect(desk.calls, ['video'], reason: form.name);
+        await _pump(tester, desk, form: form, pictureOn: true);
+        expect(tester.getSemantics(key),
+            isSemantics(hasToggledState: true, isToggled: true));
+        await _pump(tester, desk, form: form, video: false);
+        expect(key, findsNothing);
+      }
+      handle.dispose();
     });
   });
 
@@ -429,8 +447,9 @@ void main() {
         (tester) async {
       final desk = _Desk(_cam(volume: 50));
       await _pump(tester, desk);
-      await tester.trackpadFling(
-          find.byType(ToyFader), const Offset(0, -200), 800);
+      final grip = find.descendant(
+          of: find.byType(ToyFader), matching: find.byType(GestureDetector));
+      await tester.trackpadFling(grip, const Offset(0, -200), 800);
       await tester.pump(const Duration(seconds: 1));
       expect(desk.volumes, isEmpty);
     });
@@ -480,6 +499,8 @@ void main() {
               of: find.byType(ToyFader), matching: find.byType(CustomPaint))
           .first;
       expect(fader, isNot(ring()));
+      // The key for the picture comes first.
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pump();
       expect(fader, ring());
@@ -514,7 +535,7 @@ void main() {
         await tester.pump();
         final channel = tester.getRect(find.byType(ToyChannel));
         for (final item in [
-          'Video', 'Dress up', 'Quality', 'Details', 'Remove', //
+          'Dress up', 'Reorder', 'Quality', 'Details', 'Remove', //
         ]) {
           expect(find.text(item), findsOneWidget, reason: '${form.name} $item');
           final key = tester.getRect(find.bySemanticsLabel(item));
@@ -533,8 +554,7 @@ void main() {
       await _pump(tester, _Desk(_cam()), video: false, quality: false);
       await tester.tap(find.bySemanticsLabel('More options for Nursery'));
       await tester.pump();
-      expect(find.text('Video'), findsNothing);
-      expect(find.text('Hide video'), findsNothing);
+      expect(find.bySemanticsLabel('Picture of Nursery'), findsNothing);
       expect(find.text('Quality'), findsNothing);
       expect(find.text('Dress up'), findsOneWidget);
       expect(find.text('Remove'), findsOneWidget);
@@ -544,8 +564,8 @@ void main() {
       final desk = _Desk(_cam());
       await _pump(tester, desk, pictureOn: true);
       for (final (label, call) in [
-        ('Hide video', 'video'),
         ('Dress up', 'dress'),
+        ('Reorder', 'reorder'),
         ('Quality', 'quality'),
         ('Details', 'details'),
         ('Remove', 'remove'),
@@ -608,12 +628,18 @@ void main() {
     testWidgets('keys answer to the keyboard', (tester) async {
       final desk = _Desk(_cam());
       await _pump(tester, desk);
-      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-      await tester.pump();
+      Future<void> next() async {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+      }
+
+      await next();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await next();
+      await next();
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pump();
-      expect(desk.calls, ['mute']);
+      expect(desk.calls, ['video', 'mute']);
     });
   });
 

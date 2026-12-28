@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../../core/widgets/look_page.dart' show LookSpinner;
 import 'setup_style.dart';
 
 /// A surface: moulded plastic on an [edge], or flat when there is none. As
@@ -135,14 +136,11 @@ class SetupCta extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               if (busy) ...[
-                SizedBox.square(
-                  dimension: 18,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2.5,
-                    color: style.ctaInk,
-                  ),
+                IconTheme.merge(
+                  data: IconThemeData(color: style.ctaInk),
+                  child: const LookSpinner(),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: 14),
               ],
               Flexible(
                 child: Text(

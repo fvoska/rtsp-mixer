@@ -199,7 +199,11 @@ void main() {
           expect(find.textContaining('Listening'), findsNothing);
           expect(find.textContaining('rooms live'), findsNothing);
           expect(find.text(words), findsWidgets);
-          expect(find.text('Porch is off'), findsOneWidget);
+          expect(
+              find.text(status == CameraConnectionStatus.connecting
+                  ? 'Porch is connecting'
+                  : 'Porch is off'),
+              findsOneWidget);
         }
       });
     });
@@ -226,6 +230,19 @@ void main() {
     expect(find.byType(ListTile), findsOneWidget);
     expect(find.text('Backyard'), findsOneWidget);
     expect(warning, findsOneWidget);
+  });
+
+  testWidgets('add picker is sorted like the camera list, and can change that',
+      (tester) async {
+    await _pumpLive(tester, [fiona], allCameras: allCameras);
+    await openPicker(tester);
+    double y(String name) => tester.getTopLeft(find.text(name)).dy;
+    expect(y('Porch'), lessThan(y('Backyard')));
+    await tester.tap(find.text('Your order'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ListTile, 'A to Z'));
+    await tester.pumpAndSettle();
+    expect(y('Backyard'), lessThan(y('Porch')));
   });
 
   testWidgets('add picker does not warn about a second camera',

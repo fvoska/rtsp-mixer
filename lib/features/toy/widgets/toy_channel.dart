@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../../core/theme/toy_theme.dart';
 import '../../monitoring/models/player_state.dart';
 import '../models/channel_contract.dart';
 import '../models/channel_dress.dart';
@@ -34,6 +35,7 @@ class ToyChannel extends StatefulWidget {
     this.pictureOn = false,
     this.showSpeaker = true,
     this.showMenu = true,
+    this.lift,
   });
 
   final CameraAudioState camera;
@@ -44,7 +46,7 @@ class ToyChannel extends StatefulWidget {
   final bool batterySaver;
 
   /// The room's picture is on screen: standing channels leave out the speaker
-  /// so the fader keeps its length, and the menu says "Hide video".
+  /// so the fader keeps its length, and the video key is lit.
   final bool pictureOn;
 
   /// False leaves out the speaker of a standing channel although its own
@@ -54,6 +56,10 @@ class ToyChannel extends StatefulWidget {
   /// False leaves out the more key and its menu, for a channel that is only
   /// being looked at.
   final bool showMenu;
+
+  /// Makes the plastic itself, without keys and fader, the handle to move the
+  /// channel by.
+  final Widget Function(Widget body)? lift;
 
   @override
   State<ToyChannel> createState() => _ToyChannelState();
@@ -101,6 +107,9 @@ class _ToyChannelState extends State<ToyChannel>
     super.dispose();
   }
 
+  bool get _hasVideoKey =>
+      widget.showMenu && widget.actions.onToggleVideo != null;
+
   void _measure(Size size, String name, ChannelMood mood, TextScaler scaler) {
     final battery = mood.lowBattery != null;
     final key = (
@@ -109,6 +118,7 @@ class _ToyChannelState extends State<ToyChannel>
       widget.pictureOn,
       widget.showSpeaker,
       widget.showMenu,
+      _hasVideoKey,
       battery,
       name,
       mood.words,
@@ -123,6 +133,7 @@ class _ToyChannelState extends State<ToyChannel>
           battery: battery,
           textHeight: textHeight,
           menuKey: widget.showMenu,
+          videoKey: _hasVideoKey,
         );
     var geometry = layOut();
     ChannelLabelPlan fit([int? nameLines]) => ChannelLabelPlan.fit(
@@ -165,14 +176,13 @@ class _ToyChannelState extends State<ToyChannel>
 
   List<ToyMenuItem> _menuItems() {
     final a = widget.actions;
-    final video = a.onToggleVideo, quality = a.onQuality;
+    final quality = a.onQuality, reorder = a.onReorder;
     ToyMenuItem item(String label, VoidCallback action,
             {bool bright = false}) =>
         (label: label, onTap: () => _choose(action), bright: bright);
     return [
-      if (video != null)
-        item(widget.pictureOn ? 'Hide video' : 'Video', video),
       item('Dress up', a.onDressUp, bright: true),
+      if (reorder != null) item('Reorder', reorder),
       if (quality != null) item('Quality', quality),
       item('Details', a.onDetails),
       item('Remove', a.onRemove),
@@ -248,6 +258,8 @@ class _ToyChannelState extends State<ToyChannel>
     return Size(width, height);
   }
 
+  static Widget _fixed(Widget body) => body;
+
   Widget _parts(
     ChannelPalette palette,
     ChannelMood mood,
@@ -255,7 +267,8 @@ class _ToyChannelState extends State<ToyChannel>
     SpeakerHoles? holes,
     bool still,
   ) {
-    final g = _geometry, more = _geometry.more;
+    final g = _geometry, more = _geometry.more, video = _geometry.video;
+    final on = widget.pictureOn;
     final threshold = widget.levelThreshold.isFinite
         ? widget.levelThreshold.clamp(0.0, 0.95)
         : 0.25;
@@ -279,7 +292,7 @@ class _ToyChannelState extends State<ToyChannel>
       clipBehavior: Clip.none,
       children: [
         Positioned.fill(
-          child: CustomPaint(
+          child: (widget.lift ?? _fixed)(CustomPaint(
             painter: ToyChannelPainter(
               geometry: g,
               palette: palette,
@@ -288,13 +301,14 @@ class _ToyChannelState extends State<ToyChannel>
               bars: soundBars(
                 mood.isLive ? widget.camera.levelHistory : const [],
                 g.barCount,
+                total: widget.camera.levelSamples,
               ),
               threshold: threshold,
               holes: holes,
               motion: _motion,
               covered: covered,
             ),
-          ),
+          )),
         ),
         if (!covered)
           Positioned.fromRect(
@@ -349,6 +363,26 @@ class _ToyChannelState extends State<ToyChannel>
             ),
           ),
         ),
+        if (video != null)
+          Positioned.fromRect(
+            rect: video,
+            child: unlessCovered(
+              video,
+              ToyChannelKey(
+                label: 'Picture of $name',
+                toggled: on,
+                onTap: () => widget.actions.onToggleVideo?.call(),
+                color: on ? ToyColors.cream : palette.dark,
+                edge: on ? ToyColors.creamEdge : null,
+                ink: on ? ToyColors.black : palette.keyInk,
+                gap: g.videoGap,
+                child: ToyKeyIconView(
+                  ToyKeyIcon.video,
+                  color: on ? ToyColors.black : palette.keyInk,
+                ),
+              ),
+            ),
+          ),
         if (more != null)
           Positioned.fromRect(
             rect: more,

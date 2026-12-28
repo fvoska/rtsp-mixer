@@ -55,6 +55,10 @@ class DeskReading {
         sessionNotificationTitle(now),
         switch (off.length) {
           0 => 'Check the rooms',
+          1 when now == SessionStatus.connecting =>
+            '${nameOf(off.single)} is connecting',
+          final n when now == SessionStatus.connecting =>
+            '$n rooms are connecting',
           1 => '${nameOf(off.single)} is off',
           final n => '$n rooms are off',
         },

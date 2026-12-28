@@ -31,6 +31,7 @@ class PlainChannel extends StatefulWidget {
     this.batterySaver = false,
     this.pictureOn = false,
     this.besidePicture = false,
+    this.lift,
   });
 
   final CameraAudioState camera;
@@ -42,12 +43,16 @@ class PlainChannel extends StatefulWidget {
   final bool batterySaver;
 
   /// The room's picture is on screen: the chart gives way to the fader first,
-  /// and the menu says "Hide video".
+  /// and the key for it is filled in.
   final bool pictureOn;
 
   /// A neighbour's picture is on: the same shape as with one's own, so that
   /// the faders stay level.
   final bool besidePicture;
+
+  /// Makes the channel itself, without keys and fader, the handle to move it
+  /// by.
+  final Widget Function(Widget body)? lift;
 
   @override
   State<PlainChannel> createState() => _PlainChannelState();
@@ -94,6 +99,7 @@ class _PlainChannelState extends State<PlainChannel> {
       size,
       widget.form,
       _short,
+      widget.actions.onToggleVideo != null,
       name,
       plainSentence(mood),
       plainWords(mood).first,
@@ -103,7 +109,8 @@ class _PlainChannelState extends State<PlainChannel> {
     );
     if (key != _fitKey) {
       _fit = _Fit.of(size, widget.form, name, mood, measure,
-          pictureOn: _short);
+          pictureOn: _short,
+          videoKey: widget.actions.onToggleVideo != null);
       _fitKey = key;
     }
     return _fit;
@@ -143,9 +150,13 @@ class _PlainChannelState extends State<PlainChannel> {
     final small = plainText(13, color: c.muted, height: 1);
 
     final toggleVideo = actions.onToggleVideo, quality = actions.onQuality;
+    final reorder = actions.onReorder, on = widget.pictureOn;
     final items = [
-      if (toggleVideo != null)
+      if (toggleVideo != null && g.video == null)
         _entry(widget.pictureOn ? 'Hide video' : 'Video', toggleVideo),
+      // A narrow lying channel has room for four; there it can be dragged.
+      if (reorder != null && (g.standing || g.video != null || toggleVideo == null))
+        _entry('Reorder', reorder),
       if (quality != null) _entry('Quality', quality),
       _entry('Details', actions.onDetails),
       _entry('Remove', actions.onRemove),
@@ -168,6 +179,7 @@ class _PlainChannelState extends State<PlainChannel> {
                   rect: chart,
                   child: PlainChart(
                     history: camera.levelHistory,
+                    total: camera.levelSamples,
                     threshold: widget.levelThreshold,
                     count: !g.standing ? 60 : (size.width < 150 ? 20 : 30),
                     palette: c,
@@ -228,6 +240,9 @@ class _PlainChannelState extends State<PlainChannel> {
                   child: Text(sentence,
                       style: _Fit.sentenceStyle(c.ink, fit.sentenceSize)),
                 ),
+              // Over what only shows something, under what can be used.
+              if (widget.lift case final lift?)
+                Positioned.fill(child: lift(const SizedBox.expand())),
               Positioned.fill(
                 child: _Covered(
                   covered: covered(g.grip),
@@ -261,6 +276,25 @@ class _PlainChannelState extends State<PlainChannel> {
                   ),
                 ),
               ),
+              if (g.video case final video? when toggleVideo != null)
+                Positioned.fromRect(
+                  rect: video,
+                  child: _Covered(
+                    covered: covered(video),
+                    child: PlainKey(
+                      label: 'Picture of $name',
+                      toggled: on,
+                      onTap: toggleVideo,
+                      ink: c.ink,
+                      line: on ? c.ink : (g.standing ? c.line : null),
+                      ring: c.ink,
+                      child: PlainGlyphView(
+                        on ? PlainGlyph.videoOn : PlainGlyph.video,
+                        color: c.ink,
+                      ),
+                    ),
+                  ),
+                ),
               if (_open)
                 Positioned.fromRect(
                   rect: menu.rect,
@@ -344,6 +378,7 @@ class _Fit {
     ChannelMood mood,
     PlainMeasure measure, {
     required bool pictureOn,
+    required bool videoKey,
   }) {
     const black = Color(0xFF000000);
     (PlainHeaderPlan, PlainGeometry) plan({required bool explained}) {
@@ -366,6 +401,7 @@ class _Fit {
               40, measure('100%', PlainFader.valueStyle(black)).size.width),
           textScale: measure.scaler.scale(13) / 13,
           pictureOn: pictureOn,
+          videoKey: videoKey,
         ),
       );
     }

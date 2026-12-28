@@ -181,7 +181,9 @@ class _ToyFaderState extends State<ToyFader>
       clipBehavior: Clip.none,
       children: [
         Positioned.fill(
-          child: CustomPaint(
+          // Only the grip takes hold of it. The rest belongs to the channel.
+          child: IgnorePointer(
+            child: CustomPaint(
             painter: _FaderPainter(
               geometry: g,
               palette: widget.palette,
@@ -190,7 +192,7 @@ class _ToyFaderState extends State<ToyFader>
               focused: _focused,
               squash: _squash,
             ),
-          ),
+          )),
         ),
         Positioned.fromRect(
           rect: number,

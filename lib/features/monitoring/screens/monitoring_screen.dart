@@ -6,6 +6,9 @@ import '../../../core/logging/app_logger.dart';
 import '../../../core/look/app_look.dart';
 import '../../../core/providers/settings_provider.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../cameras/helpers/camera_ordering.dart';
+import '../../cameras/models/camera_sort.dart';
+import '../../cameras/models/protect_camera.dart';
 import '../../cameras/providers/camera_provider.dart';
 import '../../cameras/providers/ordered_cameras_provider.dart';
 import '../../cameras/widgets/add_camera_sheet.dart';
@@ -20,6 +23,18 @@ import '../models/player_state.dart';
 import '../providers/audio_player_provider.dart';
 import '../providers/session_history_provider.dart';
 import '../widgets/camera_video.dart';
+
+/// Ids of all cameras in the user's own order, then those that are saved in it
+/// but not known right now.
+final _orderProvider = Provider<List<String>>((ref) {
+  final cameras = ref.watch(cameraNotifierProvider
+      .select((s) => s.value?.cameras ?? const <ProtectCamera>[]));
+  final saved = ref.watch(settingsProvider.select((s) => s.cameraOrder));
+  return {
+    for (final c in inCustomOrder(cameras, saved)) c.id,
+    ...saved,
+  }.toList();
+});
 
 class MonitoringScreen extends ConsumerStatefulWidget {
   const MonitoringScreen({super.key});
@@ -36,6 +51,9 @@ class _MonitoringScreenState extends ConsumerState<MonitoringScreen>
 
   bool _videoSuspendedByLifecycle = false;
   bool _disposed = false;
+
+  /// The rooms as they last were, by camera id.
+  Map<String, CameraAudioState> _lastRooms = const {};
 
   /// Cameras that were streaming at the last change of the session.
   Set<String> _streaming = const {};
@@ -153,8 +171,8 @@ class _MonitoringScreenState extends ConsumerState<MonitoringScreen>
     // other places than this screen. Empty is also what a restart passes
     // through; see [_startMonitoringFlow].
     if (cameras.isNotEmpty) {
-      final ids = {for (final c in cameras) c.cameraId};
-      _perCameraVideo.removeWhere((id, _) => !ids.contains(id));
+      _lastRooms = {for (final c in cameras) c.cameraId: c};
+      _perCameraVideo.removeWhere((id, _) => !_lastRooms.containsKey(id));
     }
     final streaming = {
       for (final c in cameras)
@@ -237,20 +255,60 @@ class _MonitoringScreenState extends ConsumerState<MonitoringScreen>
   /// Open a picker of cameras that exist but aren't in the mix yet, and add
   /// the chosen one to the LIVE session (never restarts the others).
   void _openAddPicker() {
-    final cameraState = ref.read(cameraNotifierProvider).value;
-    final addable = addableCameras(ref.read(orderedCamerasProvider), _cameras);
     showModalBottomSheet<void>(
       context: context,
-      builder: (sheetContext) => AddCameraSheet(
-        cameras: addable,
-        showSource: cameraState?.hasMixedSources ?? false,
-        isThird: _cameras.length >= 2,
-        onPick: (id) {
-          Navigator.of(sheetContext).pop();
-          _onAddCamera(id);
-        },
-      ),
+      // Follows the list, so a different sorting shows at once.
+      builder: (_) => Consumer(builder: (sheetContext, ref, _) {
+        final (sort, days) = ref.watch(
+            settingsProvider.select((s) => (s.cameraSort, s.cameraSortDays)));
+        return AddCameraSheet(
+          cameras: addableCameras(ref.watch(orderedCamerasProvider), _cameras),
+          sortLabel: cameraSortLabel(sort, days),
+          showSource: ref.watch(cameraNotifierProvider
+              .select((s) => s.value?.hasMixedSources ?? false)),
+          isThird: _cameras.length >= 2,
+          onPick: (id) {
+            Navigator.of(sheetContext).pop();
+            _onAddCamera(id);
+          },
+        );
+      }),
     );
+  }
+
+  /// The rooms on the desk were rearranged. That is the user's own order, here
+  /// and in the picker; rooms that are not on keep their places in it.
+  void _onReorder(List<String> ids) {
+    try {
+      final settings = ref.read(settingsProvider.notifier);
+      settings.setCameraOrder(rearrangedIds(ref.read(_orderProvider), ids));
+    } catch (e) {
+      appLog('UI', 'New order not saved: $e');
+    }
+  }
+
+  /// The rooms to show, in the user's own order. That order and not the one of
+  /// the picker: sorted by use, the faders would change places from one night
+  /// to the next.
+  ///
+  /// While the player has none (just started, or restarting with other stream
+  /// settings) they are the chosen rooms, connecting, so that nobody looks at
+  /// an empty desk.
+  List<CameraAudioState> _roomsOf(AsyncValue<MonitoringState> session) {
+    final chosen = ref.watch(cameraNotifierProvider
+        .select((s) => s.value?.selectedCameras ?? const <ProtectCamera>[]));
+    var rooms = session.value?.cameras ?? const <CameraAudioState>[];
+    if (rooms.isEmpty && !session.hasError) {
+      rooms = [
+        for (final c in chosen)
+          CameraAudioState.joining(c).copyWith(
+            volume: _lastRooms[c.id]?.volume,
+            isMuted: _lastRooms[c.id]?.isMuted,
+          ),
+      ];
+    }
+    return inOrderOf(rooms, ref.watch(_orderProvider),
+        idOf: (c) => c.cameraId);
   }
 
   @override
@@ -277,8 +335,7 @@ class _MonitoringScreenState extends ConsumerState<MonitoringScreen>
       );
     }
 
-    final cameras =
-        monitoringState.value?.cameras ?? const <CameraAudioState>[];
+    final cameras = _roomsOf(monitoringState);
     final props = LiveDeskProps(
       cameras: cameras,
       status: resolveSessionStatus(monitoringState),
@@ -287,6 +344,7 @@ class _MonitoringScreenState extends ConsumerState<MonitoringScreen>
       onAddRoom: _openAddPicker,
       onStop: _onStopPressed,
       onRemoveRoom: _onRemoveCamera,
+      onReorder: _onReorder,
       picture: _picture,
     );
     return _DeskScaffold(

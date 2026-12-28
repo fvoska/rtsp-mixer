@@ -102,7 +102,9 @@ ButtonStyle toyKeyStyle({
       );
     },
     foregroundBuilder: (_, states, child) => Transform.translate(
-      offset: Offset(0, sink(states)),
+      // A key that is off has no edge under its face: back to the middle.
+      offset: Offset(
+          0, states.contains(WidgetState.disabled) ? lip / 2 : sink(states)),
       child: child,
     ),
   );

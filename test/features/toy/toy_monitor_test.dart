@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,6 +10,7 @@ import 'package:rtsp_mixer/core/storage/storage_service.dart';
 import 'package:rtsp_mixer/core/theme/toy_theme.dart';
 import 'package:rtsp_mixer/features/auth/models/auth_state.dart';
 import 'package:rtsp_mixer/features/auth/providers/auth_provider.dart';
+import 'package:rtsp_mixer/features/cameras/models/camera_sort.dart';
 import 'package:rtsp_mixer/features/cameras/models/protect_camera.dart';
 import 'package:rtsp_mixer/features/cameras/providers/camera_provider.dart';
 import 'package:rtsp_mixer/features/cameras/providers/camera_state.dart';
@@ -82,7 +84,8 @@ class _Audio extends AudioPlayerNotifier {
   Future<void> stopMonitoringAndCleanup() async => calls.add('stop');
 
   @override
-  Future<void> startMonitoring({bool videoPreview = false}) async {
+  Future<void> startMonitoring(
+      {bool videoPreview = false, bool audible = false}) async {
     calls.add('start');
     put([_room('c0')]);
   }
@@ -304,7 +307,7 @@ void main() {
           'Reconnecting…', 'Big kid room is off',
           alert: true);
       says(read([_room('c0', status: connecting), _room('c1')]), 'Connecting…',
-          'Nursery is off',
+          'Nursery is connecting',
           alert: true);
       says(read([_room('c0'), _room('c1', status: lost)]), 'Stream failed',
           'Big kid room is off',
@@ -441,14 +444,112 @@ void main() {
       expect(frames, inInclusiveRange(1, 10));
     });
 
-    testWidgets('can be stopped while everything still starts',
-        (tester) async {
+    testWidgets('shows the chosen rooms before the player knows them, and can '
+        'be stopped', (tester) async {
       final audio = await _pump(tester, null);
-      expect(find.text('Connecting…'), findsOneWidget);
+      final card = tester.widget<ToyChannel>(_channel('c0')).camera;
+      expect(card.connectionStatus, CameraConnectionStatus.connecting);
+      expect(find.text('Nursery'), findsOneWidget);
+      expect(find.text('Nursery is connecting'), findsOneWidget);
       expect(find.textContaining('live'), findsNothing);
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
       await tester.tap(find.text('Stop'));
       expect(audio.calls, ['stop']);
+    });
+
+    group('order of the rooms', () {
+      List<String> order(WidgetTester tester) => [
+            for (final c in tester
+                .widget<ToyMonitor>(find.byType(ToyMonitor))
+                .props
+                .cameras)
+              c.cameraId,
+          ];
+      List<String> saved(WidgetTester tester) => ProviderScope.containerOf(
+              tester.element(find.byType(MonitoringScreen)))
+          .read(settingsProvider)
+          .cameraOrder;
+
+      testWidgets('is the user\'s own, whatever the picker sorts by',
+          (tester) async {
+        await _pump(tester, _rooms(3),
+            settings: const AppSettings(
+                cameraOrder: ['c2', 'c0'], cameraSort: CameraSort.alphabetical));
+        expect(order(tester), ['c2', 'c0', 'c1']);
+        final x = [
+          for (final id in order(tester)) tester.getCenter(_channel(id)).dx,
+        ];
+        expect(x, [...x]..sort());
+      });
+
+      testWidgets('changes by holding a channel and dragging it',
+          (tester) async {
+        final audio = await _pump(tester, _rooms(3),
+            settings: const AppSettings(cameraOrder: ['c0', 'c7', 'c1', 'c2']));
+        final first = tester.getTopLeft(_channel('c0'));
+        final last = tester.getTopLeft(_channel('c2'));
+        // On the speaker, away from keys and fader.
+        final hold = first + const Offset(57, 90);
+        final finger = await tester.startGesture(hold);
+        await tester.pump(kLongPressTimeout + kPressTimeout);
+        for (var i = 1; i <= 5; i++) {
+          await finger.moveTo(hold + (last - first) * (i / 5));
+          await tester.pump(const Duration(milliseconds: 60));
+        }
+        await _settle(tester);
+        // The others have made room, and it follows the finger.
+        expect(tester.getTopLeft(_channel('c1')).dx, closeTo(first.dx, 0.5));
+        expect(saved(tester), ['c0', 'c7', 'c1', 'c2'], reason: 'still held');
+        await finger.up();
+        await _settle(tester);
+        expect(order(tester), ['c1', 'c2', 'c0']);
+        // The shed is not on, and stays where it was.
+        expect(saved(tester).take(4), ['c1', 'c7', 'c2', 'c0']);
+        expect(tester.getTopLeft(_channel('c0')).dx, closeTo(last.dx, 0.5));
+        expect(audio.calls, isEmpty, reason: 'no stream is touched');
+      });
+
+      testWidgets('a finger resting on key or fader lifts nothing',
+          (tester) async {
+        final audio = await _pump(tester, _rooms(2));
+        for (final spot in [
+          tester.getCenter(find.bySemanticsLabel('Mute Nursery')),
+          tester.getBottomLeft(_channel('c0')) + const Offset(89, -130),
+        ]) {
+          final finger = await tester.startGesture(spot);
+          await tester.pump(const Duration(seconds: 1));
+          await finger.moveBy(const Offset(190, 0));
+          await tester.pump();
+          await finger.up();
+          await _settle(tester);
+        }
+        expect(order(tester), ['c0', 'c1']);
+        expect(saved(tester), isEmpty);
+        expect(audio.calls.where((c) => c.startsWith('remove')), isEmpty);
+      });
+
+      testWidgets('changes in the sheet as well', (tester) async {
+        await _pump(tester, _rooms(3));
+        _actions(tester, 'c0').onReorder!();
+        await _settle(tester);
+        expect(find.text('Order of the rooms'), findsOneWidget);
+        final handles = find.byIcon(Icons.drag_indicator);
+        final from = tester.getCenter(handles.at(2));
+        final to = tester.getCenter(handles.at(0));
+        final finger = await tester.startGesture(from);
+        for (var i = 1; i <= 10; i++) {
+          await finger.moveTo(from + (to - from) * (i / 10) * 1.1);
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+        await finger.up();
+        await _settle(tester);
+        expect(order(tester), ['c2', 'c0', 'c1']);
+      });
+
+      testWidgets('is no question with a single room', (tester) async {
+        await _pump(tester, _rooms(1));
+        expect(_actions(tester, 'c0').onReorder, isNull);
+      });
     });
 
     testWidgets('a wide header has room to add while pictures are on',

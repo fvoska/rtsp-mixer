@@ -58,8 +58,8 @@ One app, two faces, switchable during setup and in Settings.
 
 - **Headphones or the car switch off? Your choice** — the rooms go on playing from the phone, or go quiet. Monitoring itself never stops because a Bluetooth device left (Android).
 - **Audio-only by default** — video decoding is turned off (`vid=no`) to save CPU and battery, which is what matters for an all-night monitor.
-- Optional **video preview per room** for when you want to peek, several at once if you like. It stays off unless you ask for it, and pauses while the app is in the background.
-- **Zoom and position are remembered per camera** — open a picture in full screen, then pinch, double-tap or use the zoom keys, and drag to move. The next session opens on the same spot.
+- Optional **video preview per room**, one tap on the room's camera key, for when you want to peek, several at once if you like. It stays off unless you ask for it, and pauses while the app is in the background.
+- **Zoom and position are remembered per camera** — pinch or double-tap a picture on the monitor or in full screen, and drag to move. The next session opens on the same spot.
 
 ## Overnight reliability — never silently dies
 
@@ -108,6 +108,7 @@ See sound without turning the volume up.
 
 ## Persistence & UX
 
+- **Your order on the monitor** — hold a room and drag it to another place, or use **Reorder** in its menu. It is the same order as "Your order" in the camera list.
 - **Sort the camera list your way** — drag it into your own order, or sort A to Z, by recently used, or by most used in the last 7 days (3 to 90).
 - **Volume and mute persisted** across restarts.
 - **Cached cameras** for instant startup, refreshed in the background.

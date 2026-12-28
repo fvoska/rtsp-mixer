@@ -111,7 +111,7 @@ class PickerHeader extends StatelessWidget {
       spacing: 6,
       children: [
         if (sortLabel != null)
-          Flexible(child: _SortKey(look: look, label: sortLabel)),
+          Flexible(child: CameraSortKey(look: look, label: sortLabel)),
         if (onRefresh != null) _RefreshKey(look: look, onPressed: onRefresh),
       ],
     );
@@ -159,8 +159,9 @@ class PickerHeader extends StatelessWidget {
   }
 }
 
-class _SortKey extends StatelessWidget {
-  const _SortKey({required this.look, required this.label});
+/// Says how the rooms are ordered and opens the choice.
+class CameraSortKey extends StatelessWidget {
+  const CameraSortKey({super.key, required this.look, required this.label});
 
   final AppLook look;
   final String label;

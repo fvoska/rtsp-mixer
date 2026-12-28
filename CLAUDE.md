@@ -151,6 +151,8 @@ Anything that needs decoded audio (metering, analysis) goes through a separate, 
 
 Paired phone cameras (`CameraSource.peer`, `lib/features/peer/`) stream constant-bitrate PCM16 WAV over HTTP, so the bitrate proxy is blind for them: the tap is their primary meter as well, and the fallback is the dBFS the host phone measures on its own microphone (`/roomtone/v1/status` → `LevelSource.host`), never the bitrate. The same status poll carries the host's battery (`battery: {percent, plugged}`, read via `battery_plus` on the host, optional on the wire so older hosts still pair) into `CameraAudioState.hostBattery` for the card's chip and low-battery warning; it is a courtesy readout and must never affect the stream.
 
+FFmpeg's log is shared by all players in the process, and libmpv hands it to the player created first. media_kit turns its `tcp: …` lines into errors of that player, so they may be about any room: `mayConcernAnotherRoom` filters them before anything restarts a stream.
+
 ### Live edge, latency and stream modes
 
 A live stream's demuxer packet cache can only grow: mpv reads as fast as the network delivers and plays at exactly 1x, so every stall (Doze, audio-focus duck, WiFi hiccup, the NVR's start-up burst) leaves a backlog that nothing drains. Facts verified against the mpv manual, do not re-derive them:
@@ -163,7 +165,7 @@ A live stream's demuxer packet cache can only grow: mpv reads as fast as the net
 
 ### Video preview gestures
 
-`ZoomSurface` (`lib/features/monitoring/widgets/zoom_surface.dart`; used by `ToyPictureScreen`, the full screen of both looks) replaces `InteractiveViewer`, which loses to the page around it: `Scrollable` claims a vertical drag after 18 px (a scale needs 36), and while it moves it ignores new pointers on its content, so the second finger of a pinch never arrives. Hence the pinch follows raw touches through a global pointer route and holds the page; one finger pans only while the picture is zoomed and not at that edge. The view is stored as a scale plus a centre in fractions of the picture (`VideoView`), per camera id, under the storage key `video_views`. Never store pixels: the frame size differs between phone, tablet and orientation.
+`ZoomSurface` (`lib/features/monitoring/widgets/zoom_surface.dart`; used by `ToyPictureScreen`, the full screen of both looks, and by `CroppedPicture`, the pictures on the monitor) replaces `InteractiveViewer`, which loses to the page around it: `Scrollable` claims a vertical drag after 18 px (a scale needs 36), and while it moves it ignores new pointers on its content, so the second finger of a pinch never arrives. Hence the pinch follows raw touches through a global pointer route and holds the page; one finger pans only while the picture is zoomed and not at that edge. The view is stored as a scale plus a centre in fractions of the picture (`VideoView`), per camera id, under the storage key `video_views`. Never store pixels: the frame size differs between phone, tablet and orientation.
 
 Always build the picture with `cameraVideo()`: media_kit's `Video` pauses its player when the app goes to the background (and never resumes it), and that player is also the sound of the room.
 
@@ -173,9 +175,19 @@ Two looks over one app: `AppLook.toy` ("Playful", a toy mixing desk) and `AppLoo
 
 Pages around the monitor (settings, help, logs, session details, phones) are built from `lib/core/widgets/look_page.dart`: `LookPage` instead of `Scaffold` + `AppBar`, `LookGroup` instead of `Card`, `LookNotice` for errors, `lookDangerStyle` for buttons that take something away. These read the look from the theme. Buttons, switches, segments, list tiles and text fields are styled in `ToyTheme`/`AppTheme`, so leave their `style` and `border` alone. `test/features/look/pages_test.dart` sweeps every page in both looks; add new pages there.
 
+### Order of the rooms
+
+The live monitor always shows rooms in the user's own order (`AppSettings.cameraOrder`), whatever the picker sorts by: sorted by use, faders would change places from night to night. Only the view is ordered (`MonitoringScreen._roomsOf`); the notifier's list keeps the order rooms were started in, so look a room up by id, never by its place on screen. `LiveDesk` moves channels; a channel puts the `lift` it is given behind its keys and fader, so that holding one of those never lifts it.
+
+### The bars of the last minute
+
+Always through `levelBars(history, count, total: levelSamples)`. Bars are tied to the running number of a sample, not to its place in the window; otherwise every new sample shifts the borders and bars change height while they move.
+
 ### Starting, stopping, restarting
 
 Everything that opens or closes players goes through `AudioPlayerNotifier._runLifecycle`. Code outside it uses `SessionStarter` to start and stop, never `startMonitoring` or `stopMonitoringAndCleanup` directly. Two of these steps at once leave a player nobody owns, which keeps sounding after Stop. Every surface that names the state of a session uses `sessionStatusOf`/`monitorTitle`; a connected room that sends no sound is `SessionStatus.silent`, not healthy.
+
+A start puts every chosen room into the state as `connecting` before the first one opens, and connects them one after the other through `_connectCard`, which writes onto the card that is there by then. Never replace the whole list afterwards: rooms may have been muted, removed or added meanwhile.
 
 ### Media keys and lost audio devices
 

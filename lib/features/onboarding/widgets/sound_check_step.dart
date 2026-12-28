@@ -108,15 +108,7 @@ class _SoundCheckStepState extends ConsumerState<SoundCheckStep> {
     if (session.isNotEmpty || _started != null) return session;
     final chosen = ref.watch(cameraNotifierProvider
         .select((s) => s.value?.selectedCameras ?? const []));
-    return [
-      for (final camera in chosen)
-        CameraAudioState(
-          cameraId: camera.id,
-          cameraName: camera.name ?? 'Camera',
-          source: camera.source,
-          connectionStatus: CameraConnectionStatus.connecting,
-        ),
-    ];
+    return [for (final camera in chosen) CameraAudioState.joining(camera)];
   }
 
   @override

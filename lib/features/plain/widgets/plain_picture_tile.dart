@@ -23,6 +23,7 @@ class PlainPictureTile extends StatelessWidget {
     required this.onOpen,
     required this.onHide,
     required this.onShow,
+    required this.onView,
     this.picture,
     this.view = VideoView.whole,
     this.named = true,
@@ -51,12 +52,24 @@ class PlainPictureTile extends StatelessWidget {
   final VoidCallback onHide;
   final VoidCallback onShow;
 
+  /// Gets the crop after every zoom and move.
+  final ValueChanged<VideoView> onView;
+
   bool get _isPicture => kind == TileKind.picture;
 
   /// The camera does not answer. One that only sends no sound still shows its
   /// room.
   bool get _isLost =>
       mood.state == ChannelState.reconnecting || mood.state == ChannelState.lost;
+
+  /// What there is to see, if anything.
+  Widget? get _live =>
+      _isPicture && !_isLost && mood.state != ChannelState.connecting
+          ? picture
+          : null;
+
+  String get _openLabel =>
+      '${plainRoomName(camera.cameraName)}, full screen';
 
   @override
   Widget build(BuildContext context) => MediaQuery.withClampedTextScaling(
@@ -84,10 +97,11 @@ class PlainPictureTile extends StatelessWidget {
 
     return [
       Positioned.fill(child: _screen()),
-      if (kind != TileKind.soundOnly)
+      // A live picture answers to taps itself, beside its other gestures.
+      if (kind != TileKind.soundOnly && _live == null)
         Positioned.fill(
           child: PlainKey(
-            label: _isPicture ? '$name, full screen' : 'Show picture of $name',
+            label: _isPicture ? _openLabel : 'Show picture of $name',
             onTap: _isPicture ? onOpen : onShow,
             ink: PlainOnPicture.ink,
             radius: 0,
@@ -197,7 +211,6 @@ class PlainPictureTile extends StatelessWidget {
         ),
       );
     }
-    final picture = mood.state == ChannelState.connecting ? null : this.picture;
     return ColoredBox(
       color: PlainOnPicture.screen,
       child: Stack(
@@ -206,7 +219,15 @@ class PlainPictureTile extends StatelessWidget {
           // Stays under the picture: the player needs a moment to deliver its
           // first frame.
           const _KeyText('Connecting…'),
-          if (picture != null) CroppedPicture(view: view, child: picture),
+          if (_live case final picture?)
+            CroppedPicture(
+              label: _openLabel,
+              view: view,
+              onViewChanged: onView,
+              onTap: onOpen,
+              focusColor: PlainOnPicture.ink,
+              child: picture,
+            ),
         ],
       ),
     );

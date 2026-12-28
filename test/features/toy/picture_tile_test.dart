@@ -1,5 +1,6 @@
 import 'dart:ui' show Tristate;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:media_kit_video/media_kit_video.dart';
@@ -74,6 +75,7 @@ Future<List<String>> _pump(
               onOpen: () => asked.add('open'),
               onHide: () => asked.add('hide'),
               onShow: () => asked.add('show'),
+              onView: (v) => asked.add('zoom ${v.scale.toStringAsFixed(1)}'),
             ),
           ),
         ),
@@ -194,7 +196,44 @@ void main() {
     testWidgets('tapping the picture opens it', (tester) async {
       final asked = await _pump(tester);
       await tester.tap(find.bySemanticsLabel('Nursery, full screen'));
+      // It could still become a double tap.
+      await tester.pump(kDoubleTapTimeout);
       expect(asked, ['open']);
+    });
+
+    for (final size in [_big, _small]) {
+      testWidgets('two fingers zoom a tile of $size without opening it',
+          (tester) async {
+        final asked = await _pump(tester, size: size);
+        final at = tester.getCenter(find.byType(PictureTile));
+        final a = await tester.startGesture(at - const Offset(20, 0));
+        final b = await tester.startGesture(at + const Offset(20, 0));
+        for (var i = 1; i <= 4; i++) {
+          await a.moveBy(const Offset(-5, 0));
+          await b.moveBy(const Offset(5, 0));
+          await tester.pump();
+        }
+        await a.up();
+        await b.up();
+        await tester.pump(kDoubleTapTimeout);
+        expect(asked, ['zoom 2.0']);
+      });
+    }
+
+    testWidgets('one finger moves a zoomed picture, a double tap resets it',
+        (tester) async {
+      final asked =
+          await _pump(tester, view: const VideoView(scale: 2));
+      final tile = find.byType(PictureTile);
+      await tester.drag(tile, const Offset(40, 0));
+      await tester.pump(kDoubleTapTimeout);
+      expect(asked, ['zoom 2.0']);
+      asked.clear();
+      await tester.tap(tile);
+      await tester.pump(kDoubleTapMinTime);
+      await tester.tap(tile);
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(asked, ['zoom 1.0']);
     });
 
     testWidgets('only a large tile has a hide button', (tester) async {

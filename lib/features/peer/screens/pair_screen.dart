@@ -105,22 +105,7 @@ class _PairScreenState extends ConsumerState<PairScreen> {
           ),
         LookGroup(
           title: 'Phones on your network',
-          trailing: state.scanning || state.pairing
-              ? SizedBox.square(
-                  dimension: 18,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2.5,
-                    semanticsLabel: state.pairing ? 'Pairing' : 'Searching',
-                  ),
-                )
-              : null,
-          note: state.pairing ? 'Pairing…' : null,
           children: [
-            if (state.hosts.isEmpty)
-              LookLine(state.scanning
-                  ? 'Looking for phones sharing their microphone…'
-                  : 'Phones cannot be found by themselves on this network. '
-                      'Scan the QR code or enter the address.'),
             for (final host in state.hosts)
               ListTile(
                 leading: const Icon(Icons.phone_android_rounded),
@@ -130,6 +115,15 @@ class _PairScreenState extends ConsumerState<PairScreen> {
                 enabled: !state.pairing,
                 onTap: () => _pairWithHost(host),
               ),
+            if (state.pairing)
+              const LookLine.busy('Pairing with the other phone')
+            else if (state.scanning)
+              LookLine.busy(state.hosts.isEmpty
+                  ? 'Looking for phones that share their microphone'
+                  : 'Looking for more phones')
+            else if (state.hosts.isEmpty)
+              const LookLine('Phones cannot be found by themselves on this '
+                  'network. Scan the QR code or enter the address.'),
           ],
         ),
         LookInset(

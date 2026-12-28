@@ -19,6 +19,7 @@ import 'package:rtsp_mixer/features/monitoring/models/player_state.dart';
 import 'package:rtsp_mixer/features/monitoring/providers/audio_player_provider.dart';
 import 'package:rtsp_mixer/features/monitoring/providers/session_history_provider.dart';
 import 'package:rtsp_mixer/features/monitoring/screens/monitoring_screen.dart';
+import 'package:rtsp_mixer/features/monitoring/widgets/live_desk.dart';
 import 'package:rtsp_mixer/features/onboarding/services/setup_permissions.dart';
 import 'package:rtsp_mixer/features/plain/widgets/plain_monitor.dart';
 
@@ -34,7 +35,8 @@ class _Audio extends AudioPlayerNotifier {
   Future<MonitoringState> build() async => const MonitoringState();
 
   @override
-  Future<void> startMonitoring({bool videoPreview = false}) async {
+  Future<void> startMonitoring(
+      {bool videoPreview = false, bool audible = false}) async {
     _log.add('start');
     await connected;
     state = const AsyncData(MonitoringState(cameras: [
@@ -49,6 +51,7 @@ class _Audio extends AudioPlayerNotifier {
   @override
   Future<void> stopMonitoringAndCleanup() async {
     _log.add('stop');
+    ref.read(authNotifierProvider.notifier).clearResumeFlag();
     state = const AsyncData(MonitoringState());
   }
 }
@@ -200,6 +203,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     // Once more for what the overtaken start brought up.
     expect(_log, ['start', 'stop', 'stop']);
-    expect(find.text('Nursery'), findsNothing);
+    expect(find.text('Which rooms?'), findsOneWidget);
+    expect(find.byType(LiveDesk), findsNothing);
   });
 }

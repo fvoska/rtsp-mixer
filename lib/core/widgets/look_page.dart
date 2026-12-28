@@ -386,15 +386,42 @@ class LookLink extends StatelessWidget {
 
 /// A row that only tells something.
 class LookLine extends StatelessWidget {
-  const LookLine(this.text, {super.key, this.icon});
+  const LookLine(this.text, {super.key, this.icon}) : busy = false;
+
+  /// Something is going on, and [text] says what.
+  const LookLine.busy(this.text, {super.key})
+      : icon = null,
+        busy = true;
 
   final String text;
   final IconData? icon;
+  final bool busy;
 
   @override
   Widget build(BuildContext context) => ListTile(
-        leading: icon == null ? null : Icon(icon),
+        leading: busy
+            // As much room as an icon takes.
+            ? const SizedBox.square(
+                dimension: 24, child: Center(child: LookSpinner()))
+            : icon == null
+                ? null
+                : Icon(icon),
         title: Text(text, style: ListTileTheme.of(context).subtitleTextStyle),
+      );
+}
+
+/// A small spinner to stand in a line of text or on a key. It takes the
+/// colour of the words beside it.
+class LookSpinner extends StatelessWidget {
+  const LookSpinner({super.key});
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+        dimension: 20,
+        child: CircularProgressIndicator(
+          strokeWidth: 2.5,
+          color: IconTheme.of(context).color,
+        ),
       );
 }
 

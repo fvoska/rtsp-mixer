@@ -86,10 +86,12 @@ class _ToyMonitorState extends ConsumerState<ToyMonitor> with LiveDeskActions {
         onOpen: () => openPicture(id),
         onHide: () => setPicture(id, false),
         onShow: () => setPicture(id, true),
+        onView: (view) => setView(id, view),
       );
     }
 
-    ToyChannel channel(RoomSpot spot) => ToyChannel(
+    ToyChannel channel(RoomSpot spot, LiftWrapper? lift) => ToyChannel(
+          lift: lift,
           camera: rooms[spot.room].camera,
           form: spot.form,
           dress: rooms[spot.room].dress,
@@ -125,6 +127,7 @@ class _ToyMonitorState extends ConsumerState<ToyMonitor> with LiveDeskActions {
         pictures: pictures,
         tile: tile,
         channel: channel,
+        onReorder: props.onReorder,
       );
     });
   }

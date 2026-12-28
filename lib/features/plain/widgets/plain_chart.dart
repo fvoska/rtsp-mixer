@@ -12,24 +12,15 @@ class PlainBars {
   const PlainBars._(this.values, this.threshold);
 
   /// [history] is oldest first, one sample per level poll. A short one fills
-  /// the chart from the right.
+  /// the chart from the right. For [total] see [levelBars].
   factory PlainBars.of(
     List<double> history, {
     required int count,
     required double threshold,
+    int total = 0,
   }) {
-    final values = List<double?>.filled(count, null);
-    final perBar = kLevelHistoryCapacity / count;
-    final extra = history.length - kLevelHistoryCapacity;
-    for (var i = math.max(0, extra); i < history.length; i++) {
-      final bar =
-          math.max(0, ((i - extra) / perBar).floor()).clamp(0, count - 1);
-      final raw = history[i];
-      final value = raw.isNaN ? 0.0 : raw.clamp(0.0, 1.0).toDouble();
-      values[bar] = math.max(values[bar] ?? 0, value);
-    }
     return PlainBars._(
-      values,
+      levelBars(history, count, total: total),
       threshold.isFinite ? threshold.clamp(0.0, 1.0).toDouble() : 0.25,
     );
   }
@@ -51,9 +42,13 @@ class PlainChart extends StatelessWidget {
     required this.threshold,
     required this.count,
     required this.palette,
+    this.total = 0,
   });
 
   final List<double> history;
+
+  /// See [levelBars].
+  final int total;
   final double threshold;
   final int count;
   final PlainPalette palette;
@@ -62,15 +57,17 @@ class PlainChart extends StatelessWidget {
   Widget build(BuildContext context) => RepaintBoundary(
         child: CustomPaint(
           size: Size.infinite,
-          painter: _ChartPainter(history, threshold, count, palette),
+          painter: _ChartPainter(history, total, threshold, count, palette),
         ),
       );
 }
 
 class _ChartPainter extends CustomPainter {
-  _ChartPainter(this.history, this.threshold, this.count, this.palette);
+  _ChartPainter(
+      this.history, this.total, this.threshold, this.count, this.palette);
 
   final List<double> history;
+  final int total;
   final double threshold;
   final int count;
   final PlainPalette palette;
@@ -78,8 +75,8 @@ class _ChartPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) => _guarded(() {
         if (size.isEmpty || count <= 0) return;
-        final bars =
-            PlainBars.of(history, count: count, threshold: threshold);
+        final bars = PlainBars.of(history,
+            count: count, threshold: threshold, total: total);
 
         final y = size.height * (1 - bars.threshold);
         final dash = Paint()

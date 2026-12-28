@@ -119,9 +119,10 @@ class _Message extends StatelessWidget {
           constraints: const BoxConstraints(maxWidth: 440),
           child: Column(
             mainAxisSize: MainAxisSize.min,
-            spacing: 16,
+            spacing: 12,
             children: [
-              leading,
+              Padding(
+                  padding: const EdgeInsets.only(bottom: 12), child: leading),
               Text(
                 title,
                 textAlign: TextAlign.center,
@@ -138,10 +139,13 @@ class _Message extends StatelessWidget {
                           : theme.colorScheme.onSurfaceVariant),
                 ),
               if (onRetry != null)
-                PickerButton(
-                  look: look,
-                  label: 'Try again',
-                  onPressed: onRetry,
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: PickerButton(
+                    look: look,
+                    label: 'Try again',
+                    onPressed: onRetry,
+                  ),
                 ),
             ],
           ),

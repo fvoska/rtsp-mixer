@@ -141,14 +141,16 @@ class _PlainFaderState extends State<PlainFader> {
     return Stack(
       children: [
         Positioned.fill(
-          child: CustomPaint(
+          // Only the grip takes hold of it. The rest belongs to the channel.
+          child: IgnorePointer(
+            child: CustomPaint(
             painter: PlainFaderPainter(
               geometry: g,
               palette: c,
               cap: cap,
               focused: _focused,
             ),
-          ),
+          )),
         ),
         Positioned.fromRect(
           rect: g.valueBox ??

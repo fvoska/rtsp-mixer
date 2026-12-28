@@ -27,6 +27,7 @@ class ChannelGeometry {
     required this.grip,
     required this.mute,
     required this.more,
+    this.video,
     required this.menu,
     required this.menuColumns,
     required this.hasBattery,
@@ -83,6 +84,9 @@ class ChannelGeometry {
   /// Null on a channel without a menu.
   final Rect? more;
 
+  /// Turns the picture on and off. Null without a camera behind the room.
+  final Rect? video;
+
   /// The menu [more] opens, over parts of the channel.
   final Rect menu;
   final int menuColumns;
@@ -107,14 +111,22 @@ class ChannelGeometry {
         batteryAt.dy + 20 * batteryScale,
       );
 
-  /// What lies between the keys as drawn and [mute] and [more], where they can
-  /// be tapped. Only a slim channel is too low to have both in one.
+  /// What lies between the keys as drawn and [mute], [more] and [video], where
+  /// they can be tapped, for those that have little room.
   EdgeInsets get muteGap => form == ChannelForm.slim
       ? const EdgeInsets.fromLTRB(2, 3, 10, 7)
       : EdgeInsets.zero;
   EdgeInsets get moreGap => form == ChannelForm.slim
       ? const EdgeInsets.fromLTRB(2, 5, 10, 3)
       : EdgeInsets.zero;
+
+  EdgeInsets get videoGap => switch (form) {
+        ChannelForm.strip => const EdgeInsets.fromLTRB(2, 5, 4, 0),
+        ChannelForm.slim when speaker == null =>
+          const EdgeInsets.fromLTRB(6, 4, 6, 4),
+        ChannelForm.slim => const EdgeInsets.fromLTRB(2, 5, 4, 2),
+        _ => EdgeInsets.zero,
+      };
 
   double get menuPadding => form == ChannelForm.slim ? 2 : 4;
 
@@ -191,7 +203,8 @@ class ChannelGeometry {
   /// screen). [battery] makes room for the popped-out battery. [textHeight] is
   /// what name and words need when that is more than usual: large text, a name
   /// over two lines. [menuKey] false leaves out the more key; standing, the
-  /// mute key takes its place as well.
+  /// mute key takes its place as well. [videoKey] puts the key for the picture
+  /// on the channel.
   factory ChannelGeometry.of(
     ChannelForm form,
     Size size, {
@@ -199,14 +212,17 @@ class ChannelGeometry {
     bool battery = false,
     double textHeight = 0,
     bool menuKey = true,
+    bool videoKey = false,
   }) {
     double sane(double v) => v.isFinite ? v.clamp(0.0, 4000.0) : 0;
     final w = sane(size.width), h = sane(size.height), text = sane(textHeight);
     return switch (form) {
-      ChannelForm.strip => _strip(w, h, speaker, battery, text, menuKey),
-      ChannelForm.radio => _radio(w, h, speaker, battery, text, menuKey),
-      ChannelForm.row => _row(w, battery, text, menuKey),
-      ChannelForm.slim => _slim(w, battery, menuKey),
+      ChannelForm.strip => 
+        _strip(w, h, speaker, battery, text, menuKey, videoKey),
+      ChannelForm.radio => 
+        _radio(w, h, speaker, battery, text, menuKey, videoKey),
+      ChannelForm.row => _row(w, battery, text, menuKey, videoKey),
+      ChannelForm.slim => _slim(w, battery, menuKey, videoKey),
     };
   }
 
@@ -215,7 +231,7 @@ class ChannelGeometry {
       Rect.fromLTRB(l, t, math.max(l, r), math.max(t, b));
 
   static ChannelGeometry _strip(double w, double h, bool wantSpeaker,
-      bool battery, double textHeight, bool menuKey) {
+      bool battery, double textHeight, bool menuKey, bool videoKey) {
     const speakerTop = 48.0, bareTextTop = 52.0;
     const speakerGap = 12.0, textGap = 3.0, barsHeight = 38.0, barsGap = 16.0;
     final tight = w < 140, middle = w / 2;
@@ -265,14 +281,24 @@ class ChannelGeometry {
         .min(textTop + textH, menuEnd - (columns == 1 ? 228 : 140))
         .clamp(0.0, menuEnd);
 
+    // In the corner above the speaker, where a strip has nothing else. The
+    // plug makes way when it would be too close.
+    final video =
+        videoKey ? _box(math.max(0, w - 54), 3, math.max(0, w - 4), 48) : null;
+    final plugX =
+        video == null ? middle : math.min(middle, math.max(13.0, video.left - 19));
+
     return ChannelGeometry._(
       form: ChannelForm.strip,
       size: Size(w, h),
       body: Rect.fromLTWH(0, 0, w, h),
       bodyRadius: 26,
       hasHandle: false,
-      screws: [const Offset(16, 18), Offset(w - 16, 18)],
-      plug: Offset(middle, 26),
+      screws: [
+        if (plugX > 40) const Offset(16, 18),
+        if (video == null) Offset(w - 16, 18),
+      ],
+      plug: Offset(plugX, 26),
       speaker: radius > 0
           ? Rect.fromCircle(
               center: Offset(middle, speakerTop + radius), radius: radius)
@@ -288,6 +314,7 @@ class ChannelGeometry {
       more: menuKey
           ? _box(w - keyX - keyW, keyY, w - keyX, keyY + 50)
           : null,
+      video: video,
       menu: _box(8, menuTop, w - 8, menuEnd),
       menuColumns: columns,
       hasBattery: battery,
@@ -296,7 +323,7 @@ class ChannelGeometry {
   }
 
   static ChannelGeometry _radio(double w, double h, bool wantSpeaker,
-      bool battery, double textHeight, bool menuKey) {
+      bool battery, double textHeight, bool menuKey, bool videoKey) {
     const speakerGap = 18.0, textGap = 10.0, wantedBars = 44.0, minBars = 30.0;
     final hasHandle = h >= 400;
     final top = hasHandle ? 56.0 : 0.0;
@@ -346,8 +373,12 @@ class ChannelGeometry {
       barCount: 24,
       slot: _box(fader - 8, top + 70, fader + 8, end),
       grip: _box(w - 100, top + 70, w - 12, end),
-      mute: _box(20, keyY, w - (menuKey ? 112 : 20), keyY + 58),
+      mute: _box(20, keyY,
+          w - 20 - (menuKey ? 92 : 0) - (videoKey ? 92 : 0), keyY + 58),
       more: menuKey ? Rect.fromLTWH(w - 100, keyY, 80, 58) : null,
+      video: videoKey
+          ? Rect.fromLTWH(w - (menuKey ? 192 : 100), keyY, 80, 58)
+          : null,
       menu: Rect.fromLTWH(20, menuTop, math.max(0, w - 132), menuH),
       menuColumns: menuH >= 228 ? 1 : 2,
       hasBattery: battery,
@@ -355,8 +386,8 @@ class ChannelGeometry {
     );
   }
 
-  static ChannelGeometry _row(
-      double w, bool battery, double textHeight, bool menuKey) {
+  static ChannelGeometry _row(double w, bool battery, double textHeight,
+      bool menuKey, bool videoKey) {
     const h = kRowChannelHeight, fader = 124.0, barsEnd = 94.0;
     final double textEnd =
         math.min(barsEnd, 12 + math.max(56, textHeight));
@@ -369,7 +400,7 @@ class ChannelGeometry {
       screws: const [],
       plug: const Offset(15, 53),
       speaker: Rect.fromCircle(center: const Offset(68, 53), radius: 37),
-      text: _box(114, 12, w - (battery ? 46 : 12), textEnd),
+      text: _box(114, 12, w - (videoKey ? 74 : battery ? 46 : 12), textEnd),
       bars: barsEnd - textEnd >= 10
           ? _box(116, textEnd, w - 12, barsEnd)
           : null,
@@ -378,6 +409,7 @@ class ChannelGeometry {
       grip: _box(72, fader - 25, w - 72, fader + 25),
       mute: const Rect.fromLTWH(12, 100, 54, 44),
       more: menuKey ? Rect.fromLTWH(w - 66, 100, 54, 44) : null,
+      video: videoKey ? Rect.fromLTWH(w - 66, 12, 54, 44) : null,
       menu: _box(8, 6, w - 74, h - 12),
       menuColumns: 3,
       hasBattery: battery,
@@ -385,8 +417,12 @@ class ChannelGeometry {
     );
   }
 
-  static ChannelGeometry _slim(double w, bool battery, bool menuKey) {
+  static ChannelGeometry _slim(
+      double w, bool battery, bool menuKey, bool videoKey) {
     const h = kSlimChannelHeight, fader = 74.0;
+    // Beside the menu's key, or in the place of the speaker where that would
+    // leave no room for the name.
+    final beside = videoKey && w >= 330;
     return ChannelGeometry._(
       form: ChannelForm.slim,
       size: Size(w, h),
@@ -395,14 +431,21 @@ class ChannelGeometry {
       hasHandle: false,
       screws: const [],
       plug: const Offset(15, 52),
-      speaker: Rect.fromCircle(center: const Offset(60, 52), radius: 29),
-      text: _box(98, 5, w - 58, 45),
+      speaker: videoKey && !beside
+          ? null
+          : Rect.fromCircle(center: const Offset(60, 52), radius: 29),
+      text: _box(98, 5, w - (beside ? 110 : 58), 45),
       bars: null,
       barCount: 0,
       slot: _box(98, fader - 8, w - 62, fader + 8),
       grip: _box(92, fader - 24, w - 56, fader + 26),
       mute: Rect.fromLTWH(w - 56, 51, 56, 50),
       more: menuKey ? Rect.fromLTWH(w - 56, 3, 56, 48) : null,
+      video: !videoKey
+          ? null
+          : beside
+              ? Rect.fromLTWH(w - 106, 3, 50, 47)
+              : const Rect.fromLTRB(30, 26, 90, 78),
       menu: _box(6, 3, w - 60, h - 6),
       menuColumns: 3,
       hasBattery: battery,
@@ -419,9 +462,10 @@ class ChannelGeometry {
       text == other.text &&
       bars == other.bars &&
       more == other.more &&
+      video == other.video &&
       hasBattery == other.hasBattery;
 
   @override
   int get hashCode =>
-      Object.hash(form, size, speaker, text, bars, more, hasBattery);
+      Object.hash(form, size, speaker, text, bars, more, video, hasBattery);
 }

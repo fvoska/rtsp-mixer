@@ -145,6 +145,33 @@ class ChannelPalette {
     );
   }
 
+  /// A room that is switched off: its plastic with nearly all colour drained
+  /// into the ground, so that only the rooms that are on stand out. Not the
+  /// grey of [gone], which means that something is wrong.
+  factory ChannelPalette.off(ToyPlastic plastic, ToyMode mode) {
+    final (toy, trace) = switch (mode) {
+      ToyMode.night => (ToyColors.night, 0.16),
+      ToyMode.day => (ToyColors.day, 0.2),
+      ToyMode.oled => (ToyColors.oled, 0.1),
+    };
+    Color mix(Color a, Color b, double t) => Color.lerp(a, b, t)!;
+    final color = _plastics[plastic]!.$1;
+    final grey = HSLColor.fromColor(color).withSaturation(0).toColor();
+    final base = mix(toy.ground, mix(grey, color, 0.35), trace);
+    final dark = mix(toy.ground, const Color(0xFF000000), 0.22);
+    return ChannelPalette(
+      base: base,
+      dark: dark,
+      light: mix(base, const Color(0xFFFFFFFF), 0.15),
+      ink: toy.soft,
+      keyInk: toy.soft,
+      lit: toy.soft,
+      unlit: base,
+      cap: const Color(0xFFCDBE9E),
+      fill: _dullFill,
+    );
+  }
+
   static ChannelPalette _gone(ToyMode mode) {
     final (base, dark, light, ink) = switch (mode) {
       ToyMode.oled => (

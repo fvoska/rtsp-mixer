@@ -9,22 +9,30 @@ Iterable<(String, PlainGeometry)> _all() sync* {
       for (final w in [100.0, 107.0, 130.0, 149.0, 150.0, 195.0, 260.0, 480.0]) {
         for (final header in [70.0, 100.0, 130.0]) {
           for (final picture in [true, false]) {
-            yield (
-              'standing ${w}x$h header=$header picture=$picture scale=$scale',
-              PlainGeometry.of(ChannelForm.strip, Size(w, h),
-                  headerHeight: header, pictureOn: picture, textScale: scale),
-            );
+            for (final video in [true, false]) {
+              yield (
+                'standing ${w}x$h header=$header picture=$picture '
+                    'scale=$scale video=$video',
+                PlainGeometry.of(ChannelForm.strip, Size(w, h),
+                    headerHeight: header,
+                    pictureOn: picture,
+                    textScale: scale,
+                    videoKey: video),
+              );
+            }
           }
         }
       }
     }
     for (var h = 104.0; h <= 334; h += 5) {
       for (final w in [300.0, 336.0, 390.0, 480.0]) {
-        yield (
-          'lying ${w}x$h scale=$scale',
-          PlainGeometry.of(ChannelForm.row, Size(w, h),
-              textScale: scale, valueWidth: 40 * scale),
-        );
+        for (final video in [true, false]) {
+          yield (
+            'lying ${w}x$h scale=$scale video=$video',
+            PlainGeometry.of(ChannelForm.row, Size(w, h),
+                textScale: scale, valueWidth: 40 * scale, videoKey: video),
+          );
+        }
       }
     }
   }
@@ -49,6 +57,7 @@ void main() {
         'meter': ?g.meter,
         'mute': g.mute,
         'more': g.more,
+        'video': ?g.video,
         'value': ?g.valueBox,
       };
       final names = parts.keys.toList();
@@ -75,7 +84,7 @@ void main() {
 
   test('controls stay large enough for a thumb', () {
     for (final (why, g) in _all()) {
-      for (final key in [g.mute, g.more]) {
+      for (final key in [g.mute, g.more, ?g.video]) {
         expect(key.width, greaterThanOrEqualTo(44), reason: why);
         expect(key.height, greaterThanOrEqualTo(44), reason: why);
       }
@@ -85,7 +94,7 @@ void main() {
         expect(g.grip.height, greaterThanOrEqualTo(48), reason: why);
         expect(g.slot.width, greaterThanOrEqualTo(90), reason: why);
       }
-      for (final items in [2, 3, 4]) {
+      for (final items in [2, 3, 4, if (g.standing) 5]) {
         final menu = g.menu(items);
         final rows = (items / menu.columns).ceil();
         expect(menu.rect.height / rows, greaterThanOrEqualTo(44),
@@ -100,6 +109,18 @@ void main() {
           reason: '$why: menu starts at ${menu.rect.top}',
         );
       }
+    }
+  });
+
+  test('the key for the picture is left out only where nothing fits', () {
+    PlainGeometry strip(double w, double h) => PlainGeometry.of(
+        ChannelForm.strip, Size(w, h), videoKey: true);
+    expect(strip(107, 400).video, isNotNull);
+    expect(strip(107, 399).video, isNull);
+    expect(strip(195, 330).video, isNotNull);
+    for (final w in [107.0, 130.0, 195.0]) {
+      // A room without a camera keeps its fader level with its neighbours.
+      expect(strip(w, 600).slot, _strip(w, 600).slot);
     }
   });
 

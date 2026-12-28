@@ -32,6 +32,9 @@ class PictureSpot {
       {required this.room, required this.kind, required this.rect});
 
   bool get isBig => rect.width > kBigTileWidth;
+
+  PictureSpot _of(List<int> rooms) =>
+      PictureSpot(room: rooms[room], kind: kind, rect: rect);
 }
 
 @immutable
@@ -146,6 +149,24 @@ class MonitorLayout {
     required this.direction,
     required this.rooms,
   });
+
+  /// The same places for other rooms: the one at place i is [rooms] of i.
+  MonitorLayout withRooms(List<int> rooms) => MonitorLayout._(
+        wall: [for (final tile in wall) tile._of(rooms)],
+        wallHeight: wallHeight,
+        desk: desk,
+        deskHeight: deskHeight,
+        direction: direction,
+        rooms: [
+          for (final r in this.rooms)
+            RoomSpot(
+              room: rooms[r.room],
+              form: r.form,
+              rect: r.rect,
+              picture: r.picture?._of(rooms),
+            ),
+        ],
+      );
 
   bool get scrolls => deskHeight > desk.height + 0.01;
 

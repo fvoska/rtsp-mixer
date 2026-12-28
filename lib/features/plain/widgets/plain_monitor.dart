@@ -72,10 +72,11 @@ class _PlainMonitorState extends ConsumerState<PlainMonitor>
         onOpen: () => openPicture(id),
         onHide: () => setPicture(id, false),
         onShow: () => setPicture(id, true),
+        onView: (view) => setView(id, view),
       );
     }
 
-    Widget channel(RoomSpot spot) {
+    Widget channel(RoomSpot spot, LiftWrapper? lift) {
       final camera = cameras[spot.room];
       // A channel has a hairline of its own below it, or on its right when it
       // stands. Lying ones side by side need one more.
@@ -87,6 +88,7 @@ class _PlainMonitorState extends ConsumerState<PlainMonitor>
           border: beside ? Border(left: BorderSide(color: palette.line)) : null,
         ),
         child: PlainChannel(
+          lift: lift,
           camera: camera,
           form: spot.form,
           levelThreshold: threshold,
@@ -121,6 +123,7 @@ class _PlainMonitorState extends ConsumerState<PlainMonitor>
         pictures: pictures,
         tile: tile,
         channel: channel,
+        onReorder: props.onReorder,
       );
     });
   }

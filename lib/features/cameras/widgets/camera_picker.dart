@@ -85,19 +85,27 @@ class _Rooms extends ConsumerWidget {
   final VoidCallback? onRefresh;
   final Future<void> Function() onStart;
 
+  /// Could be on, but is not. One with a trouble says so by itself.
+  bool _isOff(ProtectCamera camera) =>
+      cameraTrouble(camera) == null && !state.selectedIds.contains(camera.id);
+
   RoomRowSkin Function(ProtectCamera) _skins(
       BuildContext context, WidgetRef ref) {
     if (look == AppLook.plain) {
-      final skin = RoomRowSkin.plain(Theme.of(context));
-      return (_) => skin;
+      final theme = Theme.of(context);
+      final on = RoomRowSkin.plain(theme);
+      final off = RoomRowSkin.plain(theme, off: true);
+      return (camera) => _isOff(camera) ? off : on;
     }
     final mode = ToyMode.of(context);
     final dresses = ref.watchDresses();
     return (camera) {
       final dress = dresses[camera.id] ?? const ChannelDress();
       return RoomRowSkin.toy(
-        ChannelPalette.of(dress.plastic, mode,
-            gone: cameraTrouble(camera) != null),
+        _isOff(camera)
+            ? ChannelPalette.off(dress.plastic, mode)
+            : ChannelPalette.of(dress.plastic, mode,
+                gone: cameraTrouble(camera) != null),
         mode,
       );
     };
