@@ -193,8 +193,8 @@ class ToyChannelPainter extends CustomPainter {
       canvas.restore();
     }
 
-    final sticker = ToyArt.stickers[dress.sticker];
-    if (sticker != null && !geometry.tight) {
+    final sticker = ToyArt.stickers[dress.sticker], emoji = dress.emoji;
+    if ((sticker != null || emoji != null) && !geometry.tight) {
       canvas.translate(r * 0.74, r * 0.74);
       if (!geometry.standing) canvas.scale(0.72);
       canvas.rotate(-10 * math.pi / 180);
@@ -203,10 +203,14 @@ class ToyChannelPainter extends CustomPainter {
           paint..color = ToyColors.black.withValues(alpha: 0.35));
       canvas.drawCircle(
           Offset.zero, radius, paint..color = const Color(0xFFFFFFFF));
-      paintShapes(canvas, [
-        sticker,
-        (path: sticker.path, color: sticker.color, stroke: 2),
-      ]);
+      if (emoji != null) {
+        paintEmoji(canvas, emoji, 21);
+      } else {
+        paintShapes(canvas, [
+          sticker!,
+          (path: sticker.path, color: sticker.color, stroke: 2),
+        ]);
+      }
     }
     canvas.restore();
   }

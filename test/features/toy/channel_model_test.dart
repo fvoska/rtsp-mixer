@@ -144,4 +144,37 @@ void main() {
       expect(dresses['b']!.plastic, ToyPlastic.sky);
     });
   });
+
+  group('emoji sticker', () {
+    test('takes the last whole emoji and nothing else', () {
+      for (final (text, emoji) in [
+        ('🦊', '🦊'), ('a🦊', '🦊'), ('🦊🐻', '🐻'), ('👩🏽‍🚀', '👩🏽‍🚀'), //
+        ('👨‍👩‍👧‍👦 ', '👨‍👩‍👧‍👦'), ('🇭🇷', '🇭🇷'), ('1️⃣', '1️⃣'), ('☀️', '☀️'),
+        ('fox', null), ('7', null), ('', null), ('  ', null), ('\uD83E', null),
+      ]) {
+        expect(emojiIn(text), emoji, reason: text);
+      }
+      expect(emojiIn(null), isNull);
+      expect(emojiIn(42), isNull);
+      expect(emojiIn('🦊' * 500), isNull);
+    });
+
+    test('there is one place for a sticker', () {
+      const star = ChannelDress(sticker: ToySticker.star);
+      final fox = star.copyWith(emoji: '🦊');
+      expect((fox.sticker, fox.emoji), (ToySticker.none, '🦊'));
+      expect(fox.copyWith(plastic: ToyPlastic.pink).emoji, '🦊');
+      final moon = fox.copyWith(sticker: ToySticker.moon);
+      expect((moon.sticker, moon.emoji), (ToySticker.moon, null));
+      expect(fox.copyWith(sticker: ToySticker.none).emoji, isNull);
+    });
+
+    test('is stored, and rubbish in its place is no emoji', () {
+      const fox = ChannelDress(emoji: '🦊');
+      expect(ChannelDress.fromJson(fox.toJson()), fox);
+      expect(fox, isNot(const ChannelDress()));
+      expect(ChannelDress.fromJson({'emoji': 'x'}).emoji, isNull);
+      expect(const ChannelDress().toJson(), isNot(contains('emoji')));
+    });
+  });
 }

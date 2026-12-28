@@ -17,6 +17,8 @@ import '../../features/peer/screens/pair_screen.dart';
 import '../../features/peer/screens/qr_scan_screen.dart';
 import '../../features/settings/screens/settings_screen.dart';
 import '../widgets/look_page.dart';
+import '../../features/transfer/screens/copy_settings_screen.dart';
+import '../../features/transfer/screens/scan_settings_screen.dart';
 import '../widgets/main_shell.dart';
 
 /// Where [uri] leads instead, or null when it may be shown.
@@ -30,6 +32,7 @@ String? redirectFor(SetupPhase phase, Uri uri) {
   final inSetup = path == '/help' ||
       path == '/host' ||
       path.startsWith('/pair') ||
+      path.startsWith('/copy') ||
       path.startsWith('/welcome');
   switch (phase) {
     case SetupPhase.deciding:
@@ -82,6 +85,17 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       // Phone-as-microphone host mode, from Settings. ABOVE the shell.
       GoRoute(path: '/host', builder: (_, _) => const HostScreen()),
       // Monitor side of phone pairing: discovery list, QR scan, manual entry.
+      // Settings from and to another phone; also the first run may take them.
+      GoRoute(
+        path: '/copy',
+        builder: (_, _) => const CopySettingsScreen(),
+        routes: [
+          GoRoute(
+            path: 'scan',
+            builder: (_, _) => const ScanSettingsScreen(),
+          ),
+        ],
+      ),
       GoRoute(
         path: '/pair',
         builder: (_, _) => const PairScreen(),

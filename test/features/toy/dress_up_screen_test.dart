@@ -165,6 +165,31 @@ void main() {
       });
     }
 
+    testWidgets('any emoji can be the sticker, picked or typed',
+        (tester) async {
+      open();
+      await show(tester);
+      await pick(tester, 'Emoji sticker');
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(find.bySemanticsLabel('Fox'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(dress().emoji, '🦊');
+
+      await pick(tester, 'Emoji sticker 🦊');
+      await tester.pump(const Duration(seconds: 1));
+      await tester.enterText(find.byType(TextField), 'x');
+      await tester.pump();
+      expect(find.text('That is not an emoji.'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'x🐧');
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(dress().emoji, '🐧');
+
+      await pick(tester, 'Star sticker');
+      expect((dress().sticker, dress().emoji), (ToySticker.star, null));
+    });
+
     testWidgets('one part keeps the others, "none" takes the sticker off',
         (tester) async {
       open();
@@ -226,7 +251,7 @@ void main() {
         'Wrench sticker', 'Heart sticker',
         'Cork when muted', 'Mitten when muted',
       };
-      expect(find.byType(DressOption), findsNWidgets(26));
+      expect(find.byType(DressOption), findsNWidgets(27));
       for (final label in {...worn, ...others}) {
         expect(
           tester.getSemantics(option(label)),

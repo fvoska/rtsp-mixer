@@ -259,6 +259,13 @@ class SettingsScreen extends ConsumerWidget {
           title: 'Roomtone',
           children: [
             LookLink(
+              icon: Icons.sync_alt_rounded,
+              title: 'Copy settings',
+              subtitle: 'Give them to another phone with a QR code, or save '
+                  'them to a file.',
+              onTap: () => context.push('/copy'),
+            ),
+            LookLink(
               icon: Icons.replay_rounded,
               title: 'Run setup again',
               subtitle: 'Look, rooms, permissions and a sound check. Nothing '

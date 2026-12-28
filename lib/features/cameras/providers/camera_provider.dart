@@ -180,6 +180,45 @@ class CameraNotifier extends AsyncNotifier<CameraState> {
     }
   }
 
+  /// Takes over [cameras] and the choice of rooms from another phone. Cameras
+  /// that were added on this one stay, with their own on or off.
+  ///
+  /// [otherConsole]: what the console listed so far is not worth keeping.
+  /// Whoever calls this loads the new list afterwards.
+  Future<void> adopt({
+    required List<ProtectCamera> cameras,
+    required Set<String> selected,
+    required bool otherConsole,
+  }) async {
+    // An answer that is still on its way belongs to the old settings.
+    _signOuts++;
+    _loading = false;
+    final storage = ref.read(storageProvider);
+    _manualCameras = await _loadManualCameras(storage);
+    _peerCameras = await _loadPeerCameras(storage);
+    final before = (await storage.loadSelectedCameraIds()).toSet();
+    final ids = {for (final c in cameras) c.id};
+    final urls = {for (final c in cameras) c.defaultStreamUrl};
+    _manualCameras = [
+      for (final c in _manualCameras)
+        if (!ids.contains(c.id) && !urls.contains(c.defaultStreamUrl)) c,
+      ...cameras,
+    ];
+    final own = {
+      for (final c in [..._manualCameras, ..._peerCameras])
+        if (!ids.contains(c.id)) c.id,
+    };
+    _selectedIds = {...selected, ...before.where(own.contains)};
+    if (otherConsole) {
+      _unifiCameras = [];
+      await storage.delete('cached_cameras');
+    }
+    await _saveManualCameras();
+    await storage.saveSelectedCameraIds(_selectedIds.toList());
+    appLog('CAM', 'Took over ${cameras.length} cameras by address');
+    _publish();
+  }
+
   void toggleCamera(String cameraId) {
     final current = state.value;
     if (current == null) return;

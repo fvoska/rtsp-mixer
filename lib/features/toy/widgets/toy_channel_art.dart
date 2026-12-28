@@ -95,6 +95,31 @@ void paintShapes(Canvas canvas, List<ToyShape> shapes) {
   }
 }
 
+final _emojis = <(String, double), TextPainter>{};
+
+/// Draws [emoji] around the origin, [size] high, in the system's own style.
+/// Laid out once: a channel repaints several times a second.
+void paintEmoji(Canvas canvas, String emoji, double size) {
+  try {
+    if (_emojis.length > 40) {
+      for (final painter in _emojis.values) {
+        painter.dispose();
+      }
+      _emojis.clear();
+    }
+    final painter = _emojis[(emoji, size)] ??= TextPainter(
+      // No family: the system knows which font has the emojis.
+      text: TextSpan(
+          text: emoji, style: TextStyle(inherit: false, fontSize: size)),
+      textDirection: TextDirection.ltr,
+      maxLines: 1,
+    )..layout();
+    painter.paint(canvas, -painter.size.center(Offset.zero));
+  } catch (e) {
+    appLog('LOOK', 'Could not draw an emoji: $e');
+  }
+}
+
 /// The drawings of the channel, all around their own origin.
 abstract final class ToyArt {
   static const _black = 0xFF1A1210, _cream = 0xFFFFF4E0;

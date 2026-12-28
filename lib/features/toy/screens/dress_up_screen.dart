@@ -14,6 +14,7 @@ import '../models/channel_dress.dart';
 import '../providers/channel_dress_provider.dart';
 import '../widgets/dress_icons.dart';
 import '../widgets/dress_option.dart';
+import '../widgets/emoji_sheet.dart';
 import '../widgets/toy_channel.dart';
 import '../widgets/toy_key.dart';
 
@@ -84,6 +85,13 @@ class _DressUpScreenState extends ConsumerState<DressUpScreen> {
   void _pickAwake(ChannelDress Function(ChannelDress) change) {
     _pick(change);
     _setMuted(false);
+  }
+
+  Future<void> _pickEmoji(String? worn) async {
+    final emoji = await showEmojiSheet(context, worn: worn);
+    if (emoji != null && mounted) {
+      _pickAwake((d) => d.copyWith(emoji: emoji));
+    }
   }
 
   void _pickMuffler(ToyMuffler muffler) {
@@ -431,11 +439,12 @@ class _DressUpScreenState extends ConsumerState<DressUpScreen> {
     DressOptionGroup group<T extends Enum>(
       String title,
       List<T> values, {
-      required T worn,
+      required T? worn,
       required String Function(T) label,
       required void Function(T) onPick,
       DressGlyph Function(T)? glyph,
       Color Function(T)? color,
+      List<Widget> more = const [],
     }) =>
         DressOptionGroup(
           title: title,
@@ -450,6 +459,7 @@ class _DressUpScreenState extends ConsumerState<DressUpScreen> {
                 color: color?.call(value),
                 onTap: () => onPick(value),
               ),
+            ...more,
           ],
         );
 
@@ -481,10 +491,24 @@ class _DressUpScreenState extends ConsumerState<DressUpScreen> {
       group(
         'Sticker',
         ToySticker.values,
-        worn: dress.sticker,
+        worn: dress.emoji == null ? dress.sticker : null,
         label: (v) => v == ToySticker.none ? 'No sticker' : '${_word(v)} sticker',
         glyph: stickerGlyph,
         onPick: (v) => _pickAwake((d) => d.copyWith(sticker: v)),
+        more: [
+          DressOption(
+            label: dress.emoji == null
+                ? 'Emoji sticker'
+                : 'Emoji sticker ${dress.emoji}',
+            selected: dress.emoji != null,
+            pitch: pitch,
+            onTap: () => _pickEmoji(dress.emoji),
+            child: dress.emoji == null
+                ? const Icon(Icons.add_reaction_outlined,
+                    size: 26, color: ToyColors.black)
+                : EmojiView(dress.emoji!, size: 26),
+          ),
+        ],
       ),
       group(
         'When muted',

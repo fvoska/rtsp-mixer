@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show StringCharacters, immutable;
 
 /// The plastic a channel is moulded from. Grey is missing on purpose: a grey
 /// channel always means the room is lost.
@@ -15,6 +15,23 @@ enum ToySticker { none, moon, star, paw, leaf, wrench, heart }
 /// What gets stuffed into the speaker while the channel is muted.
 enum ToyMuffler { sock, cork, mitten }
 
+final _pictures = RegExp(
+    // The lint does not know the Unicode properties; Dart does.
+    // ignore: valid_regexps
+    r'\p{Extended_Pictographic}|\p{Regional_Indicator}|[0-9#*]\uFE0F?\u20E3',
+    unicode: true);
+
+/// The last emoji in [text], whole with skin tone and everything else that
+/// belongs to it, or null when there is none. It comes from a keyboard, from
+/// storage or from another phone, so it can be anything.
+String? emojiIn(Object? text) {
+  if (text is! String || text.length > 200) return null;
+  for (final one in text.characters.toList().reversed) {
+    if (one.length <= 40 && _pictures.hasMatch(one)) return one;
+  }
+  return null;
+}
+
 /// How one camera's channel looks. Remembered per camera.
 @immutable
 class ChannelDress {
@@ -24,12 +41,16 @@ class ChannelDress {
   final ToySticker sticker;
   final ToyMuffler muffler;
 
+  /// Any emoji this phone can draw, stuck on in place of [sticker].
+  final String? emoji;
+
   const ChannelDress({
     this.plastic = ToyPlastic.tomato,
     this.speaker = ToySpeaker.dots,
     this.knob = ToyKnob.block,
     this.sticker = ToySticker.none,
     this.muffler = ToyMuffler.sock,
+    this.emoji,
   });
 
   /// Neighbours get plastics that are easy to tell apart, in the order rooms
@@ -56,12 +77,15 @@ class ChannelDress {
     ToyKnob? knob,
     ToySticker? sticker,
     ToyMuffler? muffler,
+    String? emoji,
   }) =>
       ChannelDress(
         plastic: plastic ?? this.plastic,
         speaker: speaker ?? this.speaker,
         knob: knob ?? this.knob,
-        sticker: sticker ?? this.sticker,
+        // There is one place for a sticker: a new one replaces the other kind.
+        sticker: emoji != null ? ToySticker.none : sticker ?? this.sticker,
+        emoji: emoji ?? (sticker == null ? this.emoji : null),
         muffler: muffler ?? this.muffler,
       );
 
@@ -71,6 +95,7 @@ class ChannelDress {
         'knob': knob.name,
         'sticker': sticker.name,
         'muffler': muffler.name,
+        'emoji': ?emoji,
       };
 
   /// Tolerant: an unknown part keeps its default, the rest still applies.
@@ -90,6 +115,7 @@ class ChannelDress {
       knob: pick(ToyKnob.values, 'knob'),
       sticker: pick(ToySticker.values, 'sticker'),
       muffler: pick(ToyMuffler.values, 'muffler'),
+      emoji: emojiIn(raw['emoji']),
     );
   }
 
@@ -100,8 +126,10 @@ class ChannelDress {
       speaker == other.speaker &&
       knob == other.knob &&
       sticker == other.sticker &&
-      muffler == other.muffler;
+      muffler == other.muffler &&
+      emoji == other.emoji;
 
   @override
-  int get hashCode => Object.hash(plastic, speaker, knob, sticker, muffler);
+  int get hashCode => 
+      Object.hash(plastic, speaker, knob, sticker, muffler, emoji);
 }

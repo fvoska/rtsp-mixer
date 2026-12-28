@@ -18,6 +18,7 @@ class SourceStep extends ConsumerWidget {
     required this.onBack,
     required this.onPick,
     required this.onRooms,
+    required this.onCopy,
   });
 
   final SetupPlace place;
@@ -26,6 +27,9 @@ class SourceStep extends ConsumerWidget {
 
   /// On with the rooms there already are.
   final VoidCallback onRooms;
+
+  /// Take everything over from a phone that is set up already.
+  final VoidCallback onCopy;
 
   static const _icons = {
     SoundSource.unifi: Icons.dns_outlined,
@@ -79,6 +83,15 @@ class SourceStep extends ConsumerWidget {
           children: [
             for (final source in SoundSource.values)
               _row(context, style, source, words(source)),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 6, 8, 0),
+              child: SetupLink(
+                label: 'Copy from a phone that has Roomtone',
+                icon: Icons.qr_code_scanner_rounded,
+                onPressed: onCopy,
+                textStyle: style.label(16),
+              ),
+            ),
           ],
         ),
       ),

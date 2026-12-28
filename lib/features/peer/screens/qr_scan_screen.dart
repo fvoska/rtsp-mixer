@@ -6,18 +6,48 @@ import '../../../core/logging/app_logger.dart';
 import '../../../core/widgets/look_page.dart';
 import '../models/pairing_payload.dart';
 
-/// Full-screen QR scanner. Pops with a [PairingPayload] on the first valid
-/// Roomtone code; foreign codes are ignored silently. Camera failures
-/// (no permission, no camera on a tablet/desktop) render an inline message
-/// with a way back to typing the code — never a crash.
-class QrScanScreen extends StatefulWidget {
+/// Scans the pairing code of a host. Pops with a [PairingPayload] on the first
+/// valid one; foreign codes are ignored silently.
+class QrScanScreen extends StatelessWidget {
   const QrScanScreen({super.key});
 
   @override
-  State<QrScanScreen> createState() => _QrScanScreenState();
+  Widget build(BuildContext context) => QrScanner(
+        hint: 'Point at the QR code on the other phone.',
+        otherwise: 'Type the code instead',
+        onCode: (raw) {
+          final payload = PairingPayload.tryParse(raw);
+          if (payload == null) return false;
+          appLog('PAIR', 'Scanned pairing QR for "${payload.hostName}"');
+          context.pop(payload);
+          return true;
+        },
+      );
 }
 
-class _QrScanScreenState extends State<QrScanScreen> {
+/// Full-screen QR scanner. Camera failures (no permission, no camera on a
+/// tablet/desktop) render an inline message with a way back — never a crash.
+class QrScanner extends StatefulWidget {
+  const QrScanner({
+    super.key,
+    required this.hint,
+    required this.otherwise,
+    required this.onCode,
+  });
+
+  final String hint;
+
+  /// What the person can do without a camera, on the way back.
+  final String otherwise;
+
+  /// Gets every code that is seen. True when that was the one.
+  final bool Function(String raw) onCode;
+
+  @override
+  State<QrScanner> createState() => _QrScannerState();
+}
+
+class _QrScannerState extends State<QrScanner> {
   final MobileScannerController _controller = MobileScannerController(
     detectionSpeed: DetectionSpeed.noDuplicates,
     formats: const [BarcodeFormat.qrCode],
@@ -35,11 +65,10 @@ class _QrScanScreenState extends State<QrScanScreen> {
     if (_done) return;
     try {
       for (final barcode in capture.barcodes) {
-        final payload = PairingPayload.tryParse(barcode.rawValue);
-        if (payload != null) {
+        final raw = barcode.rawValue;
+        if (raw == null || !mounted) continue;
+        if (widget.onCode(raw)) {
           _done = true;
-          appLog('PAIR', 'Scanned pairing QR for "${payload.hostName}"');
-          if (mounted) context.pop(payload);
           return;
         }
       }
@@ -69,12 +98,12 @@ class _QrScanScreenState extends State<QrScanScreen> {
             errorBuilder: (context, error) => _ScanError(
               message: switch (error.errorCode) {
                 MobileScannerErrorCode.permissionDenied =>
-                  'Camera permission was denied. Allow it in system settings, '
-                      'or type the code instead.',
+                  'Camera permission was denied. Allow it in system settings.',
                 MobileScannerErrorCode.unsupported =>
-                  'No camera available on this device — type the code instead.',
-                _ => 'The camera could not be started — type the code instead.',
+                  'No camera available on this device.',
+                _ => 'The camera could not be started.',
               },
+              otherwise: widget.otherwise,
             ),
           ),
           SafeArea(
@@ -101,7 +130,7 @@ class _QrScanScreenState extends State<QrScanScreen> {
                     ],
                   ),
                   const Spacer(),
-                  const _Hint('Point at the QR code on the other phone.'),
+                  _Hint(widget.hint),
                 ],
               ),
             ),
@@ -164,8 +193,10 @@ class _Hint extends StatelessWidget {
 }
 
 class _ScanError extends StatelessWidget {
-  const _ScanError({required this.message});
+  const _ScanError({required this.message, required this.otherwise});
+
   final String message;
+  final String otherwise;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -186,7 +217,7 @@ class _ScanError extends StatelessWidget {
               const SizedBox(height: 24),
               FilledButton(
                 onPressed: () => context.pop(),
-                child: const Text('Type the code instead'),
+                child: Text(otherwise),
               ),
             ],
           ),

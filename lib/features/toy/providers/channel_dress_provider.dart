@@ -47,6 +47,14 @@ class ChannelDressNotifier extends Notifier<Map<String, ChannelDress>> {
     _save();
   }
 
+  /// The dresses of another phone. Cameras it does not know keep theirs.
+  Future<void> adopt(Map<String, ChannelDress> dresses) async {
+    if (dresses.isEmpty) return;
+    _touched.addAll(dresses.keys);
+    state = {...state, ...dresses};
+    await _save();
+  }
+
   Future<void> _save() async {
     try {
       // Saving writes every camera, so wait for the stored ones first.

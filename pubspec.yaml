@@ -59,6 +59,7 @@ dependencies:
   qr_flutter: ^4.1.0
   crypto: ^3.0.7
   battery_plus: ^7.1.1
+  file_picker: ^13.6.3
 
 dev_dependencies:
   flutter_test:

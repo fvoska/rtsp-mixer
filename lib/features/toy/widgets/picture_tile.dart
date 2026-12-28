@@ -12,7 +12,6 @@ import '../models/channel_mood.dart';
 import '../models/channel_palette.dart';
 import '../models/monitor_layout.dart';
 import 'toy_display.dart' show roomName;
-import 'toy_key.dart';
 
 /// One screen of the picture wall: a small television in the plastic of its
 /// channel. White frame means loud, dark frame and tape mean muted, grey with
@@ -127,7 +126,7 @@ class PictureTile extends StatelessWidget {
                   ),
                 ),
               ),
-              ..._overlays(fit),
+              ..._overlays(fit, frame),
             ],
           ),
         );
@@ -188,7 +187,7 @@ class PictureTile extends StatelessWidget {
     }
   }
 
-  List<Widget> _overlays(_TileFit fit) {
+  List<Widget> _overlays(_TileFit fit, Color frame) {
     final name = roomName(camera);
     final hideable = _isPicture && fit.isBig;
     final showName = named && (fit.hasTwoLines || _note == null);
@@ -227,27 +226,18 @@ class PictureTile extends StatelessWidget {
         ),
       if (hideable)
         Positioned(
-          right: fit.border + 2,
-          top: fit.border + 2,
-          width: 44,
-          height: 44,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: const Color(0xD11A1210),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                const Icon(Icons.close_rounded, color: Colors.white, size: 26),
-                Positioned.fill(
-                  child: _Press(
-                    label: 'Hide picture of $name',
-                    radius: 14,
-                    onPressed: onHide,
-                  ),
-                ),
-              ],
+          right: 0,
+          top: 0,
+          child: _FrameKey(
+            label: 'Hide picture of $name',
+            frame: frame,
+            border: fit.border,
+            radius: fit.radius,
+            above: true,
+            onPressed: onHide,
+            child: const SizedBox(
+              width: 44,
+              child: Icon(Icons.close_rounded, size: 26),
             ),
           ),
         ),
@@ -289,16 +279,19 @@ class PictureTile extends StatelessWidget {
         ),
       if (_isPicture && !_isLost && fit.isBig && moreLabel != null && onMore != null)
         Positioned(
-          right: fit.border + 2,
-          bottom: fit.border + 2,
-          width: 115,
-          height: 46,
-          child: ToyKey.cream(
+          right: 0,
+          bottom: 0,
+          child: _FrameKey(
             label: moreLabel!,
+            frame: frame,
+            border: fit.border,
+            radius: fit.radius,
+            above: false,
             onPressed: onMore!,
-            lip: 0,
-            radius: 14,
-            child: Text(moreLabel!, style: const TextStyle(fontSize: 15)),
+            child: Padding(
+              padding: const EdgeInsets.only(left: 16, right: 12),
+              child: Text(moreLabel!, maxLines: 1),
+            ),
           ),
         ),
     ];
@@ -430,6 +423,136 @@ class _TapePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_TapePainter old) => false;
+}
+
+/// A key that is part of the frame: the plastic widens in one corner and
+/// makes room for it, so there is no gap and no second shape next to it.
+class _FrameKey extends StatelessWidget {
+  const _FrameKey({
+    required this.label,
+    required this.frame,
+    required this.border,
+    required this.radius,
+    required this.above,
+    required this.onPressed,
+    required this.child,
+  });
+
+  final String label;
+  final Color frame;
+  final double border;
+  final double radius;
+
+  /// In the upper right corner, otherwise in the lower right one.
+  final bool above;
+  final VoidCallback onPressed;
+  final Widget child;
+
+  static const _depth = 42.0;
+
+  @override
+  Widget build(BuildContext context) {
+    // Whatever the frame says at the moment, the key can be read on it.
+    final ink = _contrast(frame, ToyColors.black) >=
+            _contrast(frame, ToyColors.cream)
+        ? ToyColors.black
+        : ToyColors.cream;
+    return TweenAnimationBuilder<Color?>(
+      // Changes colour together with the frame.
+      tween: ColorTween(end: frame),
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 300),
+      builder: (context, color, content) => CustomPaint(
+        painter: _FrameKeyPainter(
+            color: color ?? frame, radius: radius, above: above),
+        child: content,
+      ),
+      child: SizedBox(
+        height: border + _depth,
+        child: Stack(
+          children: [
+            Padding(
+              // A little towards the corner: there the frame adds to it.
+              padding: EdgeInsets.only(
+                  right: border / 2,
+                  top: above ? border / 2 : 0,
+                  bottom: above ? 0 : border / 2),
+              child: Center(
+                widthFactor: 1,
+                child: ExcludeSemantics(
+                  child: IconTheme.merge(
+                    data: IconThemeData(color: ink),
+                    child: DefaultTextStyle(
+                      style: TextStyle(
+                        fontFamily: ToyTheme.family,
+                        fontSize: 15,
+                        height: 1.1,
+                        fontWeight: FontWeight.w800,
+                        color: ink,
+                      ),
+                      child: child,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Positioned.fill(
+              child: _Press(label: label, radius: 18, onPressed: onPressed),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  static double _contrast(Color a, Color b) {
+    final x = a.computeLuminance(), y = b.computeLuminance();
+    return (math.max(x, y) + 0.05) / (math.min(x, y) + 0.05);
+  }
+}
+
+class _FrameKeyPainter extends CustomPainter {
+  const _FrameKeyPainter(
+      {required this.color, required this.radius, required this.above});
+
+  final Color color;
+
+  /// Of the frame's outer corner, which this must not leave.
+  final double radius;
+  final bool above;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // Drawn for the upper corner. [fillet] is how it flows into the frame.
+    if (!above) {
+      canvas
+        ..translate(0, size.height)
+        ..scale(1, -1);
+    }
+    const inner = 18.0, fillet = 12.0, frame = 6.0;
+    final w = size.width, h = size.height;
+    canvas.drawPath(
+      Path()
+        ..moveTo(-fillet, frame)
+        ..quadraticBezierTo(0, frame, 0, frame + fillet)
+        ..lineTo(0, h - inner)
+        ..quadraticBezierTo(0, h, inner, h)
+        ..lineTo(w - frame - fillet, h)
+        ..quadraticBezierTo(w - frame, h, w - frame, h + fillet)
+        ..lineTo(w - 1, h + fillet)
+        ..lineTo(w - 1, radius)
+        ..arcToPoint(Offset(w - radius, 1),
+            radius: Radius.circular(radius - 1), clockwise: false)
+        ..lineTo(-fillet, 1)
+        ..close(),
+      Paint()..color = color,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_FrameKeyPainter old) =>
+      color != old.color || radius != old.radius || above != old.above;
 }
 
 /// An invisible button over a part of the tile.

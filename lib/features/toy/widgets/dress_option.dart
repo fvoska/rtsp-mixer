@@ -17,6 +17,7 @@ class DressOption extends StatelessWidget {
     required this.pitch,
     this.glyph,
     this.color,
+    this.child,
   });
 
   final String label;
@@ -26,6 +27,9 @@ class DressOption extends StatelessWidget {
   /// Distance from one option to the next, at least 50 to hold the ring.
   final double pitch;
   final DressGlyph? glyph;
+
+  /// Stands on the tile instead of a [glyph].
+  final Widget? child;
 
   /// The plastic itself; cream behind a [glyph] when null.
   final Color? color;
@@ -78,7 +82,8 @@ class DressOption extends StatelessWidget {
     final base = color ?? ToyColors.cream;
     final radius = BorderRadius.circular(selected ? 9 : 13);
     final glyph = this.glyph;
-    if (glyph == null) {
+    final child = this.child;
+    if (glyph == null && child == null) {
       // Stands on a darker edge until it is ringed.
       return DecoratedBox(
         decoration: BoxDecoration(
@@ -96,10 +101,12 @@ class DressOption extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(color: base, borderRadius: radius),
       child: Center(
-        child: CustomPaint(
-          size: const Size.square(DressGlyphPainter.field),
-          painter: DressGlyphPainter(glyph),
-        ),
+        child: child == null
+            ? CustomPaint(
+                size: const Size.square(DressGlyphPainter.field),
+                painter: DressGlyphPainter(glyph!),
+              )
+            : ExcludeSemantics(child: child),
       ),
     );
   }

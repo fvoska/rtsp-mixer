@@ -179,6 +179,10 @@ Pages around the monitor (settings, help, logs, session details, phones) are bui
 
 The live monitor always shows rooms in the user's own order (`AppSettings.cameraOrder`), whatever the picker sorts by: sorted by use, faders would change places from night to night. Only the view is ordered (`MonitoringScreen._roomsOf`); the notifier's list keeps the order rooms were started in, so look a room up by id, never by its place on screen. `LiveDesk` moves channels; a channel puts the `lift` it is given behind its keys and fader, so that holding one of those never lifts it.
 
+### Copying settings
+
+`lib/features/transfer/`: `SettingsBundle` is what goes to another phone, as a JSON file or as QR codes (`BundleCodes`, packed and spread over several codes shown in turn; `BundleCollector` puts them together). It is input from outside: `tryParse` never throws, limits the size, and takes only addresses a camera can have. A new setting travels with `AppSettings` by itself; anything else that is worth copying has to be added to the bundle. Never include sessions, paired phones (their token is for one phone) or volumes, and never log a bundle: it can hold the API key. `SettingsTransfer.apply` refuses while listening.
+
 ### The bars of the last minute
 
 Always through `levelBars(history, count, total: levelSamples)`. Bars are tied to the running number of a sample, not to its place in the window; otherwise every new sample shifts the borders and bars change height while they move.

@@ -335,6 +335,15 @@ class SettingsNotifier extends Notifier<AppSettings> {
     } catch (_) {}
   }
 
+  /// Everything at once, from another phone or a file.
+  Future<void> adopt(AppSettings value) async {
+    // What was stored here must not arrive afterwards and win.
+    await _loaded;
+    state = value;
+    appLog('SETTINGS', 'Took over settings');
+    await _save();
+  }
+
   void setUseRtsp(bool value) {
     state = state.copyWith(useRtsp: value);
     appLog('SETTINGS', 'Use RTSP: $value');

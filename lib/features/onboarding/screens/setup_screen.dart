@@ -9,6 +9,8 @@ import '../../../core/logging/app_logger.dart';
 import '../../../core/look/app_look.dart';
 import '../../../core/providers/settings_provider.dart';
 import '../../cameras/providers/camera_provider.dart';
+import '../../transfer/models/settings_bundle.dart';
+import '../../transfer/widgets/take_over_dialog.dart';
 import '../models/setup_gate_state.dart';
 import '../providers/setup_gate.dart';
 import '../services/setup_permissions.dart';
@@ -192,6 +194,20 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
     }
   }
 
+  /// Settings of another phone, with its cameras if it gave them.
+  Future<void> _copy() async {
+    try {
+      final bundle = await context.push<SettingsBundle?>('/copy/scan');
+      if (bundle == null || !mounted) return;
+      if (!await takeOverSettings(context, ref, bundle) || !mounted) return;
+      if (bundle.access == null) return;
+      if (!widget.again) ref.read(setupGateProvider.notifier).begin();
+      _go(SetupStep.rooms);
+    } catch (e) {
+      appLog('SETUP', 'Copying settings did not finish: $e');
+    }
+  }
+
   void _onConnected() {
     if (_refused?.returning ?? false) return _finish();
     if (_source == SoundSource.unifi) {
@@ -243,6 +259,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
             onBack: _back,
             onPick: _pickSource,
             onRooms: () => _go(SetupStep.rooms),
+            onCopy: _copy,
           ),
         SetupStep.connect => ConnectStep(
             key: ValueKey((_source, _refused)),

@@ -56,6 +56,14 @@ class VideoViewsNotifier extends Notifier<Map<String, VideoView>> {
     _save();
   }
 
+  /// The crops of another phone. Cameras it does not know keep theirs.
+  Future<void> adopt(Map<String, VideoView> views) async {
+    if (views.isEmpty) return;
+    _touched.addAll(views.keys);
+    state = {...state, ...views}..removeWhere((_, view) => !view.isZoomed);
+    await _save();
+  }
+
   Future<void> _save() async {
     try {
       // Saving writes every camera, so wait until the stored ones are in the

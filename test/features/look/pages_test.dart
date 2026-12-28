@@ -37,6 +37,7 @@ import 'package:rtsp_mixer/features/peer/screens/pair_screen.dart';
 import 'package:rtsp_mixer/features/sessions/widgets/night_tape.dart';
 import 'package:rtsp_mixer/features/sessions/widgets/plain_sessions.dart';
 import 'package:rtsp_mixer/features/settings/screens/settings_screen.dart';
+import 'package:rtsp_mixer/features/transfer/screens/copy_settings_screen.dart';
 
 import '../../support/logging.dart';
 import '../plain/plain_harness.dart' show loadPlainFonts;
@@ -150,6 +151,7 @@ final _pages = <String, Widget Function()>{
   'about': () => const AboutScreen(),
   'microphone': () => const HostScreen(),
   'pairing': () => const PairScreen(),
+  'copy settings': () => const CopySettingsScreen(),
   'update strip': () =>
       const Scaffold(body: Column(children: [Spacer(), UpdateBanner()])),
   'add camera': () => Scaffold(
