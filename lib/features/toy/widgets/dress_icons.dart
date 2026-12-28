@@ -161,21 +161,9 @@ Path _knob(ToyKnob knob) {
         p.addRect(Rect.fromLTWH(x, -10, 7, 4));
       }
     case ToyKnob.sun:
-      _dot(p, 0, 0, 7);
-      for (var i = 0; i < 10; i++) {
-        final a = -math.pi / 2 + i * math.pi / 5;
-        p.addPolygon([
-          Offset.fromDirection(a - 0.22, 9.5),
-          Offset.fromDirection(a, 15),
-          Offset.fromDirection(a + 0.22, 9.5),
-        ], true);
-      }
+      return _small(ToyArt.sun, 0.5);
     case ToyKnob.flower:
-      return Path.combine(
-        PathOperation.difference,
-        _small(ToyArt.petals, 0.48),
-        Path()..addOval(Rect.fromCircle(center: Offset.zero, radius: 5)),
-      );
+      return _small(ToyArt.flower, 0.48);
     case ToyKnob.star:
       return _small(ToyArt.star, 0.5);
     case ToyKnob.cloud:

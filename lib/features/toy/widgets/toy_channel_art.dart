@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 
 import '../../../core/logging/app_logger.dart';
-import '../../../core/theme/toy_theme.dart';
 import '../models/channel_dress.dart';
 
 /// Reads the SVG path notation the drawings of the toy channel are kept in:
@@ -311,21 +310,23 @@ abstract final class ToyArt {
   static final _windscreen =
       toyPath('M-15 -20 Q0 -28 15 -20 L13 -14 Q0 -19 -13 -14 Z');
 
-  /// Ten rays, long and short in turn.
-  static final sunRays = () {
-    final p = Path();
-    for (var i = 0; i < 10; i++) {
-      final a = -math.pi / 2 + i * math.pi / 5;
-      p.addPolygon([
-        Offset.fromDirection(a - 0.25, 18),
-        Offset.fromDirection(a, i.isEven ? 29.5 : 26),
-        Offset.fromDirection(a + 0.25, 18),
-      ], true);
+  /// A disc with eight blunt rays, far enough apart for the disc to show
+  /// between them.
+  static final sun = () {
+    final p = Path()
+      ..addOval(Rect.fromCircle(center: Offset.zero, radius: 20));
+    final ray = Path()
+      ..addRRect(RRect.fromRectAndRadius(
+          const Rect.fromLTRB(12, -4, 29.5, 4), const Radius.circular(4)));
+    for (var i = 0; i < 8; i++) {
+      p.addPath(ray, Offset.zero,
+          matrix4: Matrix4.rotationZ(i * math.pi / 4).storage);
     }
     return p;
   }();
-  static final petals = () {
-    final p = Path();
+  static final flower = () {
+    final p = Path()
+      ..addOval(Rect.fromCircle(center: Offset.zero, radius: 18));
     for (var i = 0; i < 6; i++) {
       p.addOval(Rect.fromCircle(
           center: Offset.fromDirection(-math.pi / 2 + i * math.pi / 3, 18.5),
@@ -352,16 +353,6 @@ abstract final class ToyArt {
     return standing ? r : Rect.fromLTRB(-r.bottom, r.left, -r.top, r.right);
   }
 
-  static const _sunny = Color(0xFFFFD25A);
-
-  /// [c] as dark as [cap] is next to the cream of a room that is not muted.
-  static Color _dimmed(Color c, Color cap) => Color.from(
-        alpha: 1,
-        red: math.min(1, c.r * cap.r / ToyColors.cream.r),
-        green: math.min(1, c.g * cap.g / ToyColors.cream.g),
-        blue: math.min(1, c.b * cap.b / ToyColors.cream.b),
-      );
-
   /// The cap of the fader around its middle. [width] is that of the plain
   /// block; the other caps have their own.
   static void paintCap(
@@ -380,13 +371,13 @@ abstract final class ToyArt {
             paint..color = c);
     void dot(double x, double y, double r, Color c) =>
         canvas.drawCircle(Offset(x, y), r, paint..color = c);
-    void body(Path path, Color c, {double round = 0, Color under = edge}) {
+    void body(Path path, Color c, {double round = 0}) {
       canvas
         ..save()
         ..translate(0, 3);
       paintShapes(canvas, [
-        (path: path, color: under, stroke: 0),
-        if (round > 0) (path: path, color: under, stroke: round),
+        (path: path, color: edge, stroke: 0),
+        if (round > 0) (path: path, color: edge, stroke: round),
       ]);
       canvas.restore();
       paintShapes(canvas, [
@@ -429,12 +420,9 @@ abstract final class ToyArt {
         box(-34, -17, 68, 40, 4, edge);
         box(-34, -20, 68, 38, 4, color);
       case ToyKnob.sun:
-        body(sunRays, _dimmed(const Color(0xFFF2992E), color),
-            under: _dimmed(const Color(0xFFB4611A), color));
-        dot(0, 0, 21, _dimmed(_sunny, color));
+        body(sun, color);
       case ToyKnob.flower:
-        body(petals, color);
-        dot(0, 0, 18.5, _dimmed(_sunny, color));
+        body(flower, color);
       case ToyKnob.star:
         body(star, color, round: _starRound);
       case ToyKnob.cloud:
@@ -451,7 +439,7 @@ abstract final class ToyArt {
         ToyKnob.car => (at: const Offset(-10.5, 0), room: 41),
         ToyKnob.ball => (at: Offset.zero, room: 46),
         ToyKnob.sun => (at: Offset.zero, room: 37),
-        ToyKnob.flower => (at: Offset.zero, room: 33),
+        ToyKnob.flower => (at: Offset.zero, room: 42),
         ToyKnob.star => (at: const Offset(0, 2), room: 36),
         ToyKnob.cloud => (at: const Offset(0, 3), room: 52),
         ToyKnob.block || ToyKnob.brick => (at: Offset.zero, room: 58),
