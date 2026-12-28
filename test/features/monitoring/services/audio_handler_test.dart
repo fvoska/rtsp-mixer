@@ -87,7 +87,7 @@ void main() {
 
     test('its stop ends monitoring at once, also with a car connected',
         () async {
-      handler.guard.connected({'car'});
+      handler.guard.present({'car'});
       await handler.customAction(MonitoringAudioHandler.stopAction);
       expect(rooms.stops, 1);
     });
@@ -99,7 +99,7 @@ void main() {
     });
 
     test('the goodbye of a car leaves the rooms as they were', () async {
-      handler.guard.connected({'car'});
+      handler.guard.present({'car'});
       await handler.click();
       expect(muted(), [true, true]);
       await handler.stop();
@@ -114,7 +114,7 @@ void main() {
       container
           .read(settingsProvider.notifier)
           .setOutputLoss(OutputLoss.goQuiet);
-      handler.guard.connected({'buds'});
+      handler.guard.present({'buds'});
       handler.guard.disconnected({'buds'});
       expect(muted(), [true, true]);
       expect(handler.playbackState.value.playing, isFalse);
@@ -125,9 +125,23 @@ void main() {
       handler.guard.reset();
     });
 
+    test('the play state follows mutes made anywhere', () async {
+      handler = await container.read(audioHandlerProvider.future);
+      await rooms.republishStatus();
+      await handler.click();
+      expect(handler.playbackState.value.playing, isFalse);
+      // Turned on again in the app, not with a key.
+      rooms.toggleMute(0);
+      await rooms.republishStatus();
+      expect(handler.playbackState.value.playing, isTrue);
+      await handler.click();
+      expect(muted(), [true, true], reason: 'the key pauses, as expected');
+      handler.guard.reset();
+    });
+
     test('a pause from the notification is meant, whatever leaves next',
         () async {
-      handler.guard.connected({'car'});
+      handler.guard.present({'car'});
       await handler.pause();
       handler.guard.disconnected({'car'});
       expect(muted(), [true, true]);

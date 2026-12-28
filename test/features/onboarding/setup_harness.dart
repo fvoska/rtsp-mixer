@@ -80,6 +80,7 @@ ProtectCamera camera(String id, String name, {bool rtsp = true}) =>
 class FakeAudio extends AudioPlayerNotifier {
   final calls = <String>[];
   Completer<void>? connecting;
+  bool startMuted = false;
 
   @override
   Future<MonitoringState> build() async => const MonitoringState();
@@ -89,6 +90,7 @@ class FakeAudio extends AudioPlayerNotifier {
         cameraName: c.name ?? 'Camera',
         source: c.source,
         volume: 80,
+        isMuted: startMuted,
         connectionStatus: CameraConnectionStatus.playing,
         audioLevel: 0.6,
         levelHistory: [for (var i = 0; i < 120; i++) i % 40 > 26 ? 0.8 : 0.08],

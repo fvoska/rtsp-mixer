@@ -62,6 +62,8 @@ class ProtectApiClient {
 
   void setApiKey(String key) => _apiKey = key;
 
+  void forgetApiKey() => _apiKey = null;
+
   // ignore: use_setters_to_change_properties
   /// Test-only: replace the Dio instance with a mock.
   @visibleForTesting

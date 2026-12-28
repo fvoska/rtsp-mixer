@@ -103,6 +103,37 @@ void main() {
 
   tearDown(() => container.dispose());
 
+  group('starting', () {
+    setUp(() async {
+      container.read(cameraNotifierProvider.notifier).toggleCamera('b');
+      await audio.stopMonitoringAndCleanup();
+    });
+
+    test('a stop while connecting opens no further room', () async {
+      final start = audio.startMonitoring();
+      await settle();
+      expect(audio.connects.keys, ['a']);
+      final stop = audio.stopMonitoringAndCleanup();
+      audio.connects['a']!.complete(CameraConnectionStatus.playing);
+      await Future.wait([start, stop]);
+      expect(audio.connects.keys, ['a']);
+      expect(cameras(), isEmpty);
+    });
+
+    test('two starts at once open every room once', () async {
+      final opened = <String>[];
+      final starts = [audio.startMonitoring(), audio.startMonitoring()];
+      for (final id in ['a', 'b']) {
+        await settle();
+        opened.add(audio.connects.keys.last);
+        audio.connects[id]!.complete(CameraConnectionStatus.playing);
+      }
+      await Future.wait(starts);
+      expect(opened, ['a', 'b']);
+      expect(ids(), ['a', 'b']);
+    });
+  });
+
   group('adding a camera to a live session', () {
     test('its card is there at once, connecting, next to untouched ones',
         () async {

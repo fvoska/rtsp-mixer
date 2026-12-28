@@ -11,12 +11,17 @@ import '../models/output_loss.dart';
 /// pause is carried out but remembered for [grace], and a stop first only
 /// mutes; if the device then goes away, the person's [OutputLoss] decides
 /// instead. A lost device never ends monitoring.
+///
+/// Many cars also press "play" as they connect. Android reports play and pause
+/// as one and the same key, so while the rooms sound it would mute them: a
+/// press within [grace] of a device arriving, before or after, is not obeyed.
 class OutputGuard {
   OutputGuard({
     required this._policy,
     required this._mute,
     required this._unmute,
     required this._stop,
+    required this._isQuiet,
     this.grace = const Duration(seconds: 10),
   });
 
@@ -26,12 +31,18 @@ class OutputGuard {
   final Set<String> Function() _mute;
   final void Function(Set<String> rooms) _unmute;
   final Future<void> Function() _stop;
+
+  /// No room sounds.
+  final bool Function() _isQuiet;
   final Duration grace;
 
   final Set<String> _outputs = {};
 
   /// Runs while a device was lost a moment ago.
   Timer? _justLost;
+
+  /// Runs while a device arrived a moment ago.
+  Timer? _justCame;
 
   /// Rooms the last key muted, while it may still turn out to be a goodbye.
   Set<String> _mutedByKey = {};
@@ -41,7 +52,20 @@ class OutputGuard {
   /// A device was lost a moment ago; keys that still arrive are its goodbye.
   bool get hasJustLost => _justLost != null;
 
-  void connected(Set<String> outputs) => _outputs.addAll(outputs);
+  /// Devices that were connected all along.
+  void present(Set<String> outputs) => _outputs.addAll(outputs);
+
+  void connected(Set<String> outputs) {
+    if (outputs.every(_outputs.contains)) return;
+    _outputs.addAll(outputs);
+    _justCame?.cancel();
+    _justCame = Timer(grace, () => _justCame = null);
+    if (_mutedByKey.isEmpty || _stopPending) return;
+    appLog('OUTPUT', 'The key came from a device that just connected');
+    final muted = _mutedByKey;
+    _forgetKey();
+    _try(() => _unmute(muted));
+  }
 
   /// Devices that left while nothing was playing.
   void forgetOutputs(Set<String> outputs) => _outputs.removeAll(outputs);
@@ -68,6 +92,10 @@ class OutputGuard {
   /// A pause key from a device.
   void remotePause() {
     if (_justLost != null) return _goodbye('pause');
+    if (_justCame != null) {
+      appLog('OUTPUT', 'Ignoring a key from a device that just connected');
+      return;
+    }
     _muteForKey();
   }
 
@@ -91,6 +119,8 @@ class OutputGuard {
     _forgetKey();
     _justLost?.cancel();
     _justLost = null;
+    _justCame?.cancel();
+    _justCame = null;
   }
 
   void _goodbye(String key) {
@@ -104,12 +134,17 @@ class OutputGuard {
     // A pause and then a stop: both belong to the same goodbye.
     final all = {..._mutedByKey, ...muted};
     _forgetKey();
-    if (_outputs.isEmpty) return;
     _mutedByKey = all;
     _keyIsFresh = Timer(grace, () {
       final stop = _stopPending;
       _forgetKey();
-      if (stop) _stopNow();
+      if (!stop) return;
+      // Someone turned a room on again in the meantime.
+      if (_isQuiet()) {
+        _stopNow();
+      } else {
+        appLog('OUTPUT', 'Not stopping: a room was turned on again');
+      }
     });
   }
 

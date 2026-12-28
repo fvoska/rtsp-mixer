@@ -305,6 +305,14 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
     appLog('AUTH', 'Logging out');
     final storage = ref.read(storageProvider);
     await storage.clearAll();
+    // What is gone from storage must not live on in memory: a session with the
+    // old rooms would play, and never resume.
+    try {
+      ref.read(apiClientProvider).forgetApiKey();
+      ref.read(cameraNotifierProvider.notifier).forget();
+    } catch (e) {
+      appLog('AUTH', 'Sign-out left something in memory: $e');
+    }
     state = const AsyncData(AuthState.unauthenticated());
   }
 

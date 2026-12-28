@@ -64,12 +64,14 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
   void _syncLauncher() {
     try {
       final settings = ref.read(settingsProvider);
-      final session = ref.read(audioPlayerProvider).value;
+      final player = ref.read(audioPlayerProvider);
+      final session = player.value;
       final host = ref.read(peerHostProvider);
       unawaited(_lookLauncher.update(
         look: settings.look,
         match: settings.matchLauncher,
-        busy: session == null ||
+        busy: player.isLoading ||
+            session == null ||
             session.cameras.isNotEmpty ||
             host.isRunning ||
             host.isBusy,
@@ -165,7 +167,9 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
     // The state changes many times a second; only these matter here.
     ref.listen(
       audioPlayerProvider.select(
-          (s) => s.value == null || s.value!.cameras.isNotEmpty),
+          // A start keeps the empty session as its value while it connects.
+          (s) =>
+              s.isLoading || s.value == null || s.value!.cameras.isNotEmpty),
       (_, _) => _syncLauncher(),
     );
     ref.listen(

@@ -29,11 +29,15 @@ class SessionStarter {
   AudioPlayerNotifier get _player => _ref.read(audioPlayerProvider.notifier);
 
   /// Begins with the selected cameras. False when nothing came up.
-  Future<bool> start() {
+  ///
+  /// [audible]: someone pressed "Start listening". When every room is still
+  /// muted from last time, by a car that switched off for example, that would
+  /// be a night of silence, so they are unmuted. A single muted room stays.
+  Future<bool> start({bool audible = false}) {
     final stops = _stops;
     // Two starts at once would open every stream twice; one after the other,
     // the second finds the session running and leaves it alone.
-    final started = _running.then((_) => _start(stops));
+    final started = _running.then((_) => _start(stops, audible));
     _running = started.then<void>((_) {}, onError: (_) {});
     return started;
   }
@@ -46,15 +50,20 @@ class SessionStarter {
     await _running;
   }
 
-  Future<bool> _start(int stops) async {
+  Future<bool> _start(int stops, bool audible) async {
     if (stops != _stops) return false;
     await _player.startMonitoring();
     if (await _overtaken(stops)) return false;
-    final cameras = _ref.read(audioPlayerProvider).value?.cameras ?? const [];
-    if (cameras.isEmpty) {
+    if (_ref.read(audioPlayerProvider).value?.cameras.isEmpty ?? true) {
       await _forgetEmptySelection();
       return false;
     }
+    if (audible) {
+      await _try('unmute', () async {
+        if (_player.isAllMuted) _player.unmuteAll();
+      });
+    }
+    final cameras = _ref.read(audioPlayerProvider).value?.cameras ?? const [];
     final names = [for (final c in cameras) c.cameraName];
     // Seed both notifications with the health we already know: a camera that
     // failed to open must not spend its first second labelled "Listening".
@@ -64,10 +73,10 @@ class SessionStarter {
     await _try('resume flag',
         () => _ref.read(storageProvider).write('was_monitoring', 'true'));
     await _try('media session', () async {
-      final handler = await _ref.read(audioHandlerProvider.future);
-      handler.setCameraNames(names);
-      handler.setStatusTitle(title);
-      handler.setPlaying();
+      await _ref.read(audioHandlerProvider.future);
+      // Which rooms are muted or failed, on both surfaces: they were created
+      // after the notifier said so for the first time.
+      await _player.republishStatus();
     });
     return !await _overtaken(stops);
   }

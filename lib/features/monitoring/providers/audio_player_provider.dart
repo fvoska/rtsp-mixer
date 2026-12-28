@@ -122,10 +122,31 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
   /// has been torn down.
   Future<void>? _lifecycleOp;
 
-  /// Set by `stopMonitoringAndCleanup` so a queued or in-progress
-  /// settings-driven restart bails out instead of resurrecting streams
-  /// after the user asked for a full stop. Cleared by `startMonitoring`.
-  bool _stopRequested = false;
+  /// How often `stopMonitoringAndCleanup` was called. A start or a
+  /// settings-driven restart remembers the count it began with and bails out
+  /// once it moved, instead of resurrecting streams after the user asked for
+  /// a full stop.
+  int _stops = 0;
+
+  /// Rooms a start has opened or is opening while it is not through yet. A
+  /// stop releases them at once: it must not wait for the timeouts of a dead
+  /// camera while the others already play.
+  final Set<String> _startingCameras = {};
+  int _startedAtStop = 0;
+
+  /// Stored volume and mute, read before the first room opens.
+  Map<String, Map<String, dynamic>> _startMix = const {};
+
+  /// The settings the running players were opened with. Anything else, like
+  /// the stored settings arriving after the defaults, is no reason to restart.
+  Object? _openedWith;
+
+  static Object _streamKey(AppSettings s) => (
+        s.useRtsp,
+        s.audioBufferSeconds,
+        s.streamMode,
+        s.streamMode == StreamMode.buffered ? s.bufferedDelaySeconds : null,
+      );
 
   /// Coalesces rapid settings changes (e.g. dragging the buffer slider,
   /// which fires per snap with `divisions: 9`) into one restart at the
@@ -271,11 +292,7 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
     // Debounced so a slider drag doesn't enqueue one restart per snap.
     ref.listen(settingsProvider, (prev, next) {
       if (prev == null) return;
-      if (prev.useRtsp != next.useRtsp ||
-          prev.audioBufferSeconds != next.audioBufferSeconds ||
-          prev.streamMode != next.streamMode ||
-          (next.streamMode == StreamMode.buffered &&
-              prev.bufferedDelaySeconds != next.bufferedDelaySeconds)) {
+      if (_streamKey(prev) != _streamKey(next)) {
         _settingsRestartDebounce?.cancel();
         _settingsRestartDebounce = Timer(
           const Duration(milliseconds: 400),
@@ -315,16 +332,18 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
   }
 
   Future<void> _restartIfMonitoring() async {
+    final stops = _stops;
     return _runLifecycle(() async {
-      if (_stopRequested) return;
+      if (stops != _stops) return;
       if (_players.isEmpty) return;
+      if (_openedWith == _streamKey(ref.read(settingsProvider))) return;
       appLog('AUDIO', 'Stream settings changed — restarting streams');
       await stopMonitoring();
-      if (_stopRequested) {
+      if (stops != _stops) {
         appLog('AUDIO', 'Restart aborted — user requested stop during restart');
         return;
       }
-      await startMonitoring();
+      await _startMonitoring(stops);
     });
   }
 
@@ -845,6 +864,9 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
       if (_joiningCameras.contains(camera.id) && _cameraIndex(camera.id) < 0) {
         throw StateError('$cameraName was removed while connecting');
       }
+      if (_startingCameras.contains(camera.id) && _startedAtStop != _stops) {
+        throw StateError('Stopped while connecting');
+      }
 
       final player = _createPlayer();
       final nativePlayer = player.platform as NativePlayer;
@@ -856,7 +878,15 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
       // This is required for vid=auto to work later.
       _videoControllers[camera.id] = VideoController(player);
 
+      // Never two players for one room: nobody could stop the first any more.
+      final orphan = _players[camera.id];
+      if (orphan != null) {
+        appLog('AUDIO', '$cameraName: replacing a leftover player');
+        unawaited(orphan.dispose().catchError((Object e) =>
+            appLog('AUDIO', 'Leftover player: dispose threw: $e')));
+      }
       _players[camera.id] = player;
+      await _applyStartVolume(camera.id, player);
       _listenToPlayer(player, cameraName, camera.id);
 
       // Ordered candidate list: local first, then global-remote rewrite,
@@ -946,10 +976,47 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
     return camState;
   }
 
-  Future<void> startMonitoring({bool videoPreview = false}) async {
-    // Any new start clears the stop flag so a subsequent settings-driven
-    // restart isn't permanently suppressed by an earlier Stop.
-    _stopRequested = false;
+  /// Before the stream opens: a room that was muted or turned down last time
+  /// must not sound at full volume until the last camera has connected.
+  Future<void> _applyStartVolume(String cameraId, Player player) async {
+    try {
+      final idx = _cameraIndex(cameraId);
+      final double volume;
+      if (idx >= 0) {
+        volume = state.value!.cameras[idx].effectiveVolume;
+      } else {
+        final mix = _startMix[cameraId];
+        if (mix == null) return;
+        volume = mix['muted'] == true
+            ? 0
+            : (mix['volume'] as num?)?.toDouble() ?? 100.0;
+      }
+      await player.setVolume(volume);
+    } catch (e) {
+      appLog('AUDIO', '$cameraId: start volume not set (continuing): $e');
+    }
+  }
+
+  /// Waits its turn like every other lifecycle step: a restart in the middle
+  /// of a start would open rooms twice, with one player nobody owns.
+  Future<void> startMonitoring({bool videoPreview = false}) {
+    final stops = _stops;
+    return _runLifecycle(
+        () => _startMonitoring(stops, videoPreview: videoPreview));
+  }
+
+  Future<void> _startMonitoring(int stops, {bool videoPreview = false}) async {
+    // Opening with the defaults would mean a restart as soon as the stored
+    // settings arrive. Storage that hangs must not keep the rooms silent.
+    try {
+      await ref
+          .read(settingsProvider.notifier)
+          .loaded
+          .timeout(const Duration(seconds: 3));
+    } catch (e) {
+      appLog('AUDIO', 'Starting without the stored settings: $e');
+    }
+    if (stops != _stops) return;
     final cameraState = ref.read(cameraNotifierProvider).value;
     final selectedCameras = cameraState?.selectedCameras ?? [];
     if (selectedCameras.isEmpty) {
@@ -980,6 +1047,7 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
 
     state = const AsyncLoading();
     final settings = ref.read(settingsProvider);
+    _openedWith = _streamKey(settings);
     appLog('AUDIO',
         'Starting monitoring for ${selectedCameras.length} cameras '
         '(video=$videoPreview, rtsp=${settings.useRtsp}, '
@@ -1014,12 +1082,28 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
 
     final cameraStates = <CameraAudioState>[];
 
-    for (final camera in selectedCameras) {
-      cameraStates.add(await connectCamera(camera, videoPreview: videoPreview));
+    final savedMix = _startMix = await _loadMixState();
+    _startedAtStop = stops;
+    try {
+      for (final camera in selectedCameras) {
+        if (stops != _stops) break;
+        _startingCameras.add(camera.id);
+        cameraStates
+            .add(await connectCamera(camera, videoPreview: videoPreview));
+        if (stops != _stops) {
+          await _releaseCamera(camera.id, 'stopped while connecting');
+        }
+      }
+    } finally {
+      _startingCameras.clear();
+    }
+    if (stops != _stops) {
+      // The stop that is waiting for its turn cleans up the rest.
+      appLog('AUDIO', 'Start abandoned: stopped while connecting');
+      return;
     }
 
     // Restore saved volume/mute state
-    final savedMix = await _loadMixState();
     for (int i = 0; i < cameraStates.length; i++) {
       final cam = cameraStates[i];
       final mix = savedMix[cam.cameraId];
@@ -1325,6 +1409,13 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
     _refreshNotification();
   }
 
+  /// Says everything again, for a notification that has just been created and
+  /// does not know what was sent before.
+  Future<void> republishStatus() {
+    _lastNotificationText = '';
+    return _refreshNotification();
+  }
+
   /// Push the current session status and camera list to the foreground-service
   /// notification and the lock-screen media item.
   ///
@@ -1338,6 +1429,16 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
     try {
       final cameras = state.value?.cameras ?? const <CameraAudioState>[];
       if (cameras.isEmpty) return;
+      try {
+        // Rooms are muted in many places; the keys of a car or headphones do
+        // the opposite of what is meant unless this follows all of them.
+        ref
+            .read(audioHandlerProvider)
+            .value
+            ?.showSounding(!cameras.every((c) => c.isMuted));
+      } catch (e) {
+        appLog('AUDIO_SERVICE', 'Play state not updated (continuing): $e');
+      }
       final text = sessionNotificationText(cameras);
       final title = monitorTitle(cameras);
       final paused = cameras.every((c) => c.isMuted);
@@ -2125,7 +2226,11 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
     // players running with no banner left to stop them again.
     _settingsRestartDebounce?.cancel();
     _settingsRestartDebounce = null;
-    _stopRequested = true;
+    _stops++;
+    // A start in progress holds the queue as well: silence its rooms now.
+    for (final id in _startingCameras.toList()) {
+      unawaited(_releaseCamera(id, 'monitoring stopped'));
+    }
     // A camera still connecting holds the lifecycle queue; abandon it so Stop
     // does not have to wait for its timeouts. It stays selected for next time.
     for (final id in _joiningCameras.toList()) {

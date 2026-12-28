@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:rtsp_mixer/features/auth/providers/auth_provider.dart';
 import 'package:rtsp_mixer/features/cameras/providers/camera_provider.dart';
 import 'package:rtsp_mixer/features/monitoring/helpers/session_starter.dart';
+import 'package:rtsp_mixer/features/monitoring/services/audio_handler.dart';
 
 import 'setup_harness.dart';
 
@@ -68,6 +69,26 @@ void main() {
     final starter = app.container.read(sessionStarterProvider);
     expect(await Future.wait([starter.start(), starter.start()]), [true, true]);
     expect(app.player.calls, isNot(contains('stop')));
+  });
+
+  test('"Start listening" is never a night of silence', () async {
+    final app = await signedIn('["a"]');
+    final starter = app.container.read(sessionStarterProvider);
+    final handler = await app.container.read(audioHandlerProvider.future);
+    app.player.startMuted = true;
+    bool muted() => app.player.state.value!.cameras.single.isMuted;
+
+    // Coming back by itself leaves the rooms as they were, and says so.
+    await starter.start();
+    expect(muted(), isTrue);
+    expect(handler.playbackState.value.playing, isFalse);
+    expect(handler.mediaItem.value!.title, 'Paused');
+    await starter.stop();
+
+    await starter.start(audible: true);
+    expect(muted(), isFalse);
+    expect(handler.playbackState.value.playing, isTrue);
+    expect(handler.mediaItem.value!.title, 'Listening');
   });
 
   test('sound survives a foreground service that fails', () async {

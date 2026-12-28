@@ -75,17 +75,17 @@ class _MonitoringScreenState extends ConsumerState<MonitoringScreen>
     }
     if (!await permissions.batteryAllowed()) await permissions.askBattery();
     if (!mounted) return;
-    await _startMonitoringFlow();
+    await _startMonitoringFlow(audible: true);
   }
 
   /// Begin monitoring with the current camera selection. Used by both
   /// the explicit Start button and the auto-resume path.
-  Future<void> _startMonitoringFlow() async {
+  Future<void> _startMonitoringFlow({bool audible = false}) async {
     // A new session starts without pictures, however the last one ended. Not
     // when the session empties: a settings change restarts it that way, and
     // then the pictures come back.
     _perCameraVideo.clear();
-    await ref.read(sessionStarterProvider).start();
+    await ref.read(sessionStarterProvider).start(audible: audible);
   }
 
   @override

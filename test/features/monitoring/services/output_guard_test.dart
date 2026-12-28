@@ -15,6 +15,7 @@ class _Rig {
       },
       unmute: (ids) => muted.removeAll(ids),
       stop: () async => stops++,
+      isQuiet: () => silent,
     );
   }
 
@@ -33,7 +34,7 @@ void main() {
 
   group('keep playing', () {
     late _Rig rig;
-    setUp(() => rig = _Rig(OutputLoss.keepPlaying)..guard.connected({car}));
+    setUp(() => rig = _Rig(OutputLoss.keepPlaying)..guard.present({car}));
 
     test('a plain disconnect changes nothing', () {
       fakeAsync((time) {
@@ -108,7 +109,7 @@ void main() {
 
   group('go quiet', () {
     late _Rig rig;
-    setUp(() => rig = _Rig(OutputLoss.goQuiet)..guard.connected({car}));
+    setUp(() => rig = _Rig(OutputLoss.goQuiet)..guard.present({car}));
 
     test('mutes every room but keeps monitoring', () {
       fakeAsync((time) {
@@ -160,7 +161,7 @@ void main() {
 
   test('a session that ended leaves nothing behind', () {
     fakeAsync((time) {
-      final rig = _Rig(OutputLoss.keepPlaying)..guard.connected({car});
+      final rig = _Rig(OutputLoss.keepPlaying)..guard.present({car});
       rig.guard.remoteStop();
       rig.guard.reset();
       rig.muted.add('nursery'); // muted by hand in the next session
@@ -172,6 +173,51 @@ void main() {
     });
   });
 
+  group('a device that arrives', () {
+    test('and presses "play" does not mute the rooms', () {
+      fakeAsync((time) {
+        final rig = _Rig(OutputLoss.keepPlaying)..guard.connected({car});
+        rig.guard.remotePause();
+        expect(rig.asBefore, isTrue);
+        time.elapse(const Duration(seconds: 11));
+        rig.guard.remotePause();
+        expect(rig.silent, isTrue, reason: 'now someone pressed it');
+      });
+    });
+
+    test('just after its key was heard takes the key back', () {
+      fakeAsync((time) {
+        final rig = _Rig(OutputLoss.goQuiet)..guard.remotePause();
+        expect(rig.silent, isTrue);
+        time.elapse(const Duration(seconds: 2));
+        rig.guard.connected({car});
+        expect(rig.asBefore, isTrue);
+      });
+    });
+
+    test('is not news when it was there all along', () {
+      fakeAsync((time) {
+        final rig = _Rig(OutputLoss.keepPlaying)
+          ..guard.present({car})
+          ..guard.connected({car});
+        rig.guard.remotePause();
+        expect(rig.silent, isTrue);
+      });
+    });
+  });
+
+  test('a room turned on again after a stop key keeps the session', () {
+    fakeAsync((time) {
+      final rig = _Rig(OutputLoss.keepPlaying)..guard.present({car});
+      rig.guard.remoteStop();
+      expect(rig.silent, isTrue);
+      time.elapse(const Duration(seconds: 5));
+      rig.muted.remove('nursery');
+      time.elapse(const Duration(minutes: 1));
+      expect(rig.stops, 0);
+    });
+  });
+
   test('an action that throws does not escape', () {
     fakeAsync((time) {
       final guard = OutputGuard(
@@ -179,7 +225,8 @@ void main() {
         mute: () => throw StateError('no session'),
         unmute: (_) => throw StateError('no session'),
         stop: () async => throw StateError('no session'),
-      )..connected({car});
+        isQuiet: () => throw StateError('no session'),
+      )..present({car});
       guard.remotePause();
       guard.remoteStop();
       guard.disconnected({car});

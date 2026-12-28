@@ -112,6 +112,42 @@ class LocalNotificationsManager {
     }
   }
 
+  static const _appGoneId = 257;
+
+  /// Android ended the app while it was listening or sharing its microphone.
+  /// Loud, because until someone opens the app again there is no sound.
+  static Future<void> fireAppGone() async {
+    try {
+      await init();
+      await _plugin.show(
+        id: _appGoneId,
+        title: 'Roomtone was closed by Android',
+        body: 'Nothing is playing. Tap to start again.',
+        notificationDetails: const NotificationDetails(
+          android: AndroidNotificationDetails(
+            'baby_monitor_alert',
+            'Camera Offline Alerts',
+            importance: Importance.max,
+            priority: Priority.high,
+            category: AndroidNotificationCategory.alarm,
+            ticker: 'Roomtone was closed',
+          ),
+        ),
+      );
+    } catch (e) {
+      appLog('NOTIF', 'fireAppGone failed: $e');
+    }
+  }
+
+  /// The app listens again.
+  static Future<void> cancelAppGone() async {
+    try {
+      await _plugin.cancel(id: _appGoneId);
+    } catch (e) {
+      appLog('NOTIF', 'cancelAppGone failed: $e');
+    }
+  }
+
   /// Dismiss a previously-fired alert (called if camera recovers fast enough
   /// that the user hasn't dismissed the notification themselves).
   static Future<void> cancelAlert(String cameraId) async {

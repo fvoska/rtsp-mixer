@@ -11,6 +11,10 @@ import 'camera_state.dart';
 class CameraNotifier extends AsyncNotifier<CameraState> {
   bool _loading = false;
 
+  /// Moves with every sign-out, so that an answer from the console that was
+  /// still on its way does not bring its cameras back.
+  int _signOuts = 0;
+
   /// Cameras discovered from the Unifi Protect API (empty in manual-only mode).
   List<ProtectCamera> _unifiCameras = [];
 
@@ -34,6 +38,17 @@ class CameraNotifier extends AsyncNotifier<CameraState> {
     final validIds =
         _selectedIds.where((id) => all.any((c) => c.id == id)).toSet();
     return CameraState(cameras: all, selectedIds: validIds);
+  }
+
+  /// Signed out: no camera and no choice is left.
+  void forget() {
+    _signOuts++;
+    _loading = false;
+    _unifiCameras = [];
+    _manualCameras = [];
+    _peerCameras = [];
+    _selectedIds = {};
+    _publish();
   }
 
   void _publish() => state = AsyncData(_compose());
@@ -102,6 +117,7 @@ class CameraNotifier extends AsyncNotifier<CameraState> {
       e.type == AppErrorType.timeout;
 
   Future<void> _refreshFromApi(String host, [String? fallbackHost]) async {
+    final signOuts = _signOuts;
     try {
       final client = ref.read(apiClientProvider);
       final storage = ref.read(storageProvider);
@@ -143,12 +159,14 @@ class CameraNotifier extends AsyncNotifier<CameraState> {
       }
       appLog('CAM', 'RTSPS URLs: ${enrichedCameras.where((c) => c.rtspsStreamUrls.isNotEmpty).length}/${cameras.length}');
 
+      if (signOuts != _signOuts) return;
       await _saveCachedCameras(storage, enrichedCameras);
 
       _unifiCameras = enrichedCameras;
       _publish();
     } catch (e) {
       appLog('CAM', 'Error refreshing cameras from API: $e');
+      if (signOuts != _signOuts) return;
       if (_unifiCameras.isNotEmpty ||
           _manualCameras.isNotEmpty ||
           _peerCameras.isNotEmpty) {
@@ -158,7 +176,7 @@ class CameraNotifier extends AsyncNotifier<CameraState> {
         state = AsyncError(e, StackTrace.current);
       }
     } finally {
-      _loading = false;
+      if (signOuts == _signOuts) _loading = false;
     }
   }
 

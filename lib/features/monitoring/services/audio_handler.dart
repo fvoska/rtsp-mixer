@@ -37,6 +37,7 @@ class MonitoringAudioHandler extends BaseAudioHandler {
     mute: _muteSounding,
     unmute: _unmuteRooms,
     stop: _stopMonitoring,
+    isQuiet: () => !_isSounding,
   );
 
   /// Mutes every sounding room and returns the ones it muted.
@@ -103,6 +104,16 @@ class MonitoringAudioHandler extends BaseAudioHandler {
     ));
   }
 
+  /// Follows what the rooms do, whoever muted or unmuted them.
+  void showSounding(bool sounding) {
+    final now = playbackState.value;
+    if (now.playing == sounding &&
+        now.processingState == AudioProcessingState.ready) {
+      return;
+    }
+    sounding ? setPlaying() : _showPaused();
+  }
+
   /// Mark playback as active -- shows pause button on lock screen.
   void setPlaying() {
     playbackState.add(playbackState.value.copyWith(
@@ -161,6 +172,7 @@ class MonitoringAudioHandler extends BaseAudioHandler {
     playbackState.add(playbackState.value.copyWith(
       playing: false,
       controls: [MediaControl.play, _stopControl],
+      processingState: AudioProcessingState.ready,
     ));
   }
 
@@ -212,12 +224,17 @@ class MonitoringAudioHandler extends BaseAudioHandler {
   /// without it a key is simply taken at its word.
   Future<void> watchOutputs() async {
     final watch = await AudioOutputs.watch(
+      onPresent: guard.present,
       onConnected: guard.connected,
       onDisconnected: (gone) =>
           _isListening ? guard.disconnected(gone) : guard.forgetOutputs(gone),
     );
     if (watch != null) _ref.onDispose(watch.cancel);
   }
+
+  bool get _isSounding =>
+      _ref.read(audioPlayerProvider).value?.cameras.any((c) => !c.isMuted) ??
+      false;
 
   bool get _isListening =>
       _ref.read(audioPlayerProvider).value?.cameras.isNotEmpty ?? false;

@@ -303,9 +303,13 @@ class AppSettings {
 class SettingsNotifier extends Notifier<AppSettings> {
   static const _storageKey = 'app_settings';
 
+  /// Done once the stored settings are in place. Never fails.
+  Future<void> get loaded => _loaded;
+  Future<void> _loaded = Future.value();
+
   @override
   AppSettings build() {
-    _loadFromStorage();
+    _loaded = _loadFromStorage();
     return const AppSettings();
   }
 

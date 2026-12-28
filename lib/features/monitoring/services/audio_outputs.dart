@@ -31,9 +31,10 @@ abstract final class AudioOutputs {
           if (d.isOutput && _external.contains(d.type)) d.id,
       };
 
-  /// Starts watching, and reports what is connected already. Null when this
-  /// device cannot tell.
+  /// Starts watching, and reports in [onPresent] what is connected already.
+  /// Null when this device cannot tell.
   static Future<StreamSubscription<void>?> watch({
+    required void Function(Set<String> ids) onPresent,
     required void Function(Set<String> ids) onConnected,
     required void Function(Set<String> ids) onDisconnected,
   }) async {
@@ -49,7 +50,7 @@ abstract final class AudioOutputs {
           appLog('OUTPUT', 'Device change skipped: $e');
         }
       });
-      onConnected(_ids(await session.getDevices(includeInputs: false)));
+      onPresent(_ids(await session.getDevices(includeInputs: false)));
       return changes;
     } catch (e) {
       appLog('OUTPUT', 'Cannot follow audio devices (continuing): $e');

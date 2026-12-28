@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rtsp_mixer/core/api/protect_api_client.dart';
@@ -25,6 +27,16 @@ class FakeApiClient extends ProtectApiClient {
   @override
   Future<Map<String, String>> getRtspsUrls(String host, String cameraId) async =>
       {'low': 'rtsps://fake:7441/$cameraId'};
+}
+
+class _SlowApiClient extends FakeApiClient {
+  final answer = Completer<void>();
+
+  @override
+  Future<List<ProtectCamera>> getCameras(String host) async {
+    await answer.future;
+    return cameras;
+  }
 }
 
 class _SilentApiClient extends FakeApiClient {
@@ -100,6 +112,25 @@ void main() {
       await c.read(cameraNotifierProvider.notifier).loadCameras('10.0.0.1');
       await pumpEventQueue();
       expect(c.read(cameraNotifierProvider).hasError, isTrue);
+    });
+
+    test('signing out forgets the rooms, also those still on their way',
+        () async {
+      final storage = StorageService.inMemory();
+      final api = _SlowApiClient();
+      final c = createContainer(storage: storage, api: api);
+      addTearDown(c.dispose);
+      await c.read(authNotifierProvider.future);
+      await c.read(cameraNotifierProvider.future);
+      final notifier = c.read(cameraNotifierProvider.notifier);
+      await notifier.addManualCamera(name: 'Den', url: 'rtsp://10.0.0.9/s');
+      await notifier.loadCameras('10.0.0.1');
+      await c.read(authNotifierProvider.notifier).logout();
+      expect(c.read(cameraNotifierProvider).value!.cameras, isEmpty);
+      api.answer.complete();
+      await pumpEventQueue();
+      expect(c.read(cameraNotifierProvider).value!.cameras, isEmpty);
+      expect(await storage.read('cached_cameras'), isNull);
     });
 
     test('toggleCamera adds camera', () async {
