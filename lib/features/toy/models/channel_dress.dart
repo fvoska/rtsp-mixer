@@ -124,6 +124,57 @@ const _formerStickers = {
   'heart': '❤️',
 };
 
+/// Where the sticker is on the channel: from the middle of the speaker, with
+/// the radius of the speaker as the unit, so that it is at the same place on a
+/// channel of any size and shape. The rest of a channel is words and keys.
+@immutable
+class StickerSpot {
+  const StickerSpot({
+    this.x = 0.74,
+    this.y = 0.74,
+    this.scale = 1,
+    this.turn = -10 * math.pi / 180,
+  });
+
+  /// Low on the right, a little crooked.
+  static const usual = StickerSpot();
+
+  /// How far to any side.
+  static const reach = 1.3;
+  static const minScale = 0.5, maxScale = 3.0;
+
+  final double x, y, scale, turn;
+
+  static StickerSpot fromJson(Object? raw) {
+    if (raw is! List || raw.length != 4) return usual;
+    final [x, y, scale, turn] = [
+      for (final v in raw) v is num && v.isFinite ? v.toDouble() : double.nan,
+    ];
+    if ((x + y + scale + turn).isNaN) return usual;
+    return StickerSpot(
+      x: x.clamp(-reach, reach),
+      y: y.clamp(-reach, reach),
+      scale: scale.clamp(minScale, maxScale),
+      turn: turn.remainder(2 * math.pi),
+    );
+  }
+
+  List<double> toJson() => [
+        for (final v in [x, y, scale, turn]) (v * 1000).round() / 1000,
+      ];
+
+  @override
+  bool operator ==(Object other) =>
+      other is StickerSpot &&
+      x == other.x &&
+      y == other.y &&
+      scale == other.scale &&
+      turn == other.turn;
+
+  @override
+  int get hashCode => Object.hash(x, y, scale, turn);
+}
+
 /// How one camera's channel looks. Remembered per camera.
 @immutable
 class ChannelDress {
@@ -132,10 +183,12 @@ class ChannelDress {
   final ToyKnob knob;
   final ToyMuffler muffler;
 
-  /// The sticker: any emoji this phone can draw, a picture (see [cutSticker]),
+  /// The sticker: any emoji this phone can draw, a picture (see
+  /// [stickerPictureIn]),
   /// or none. Never both.
   final String? emoji;
   final String? picture;
+  final StickerSpot spot;
 
   /// A picture of one's own in place of [muffler]; see [packCover].
   final String? cover;
@@ -147,6 +200,7 @@ class ChannelDress {
     this.muffler = ToyMuffler.sock,
     this.emoji,
     this.picture,
+    this.spot = StickerSpot.usual,
     this.cover,
   });
 
@@ -174,6 +228,7 @@ class ChannelDress {
     ToyMuffler? muffler,
     String? emoji,
     String? picture,
+    StickerSpot? spot,
     String? cover,
     bool noSticker = false,
   }) =>
@@ -186,6 +241,7 @@ class ChannelDress {
             (noSticker || picture != null ? null : this.emoji),
         picture: picture ??
             (noSticker || emoji != null ? null : this.picture),
+        spot: spot ?? this.spot,
         muffler: muffler ?? this.muffler,
         cover: cover ?? (muffler == null ? this.cover : null),
       );
@@ -197,6 +253,7 @@ class ChannelDress {
         'muffler': muffler.name,
         'emoji': ?emoji,
         'picture': ?picture,
+        if (spot != StickerSpot.usual) 'spot': spot.toJson(),
         'cover': ?cover,
       };
 
@@ -221,6 +278,7 @@ class ChannelDress {
           ? null
           : emojiIn(raw['emoji']) ?? _formerStickers[raw['sticker']],
       picture: picture,
+      spot: StickerSpot.fromJson(raw['spot']),
       cover: coverIn(raw['cover']),
     );
   }
@@ -234,9 +292,10 @@ class ChannelDress {
       muffler == other.muffler &&
       emoji == other.emoji &&
       picture == other.picture &&
+      spot == other.spot &&
       cover == other.cover;
 
   @override
   int get hashCode => 
-      Object.hash(plastic, speaker, knob, muffler, emoji, picture, cover);
+      Object.hash(plastic, speaker, knob, muffler, emoji, picture, spot, cover);
 }

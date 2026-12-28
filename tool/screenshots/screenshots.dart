@@ -24,7 +24,7 @@ import 'package:rtsp_mixer/features/monitoring/helpers/session_status.dart';
 import 'package:rtsp_mixer/features/toy/models/channel_contract.dart';
 import 'package:rtsp_mixer/features/toy/models/channel_dress.dart';
 import 'package:rtsp_mixer/features/toy/providers/channel_dress_provider.dart';
-import 'package:rtsp_mixer/features/toy/screens/cover_editor_screen.dart';
+import 'package:rtsp_mixer/features/toy/screens/picture_editor_screen.dart';
 import 'package:rtsp_mixer/features/toy/screens/dress_up_screen.dart';
 import 'package:rtsp_mixer/features/toy/widgets/dress_option.dart';
 import 'package:rtsp_mixer/features/toy/widgets/toy_monitor.dart';
@@ -426,10 +426,10 @@ void main() {
     late ui.Image picture;
     await tester.runAsync(() async => picture = await _toyFox());
     tester.state<NavigatorState>(find.byType(Navigator).first).push(
-        CoverEditorScreen.route(picture,
-            const ChannelDress(plastic: ToyPlastic.grape, speaker: ToySpeaker.sun)));
+        PictureEditorScreen.route(picture,
+            const ChannelDress(plastic: ToyPlastic.grape, speaker: ToySpeaker.sun), PictureUse.cover));
     await settle(tester);
-    await tester.tap(find.text('No background'));
+    await tester.tap(find.text('Cut out'));
     for (var i = 0; i < 12; i++) {
       await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 60)));

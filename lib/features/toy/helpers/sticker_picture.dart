@@ -5,13 +5,17 @@ import 'dart:ui' as ui;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:image/image.dart' as img;
 
 import '../../../core/logging/app_logger.dart';
+import 'cover_picture.dart';
 
-/// Pixels of a sticker's side: sharp at its largest, and still small enough to
-/// travel in a few QR codes with the other settings.
-const kStickerPixels = 112;
+/// Pixels of a sticker's side: sharp enough, and still small enough to travel
+/// with the other settings.
+const kStickerPixels = 160;
+
+/// Whether [data] is a picture cut to its shape, packed like a cover. The first
+/// stickers were square JPEGs, shown round on a white ground.
+bool isCutSticker(String data) => data.contains('.');
 
 /// Where the bytes of a picture come from; null when none was chosen.
 /// Replaceable, because a test has no gallery.
@@ -52,45 +56,12 @@ Future<ui.Image?> openPicture(Uint8List bytes) async {
   }
 }
 
-/// The part [from] of [picture] as text a dress can keep.
-Future<String?> cutSticker(ui.Image picture, ui.Rect from) async {
-  ui.Image? small;
-  try {
-    const side = kStickerPixels;
-    final recorder = ui.PictureRecorder();
-    final all = ui.Rect.fromLTWH(0, 0, side.toDouble(), side.toDouble());
-    ui.Canvas(recorder)
-      // Behind a picture that is see-through in places.
-      ..drawRect(all, ui.Paint()..color = const ui.Color(0xFFFFFFFF))
-      ..drawImageRect(picture, from, all,
-          ui.Paint()..filterQuality = ui.FilterQuality.medium);
-    final drawn = recorder.endRecording();
-    small = await drawn.toImage(side, side);
-    drawn.dispose();
-    final pixels = await small.toByteData(format: ui.ImageByteFormat.rawRgba);
-    if (pixels == null) return null;
-    final jpeg = img.encodeJpg(
-      img.Image.fromBytes(
-        width: side,
-        height: side,
-        bytes: pixels.buffer,
-        numChannels: 4,
-      ),
-      quality: 72,
-    );
-    return stickerPictureIn(base64.encode(jpeg));
-  } catch (e) {
-    appLog('LOOK', 'Could not cut the sticker: $e');
-    return null;
-  } finally {
-    small?.dispose();
-  }
-}
-
 /// [raw] when it can be the picture of a sticker, from storage or from another
 /// phone, otherwise null.
 String? stickerPictureIn(Object? raw) {
-  if (raw is! String || raw.isEmpty || raw.length > 24000) return null;
+  if (raw is! String || raw.isEmpty) return null;
+  if (isCutSticker(raw)) return coverIn(raw);
+  if (raw.length > 24000) return null;
   try {
     final bytes = base64.decode(raw);
     final isJpeg = bytes.length > 3 && bytes[0] == 0xFF && bytes[1] == 0xD8;
@@ -105,6 +76,7 @@ final _opened = <String, Future<ui.Image?>>{};
 /// The picture of a sticker, ready to draw. Kept for the next channel that
 /// asks. Null when it cannot be drawn.
 Future<ui.Image?> openSticker(String data) {
+  if (isCutSticker(data)) return openCover(data);
   if (_opened.length > 24) _opened.remove(_opened.keys.first);
   return _opened[data] ??= _openSticker(data);
 }
@@ -120,50 +92,5 @@ Future<ui.Image?> _openSticker(String data) async {
   } catch (e) {
     appLog('LOOK', 'Could not open a sticker: $e');
     return null;
-  }
-}
-
-/// Which square of a picture is taken: how far in, and around where, as
-/// fractions of the picture. It never leaves the picture.
-class StickerCrop {
-  const StickerCrop._(this.zoom, this.x, this.y);
-
-  static const start = StickerCrop._(1, 0.5, 0.5);
-  static const maxZoom = 8.0;
-
-  final double zoom;
-  final double x;
-  final double y;
-
-  /// The square, in pixels of a picture of [width] by [height].
-  ui.Rect of(double width, double height) {
-    final side = math.min(width, height) / zoom;
-    double fit(double centre, double length) =>
-        (centre * length).clamp(side / 2, length - side / 2);
-    return ui.Rect.fromCenter(
-      center: ui.Offset(fit(x, width), fit(y, height)),
-      width: side,
-      height: side,
-    );
-  }
-
-  /// Zoomed to [to] and moved by [dx], [dy], both as shares of the side of the
-  /// square on screen.
-  StickerCrop changed(
-    double width,
-    double height, {
-    double? to,
-    double dx = 0,
-    double dy = 0,
-  }) {
-    final next = to == null || !to.isFinite ? zoom : to.clamp(1.0, maxZoom);
-    final side = math.min(width, height) / next;
-    final now = of(width, height).center;
-    final moved = StickerCrop._(
-      next,
-      (now.dx - (dx.isFinite ? dx : 0) * side) / width,
-      (now.dy - (dy.isFinite ? dy : 0) * side) / height,
-    ).of(width, height).center;
-    return StickerCrop._(next, moved.dx / width, moved.dy / height);
   }
 }

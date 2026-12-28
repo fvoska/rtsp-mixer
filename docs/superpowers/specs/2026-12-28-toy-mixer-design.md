@@ -54,7 +54,9 @@ Anti-goals
 - Keys on a picture grow out of its frame, in the frame's own colour. No gap.
 - Up to four pictures are always on screen together and only the channels
   scroll. From five on a picture never gets lower than 80 dp and scrolls too.
-- The sticker can be any emoji of the system, or a photo cropped to a circle. There are
+- The sticker can be any emoji of the system, or a picture in its own shape with
+  a white rim. It goes anywhere on and around the speaker, in any size and
+  turned any way, below words and keys. There are
   no drawn stickers.
 - Someone who updates from before the looks is asked for one once, and nothing
   else. A session that picks up again goes first; the question waits.

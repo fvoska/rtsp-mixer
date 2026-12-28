@@ -5,8 +5,8 @@ import 'package:flutter/material.dart';
 import '../helpers/cover_picture.dart';
 import '../helpers/sticker_picture.dart';
 
-/// A picture of one's own, [size] across: round as on a sticker, or as it lies
-/// on a muted speaker.
+/// A picture of one's own, [size] across: as on a sticker, or as it lies on
+/// a muted speaker.
 class StickerPictureView extends StatefulWidget {
   const StickerPictureView(this.data, {super.key, required this.size})
       : isCover = false;
@@ -41,7 +41,9 @@ class _StickerPictureViewState extends State<StickerPictureView> {
           future: _picture,
           builder: (context, opened) {
             final picture = RawImage(image: opened.data, fit: BoxFit.cover);
-            return widget.isCover ? picture : ClipOval(child: picture);
+            return widget.isCover || isCutSticker(widget.data)
+                ? picture
+                : ClipOval(child: picture);
           },
         ),
       );

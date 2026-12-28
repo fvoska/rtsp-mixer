@@ -82,6 +82,28 @@ void paintCut(
     ..restore();
 }
 
+/// Grows what is there by its width and makes it white.
+final _rim = ui.ImageFilter.compose(
+  outer: const ui.ColorFilter.matrix([
+    0, 0, 0, 0, 255, //
+    0, 0, 0, 0, 255, //
+    0, 0, 0, 0, 255, //
+    0, 0, 0, 14, -200, //
+  ]),
+  inner: ui.ImageFilter.blur(
+      sigmaX: 0.04, sigmaY: 0.04, tileMode: ui.TileMode.decal),
+);
+
+/// [draw] with the white rim of a sticker around whatever shape it has. On a
+/// canvas where the picture is about 2 across.
+void paintWithRim(ui.Canvas canvas, void Function() draw) {
+  canvas.saveLayer(const ui.Rect.fromLTRB(-2, -2, 2, 2),
+      ui.Paint()..imageFilter = _rim);
+  draw();
+  canvas.restore();
+  draw();
+}
+
 /// What there is to see of a drawing [width] by [height], or null when that is
 /// nothing.
 Future<ui.Rect?> visiblePart(
@@ -132,10 +154,12 @@ Future<ui.Image> _drawn(int side, void Function(ui.Canvas canvas) draw) async {
 /// Turns a drawing on a square with sides of 1 into text a dress can keep: the
 /// colours as a JPEG, what is see-through packed beside it. A PNG would be five
 /// times as long. Null when it cannot be done.
-Future<String?> packCover(void Function(ui.Canvas canvas) draw) async {
+Future<String?> packCover(
+  void Function(ui.Canvas canvas) draw, {
+  int side = kCoverPixels,
+}) async {
   ui.Image? sharp, full;
   try {
-    const side = kCoverPixels;
     final top = sharp = await _drawn(side, (canvas) {
       canvas.scale(side.toDouble());
       draw(canvas);
@@ -143,7 +167,7 @@ Future<String?> packCover(void Function(ui.Canvas canvas) draw) async {
     // JPEG knows no holes. The colours run out into them, or the edge of the
     // picture would get a rim of black.
     full = await _drawn(side, (canvas) {
-      const all = ui.Rect.fromLTWH(0, 0, side * 1.0, side * 1.0);
+      final all = ui.Rect.fromLTWH(0, 0, side * 1.0, side * 1.0);
       canvas.drawRect(all, ui.Paint()..color = const ui.Color(0xFF8A8078));
       for (final blur in const [24.0, 8.0, 3.0]) {
         canvas.drawImage(

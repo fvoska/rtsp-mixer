@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/toy_theme.dart';
 import '../../monitoring/helpers/audio_level_meter.dart';
 import '../helpers/cover_picture.dart' show kCoverReach;
+import '../helpers/sticker_picture.dart' show isCutSticker;
 import '../models/channel_dress.dart';
 import '../models/channel_geometry.dart';
 import '../models/channel_mood.dart';
@@ -280,30 +281,14 @@ class ToyChannelPainter extends CustomPainter {
       canvas.restore();
     }
 
-    final emoji = dress.emoji, picture = this.picture;
-    if (emoji != null || picture != null) {
-      canvas.translate(r * 0.74, r * 0.74);
-      if (!geometry.standing || geometry.tight) canvas.scale(0.75);
-      canvas.rotate(-10 * math.pi / 180);
-      const radius = ToyArt.stickerRadius;
-      canvas.drawCircle(const Offset(1.5, 2.5), radius,
-          paint..color = ToyColors.black.withValues(alpha: 0.35));
-      canvas.drawCircle(
-          Offset.zero, radius, paint..color = const Color(0xFFFFFFFF));
-      if (picture != null) {
-        final all = Rect.fromCircle(center: Offset.zero, radius: radius - 1.5);
-        canvas
-          ..clipPath(Path()..addOval(all))
-          ..drawImageRect(
-            picture,
-            Offset.zero &
-                Size(picture.width.toDouble(), picture.height.toDouble()),
-            all,
-            Paint()..filterQuality = FilterQuality.medium,
-          );
-      } else {
-        paintEmoji(canvas, emoji!, 21);
-      }
+    if (dress.emoji != null || picture != null) {
+      // Large ones end where the plastic ends.
+      canvas.clipRRect(RRect.fromRectAndRadius(
+          geometry.body.shift(-centre), Radius.circular(geometry.bodyRadius)));
+      paintSticker(canvas, r, dress.spot,
+          emoji: dress.emoji,
+          picture: picture,
+          isCut: isCutSticker(dress.picture ?? ''));
     }
     canvas.restore();
   }

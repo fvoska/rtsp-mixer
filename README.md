@@ -56,8 +56,9 @@ Your ears, your mix.
 One app, two faces, switchable during setup and in Settings.
 
 - **Playful** — the live monitor is a toy mixing desk with a plastic channel for every room. A muted room has something stuffed into its speaker and tape across it, a lost room turns grey with its cable hanging loose.
-- **Dress up each room** — any colour, eight speakers, eight faders, and a sticker: any emoji, or a photo you crop yourself. Only grey is not on offer: it always means that a room is lost.
-- **Stuff something into a muted speaker** — a sock, a teddy, a rubber duck, or your own picture: as it is, see-through parts included, or with its background removed. Rub out and paint back by hand until it fits. Pictures never leave the phone; Android fetches Google's model for finding the background the first time.
+- **Dress up each room** — any colour, eight speakers, eight faders, and a sticker: any emoji or your own picture, wherever you want it on the speaker, in any size and turned any way. Only grey is not on offer: it always means that a room is lost.
+- **Stuff something into a muted speaker** — a sock, a teddy, a rubber duck, or your own picture.
+- **An editor for your own pictures**, for stickers and muted speakers alike — as they are, see-through parts included, round, or cut out of their background, with a brush to rub out and paint back. Pictures never leave the phone; Android fetches Google's model for finding the background the first time.
 - **Plain** — the same controls and layouts as charts and faders, and nothing that moves by itself.
 - **Any number of rooms** — one room fills the screen, more share it.
 - **Phone, tablet and desktop** — the desk uses the space it gets.

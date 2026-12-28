@@ -18,7 +18,7 @@ import 'package:rtsp_mixer/features/toy/helpers/dress_preview.dart';
 import 'package:rtsp_mixer/features/toy/helpers/sticker_picture.dart';
 import 'package:rtsp_mixer/features/toy/models/channel_dress.dart';
 import 'package:rtsp_mixer/features/toy/providers/channel_dress_provider.dart';
-import 'package:rtsp_mixer/features/toy/screens/cover_editor_screen.dart';
+import 'package:rtsp_mixer/features/toy/screens/picture_editor_screen.dart';
 import 'package:rtsp_mixer/features/toy/screens/dress_up_screen.dart';
 import 'package:rtsp_mixer/features/toy/widgets/dress_option.dart';
 import 'package:rtsp_mixer/features/transfer/models/settings_bundle.dart';
@@ -240,12 +240,14 @@ void main() {
       return '${base64.encode(img.encodeJpg(image, quality: 40))}.$alpha';
     }
 
-    SettingsBundle bundle(int rooms, {String? picture}) => SettingsBundle(
+    SettingsBundle bundle(int rooms, {bool sticker = false}) => SettingsBundle(
           settings: const AppSettings(),
           dresses: {
             for (var i = 0; i < rooms; i++)
               'c$i': ChannelDress(
-                  knob: ToyKnob.star, picture: picture, cover: cover(i, 224)),
+                  knob: ToyKnob.star,
+                  picture: sticker ? cover(i + 50, 160) : null,
+                  cover: cover(i, 224)),
           },
         );
     expect(coverIn(cover(1, 224)), isNotNull);
@@ -263,6 +265,11 @@ void main() {
     expect(one.leftOut, isFalse);
     final dress = read(one.codes).dresses['c0']!;
     expect(dress.cover!.length, lessThan(cover(0, 224).length));
+
+    final both = BundleCodes.forScreen(bundle(1, sticker: true));
+    final worn = read(both.codes).dresses['c0']!;
+    expect(worn.picture!.length, lessThan(cover(50, 160).length));
+    expect(both.leftOut, worn.cover == null);
 
     final many = BundleCodes.forScreen(bundle(12));
     expect(many.leftOut, isTrue);
@@ -286,7 +293,8 @@ void main() {
       }
     }
 
-    Future<void> open(WidgetTester tester) async {
+    Future<void> open(WidgetTester tester,
+        {String option = 'Your own picture when muted'}) async {
       container = ProviderContainer(overrides: [
         storageProvider.overrideWithValue(StorageService.inMemory()),
         stickerSourceProvider.overrideWithValue(() async => chosen),
@@ -305,12 +313,12 @@ void main() {
         ),
       ));
       await tester.pump(const Duration(seconds: 1));
-      final option = find.byWidgetPredicate((w) =>
-          w is DressOption && w.label == 'Your own picture when muted');
-      await tester.ensureVisible(option);
-      await tester.tap(option);
+      final tile = find
+          .byWidgetPredicate((w) => w is DressOption && w.label == option);
+      await tester.ensureVisible(tile);
+      await tester.tap(tile);
       await wait(tester);
-      expect(find.byType(CoverEditorScreen), findsOneWidget);
+      expect(find.byType(PictureEditorScreen), findsOneWidget);
     }
 
     late final stage = find.bySemanticsLabel('Your picture on the speaker');
@@ -319,7 +327,7 @@ void main() {
       await tester.ensureVisible(find.text('Use when muted'));
       await tester.tap(find.text('Use when muted'));
       await wait(tester);
-      expect(find.byType(CoverEditorScreen), findsNothing);
+      expect(find.byType(PictureEditorScreen), findsNothing);
       final worn = container.read(channelDressProvider)['a']!;
       late ui.Image cover;
       await tester
@@ -359,11 +367,51 @@ void main() {
       await close(tester);
 
       await open(tester);
-      await tester.tap(find.text('No background'));
+      await tester.tap(find.text('Cut out'));
       await wait(tester);
       final cut = await use(tester);
       expect(await alpha(tester, cut, 0.5, 0.5), 255);
       expect(await alpha(tester, cut, 0.1, 0.1), 0);
+      await close(tester);
+    });
+
+    testWidgets('round, without gaps at the sides', (tester) async {
+      chosen = _ball();
+      await open(tester);
+      await tester.tap(find.text('Round'));
+      await wait(tester);
+      final round = await use(tester);
+      expect(await alpha(tester, round, 0.5, 0.08), 255);
+      expect(await alpha(tester, round, 0.08, 0.5), 255);
+      expect(await alpha(tester, round, 0.12, 0.12), 0);
+      await close(tester);
+    });
+
+    testWidgets('makes a sticker with a white rim, without background',
+        (tester) async {
+      chosen = _ball();
+      await open(tester, option: 'Picture sticker');
+      await tester.tap(find.text('Cut out'));
+      await wait(tester);
+      await tester.ensureVisible(find.text('Use as sticker'));
+      await tester.tap(find.text('Use as sticker'));
+      await wait(tester);
+      final worn = container.read(channelDressProvider)['a']!;
+      expect((worn.cover, worn.emoji), (null, null));
+      expect(isCutSticker(worn.picture!), isTrue);
+      expect(worn.picture!.length, lessThan(14000));
+      expect(ChannelDress.fromJson(jsonDecode(jsonEncode(worn.toJson()))), worn);
+      await tester.runAsync(() async {
+        final sticker = (await openSticker(worn.picture!))!;
+        expect(sticker.width, kStickerPixels);
+        final middle = await _at(sticker, 0.5, 0.5);
+        expect((middle[0] > 170, middle[1] < 90, middle[3]), (true, true, 255));
+        // The ball ends 0.98 from the middle of a stage that ends at 1.12.
+        final rim = await _at(sticker, 0.5 - 1.005 / 2 / kCoverReach, 0.5);
+        expect(rim[3], greaterThan(200), reason: 'the rim is there');
+        expect(rim[1], greaterThan(190), reason: 'and white, not red');
+        expect((await _at(sticker, 0.05, 0.05))[3], 0);
+      });
       await close(tester);
     });
 
@@ -439,7 +487,7 @@ void main() {
     testWidgets('says when no background is found', (tester) async {
       chosen = _ball(noisy: true);
       await open(tester);
-      await tester.tap(find.text('No background'));
+      await tester.tap(find.text('Cut out'));
       await wait(tester);
       expect(find.textContaining('No clear background found'), findsOneWidget);
       expect(find.text('Rub out what should not be there.'), findsOneWidget);
@@ -465,15 +513,18 @@ void main() {
               home: MediaQuery(
                 data: MediaQueryData(
                     size: size, textScaler: TextScaler.linear(scale)),
-                child: CoverEditorScreen(
-                    picture: picture, dress: const ChannelDress()),
+                child: PictureEditorScreen(
+                    picture: picture,
+                    dress: const ChannelDress(),
+                    use: PictureUse.values[scale.round() - 1]),
               ),
             ),
           ));
           await tester.pump();
           expect(tester.takeException(), isNull, reason: '$size x$scale');
-          await tester.ensureVisible(find.text('Use when muted'));
-          expect(find.text('Use when muted').hitTestable(), findsOneWidget,
+          final use = find.byType(FilledButton);
+          await tester.ensureVisible(use);
+          expect(use.hitTestable(), findsOneWidget,
               reason: '$size x$scale');
         }
       }

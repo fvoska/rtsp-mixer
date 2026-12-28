@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
 
@@ -138,6 +139,62 @@ void paintEmoji(Canvas canvas, String emoji, double size) {
   } catch (e) {
     appLog('LOOK', 'Could not draw an emoji: $e');
   }
+}
+
+/// The sticker of a channel, on a speaker with radius [r] around the origin.
+/// An emoji sits on a white disc; a picture brings its own shape, except the
+/// first ones, which are square ([isCut] false).
+void paintSticker(
+  Canvas canvas,
+  double r,
+  StickerSpot spot, {
+  String? emoji,
+  ui.Image? picture,
+  bool isCut = true,
+}) {
+  if (emoji == null && picture == null) return;
+  const radius = 17.0;
+  final paint = Paint()..filterQuality = FilterQuality.medium;
+  canvas
+    ..save()
+    ..translate(spot.x * r, spot.y * r)
+    ..rotate(spot.turn)
+    ..scale(r * 0.33 / radius * spot.scale);
+  if (picture != null && isCut) {
+    final all = Offset.zero &
+        Size(picture.width.toDouble(), picture.height.toDouble());
+    const place = Rect.fromLTRB(-21, -21, 21, 21);
+    canvas
+      ..drawImageRect(
+          picture,
+          all,
+          place.shift(const Offset(1.2, 2)),
+          Paint()
+            ..filterQuality = FilterQuality.medium
+            ..colorFilter =
+                const ColorFilter.mode(Color(0x591A1210), BlendMode.srcIn))
+      ..drawImageRect(picture, all, place, paint)
+      ..restore();
+    return;
+  }
+  canvas
+    ..drawCircle(const Offset(1.5, 2.5), radius,
+        paint..color = const Color(0x591A1210))
+    ..drawCircle(Offset.zero, radius, paint..color = const Color(0xFFFFFFFF));
+  if (picture != null) {
+    final all = Rect.fromCircle(center: Offset.zero, radius: radius - 1.5);
+    canvas
+      ..clipPath(Path()..addOval(all))
+      ..drawImageRect(
+          picture,
+          Offset.zero &
+              Size(picture.width.toDouble(), picture.height.toDouble()),
+          all,
+          paint);
+  } else {
+    paintEmoji(canvas, emoji!, 21);
+  }
+  canvas.restore();
 }
 
 /// The drawings of the channel, all around their own origin.
@@ -293,8 +350,6 @@ abstract final class ToyArt {
 
   static const _pillow =
       'M-38 -30 Q0 -22 38 -30 Q31 0 38 30 Q0 22 -38 30 Q-31 0 -38 -30 Z';
-
-  static const stickerRadius = 17.0;
 
   static final _ballShine = toyPath('M-17 -9 Q-12 -20 0 -20');
   static final _wheels = toyPath('M-27 -24 h8 v14 h-8 z M19 -24 h8 v14 h-8 z '

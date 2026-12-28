@@ -11,54 +11,70 @@ import '../../../core/theme/toy_theme.dart';
 import '../../../core/widgets/look_page.dart';
 import '../helpers/background_remover.dart';
 import '../helpers/cover_picture.dart';
+import '../helpers/placement.dart';
+import '../helpers/sticker_picture.dart' show kStickerPixels;
 import '../models/channel_dress.dart';
 import '../models/channel_palette.dart';
 import '../widgets/toy_channel_art.dart';
 
 enum _Tool { move, erase, restore }
 
-/// Makes a picture into what gets stuffed into a muted speaker: as it is, or
-/// without its background, moved, turned and touched up by hand. Pops with
-/// what a dress can keep, or null.
-class CoverEditorScreen extends ConsumerStatefulWidget {
-  const CoverEditorScreen({
+/// How much of the picture is left.
+enum _Shape { whole, round, cut }
+
+/// What a picture is made into.
+enum PictureUse {
+  /// What gets stuffed into a muted speaker.
+  cover,
+
+  /// A sticker, with a white rim.
+  sticker,
+}
+
+/// Makes a picture into something for a channel: as it is, round, or without
+/// its background, moved, turned and touched up by hand. Pops with what a
+/// dress can keep, or null.
+class PictureEditorScreen extends ConsumerStatefulWidget {
+  const PictureEditorScreen({
     super.key,
     required this.picture,
     required this.dress,
+    required this.use,
   });
 
   /// Disposed of by whoever opened this.
   final ui.Image picture;
 
-  /// Whose speaker it lies on.
+  /// Of the channel it is for.
   final ChannelDress dress;
+  final PictureUse use;
 
-  static Route<String> route(ui.Image picture, ChannelDress dress) =>
+  static Route<String> route(
+          ui.Image picture, ChannelDress dress, PictureUse use) =>
       MaterialPageRoute(
-          builder: (_) => CoverEditorScreen(picture: picture, dress: dress));
+          builder: (_) =>
+              PictureEditorScreen(picture: picture, dress: dress, use: use));
 
   @override
-  ConsumerState<CoverEditorScreen> createState() => _CoverEditorScreenState();
+  ConsumerState<PictureEditorScreen> createState() => _PictureEditorScreenState();
 }
 
-class _CoverEditorScreenState extends ConsumerState<CoverEditorScreen> {
-  /// Without its background.
-  bool _cut = false;
+class _PictureEditorScreenState extends ConsumerState<PictureEditorScreen> {
+  _Shape _shape = _Shape.whole;
   ui.Image? _mask;
   bool _searching = false, _slow = false, _busy = false;
   Timer? _slowly;
 
   _Tool _tool = _Tool.move;
 
-  /// What was rubbed out and brought back, apart for the picture as it is and
-  /// the one without background.
-  final _strokes = {false: <BrushStroke>[], true: <BrushStroke>[]};
+  /// What was rubbed out and brought back, apart for each shape.
+  final _strokes = {for (final s in _Shape.values) s: <BrushStroke>[]};
   double _brush = 0.22;
 
   /// Where the picture lies. The middle of the speaker is the origin and its
   /// radius the unit.
-  Offset _at = Offset.zero;
-  double _scale = 1, _fitted = 1, _turn = 0;
+  Placement _lies = const Placement();
+  double _fitted = 1;
   bool _moved = false;
 
   double _startScale = 1, _startTurn = 0;
@@ -67,13 +83,16 @@ class _CoverEditorScreenState extends ConsumerState<CoverEditorScreen> {
 
   double get _w => widget.picture.width.toDouble();
   double get _h => widget.picture.height.toDouble();
-  ui.Image? get _shownMask => _cut ? _mask : null;
-  List<BrushStroke> get _here => _strokes[_cut]!;
+  double get _scale => _lies.scale;
+  bool get _isSticker => widget.use == PictureUse.sticker;
+  ui.Image? get _shownMask => _shape == _Shape.cut ? _mask : null;
+  List<BrushStroke> get _here => _strokes[_shape]!;
 
   @override
   void initState() {
     super.initState();
-    _scale = _fitted = 1.96 / math.max(_w, _h);
+    _fitted = 1.96 / math.max(_w, _h);
+    _lies = Placement(scale: _fitted);
     unawaited(_fit());
   }
 
@@ -84,30 +103,41 @@ class _CoverEditorScreenState extends ConsumerState<CoverEditorScreen> {
     super.dispose();
   }
 
-  /// Lays what there is to see over the speaker, unless it was moved by hand.
+  /// Lays what there is to see into the middle, unless it was moved by hand.
   Future<void> _fit() async {
+    if (_moved) return;
+    if (_shape == _Shape.round) {
+      // Without gaps at the sides.
+      setState(() {
+        _fitted = 2.02 / math.min(_w, _h);
+        _lies = Placement(scale: _fitted);
+      });
+      return;
+    }
+    final shape = _shape;
     try {
       final mask = _shownMask;
       final part = await visiblePart(
           (canvas) => paintCut(canvas, widget.picture, mask: mask), _w, _h);
-      if (!mounted || _moved || part == null || mask != _shownMask) return;
+      if (!mounted || _moved || part == null || shape != _shape) return;
       setState(() {
-        _turn = 0;
-        _scale = _fitted = 1.96 / math.max(part.width, part.height);
-        _at = (Offset(_w / 2, _h / 2) - part.center) * _scale;
+        _fitted = 1.96 / math.max(part.width, part.height);
+        _lies = Placement(
+            at: (Offset(_w / 2, _h / 2) - part.center) * _fitted,
+            scale: _fitted);
       });
     } catch (e) {
       appLog('LOOK', 'Could not measure the picture: $e');
     }
   }
 
-  Future<void> _setCut(bool cut) async {
-    if (cut == _cut) return;
+  Future<void> _setShape(_Shape shape) async {
+    if (shape == _shape) return;
     setState(() {
-      _cut = cut;
+      _shape = shape;
       _finger = null;
     });
-    if (cut && _mask == null && !_searching) {
+    if (shape == _Shape.cut && _mask == null && !_searching) {
       setState(() => _searching = true);
       _slowly = Timer(const Duration(seconds: 4), () {
         if (mounted) setState(() => _slow = true);
@@ -122,9 +152,9 @@ class _CoverEditorScreenState extends ConsumerState<CoverEditorScreen> {
       setState(() {
         _searching = _slow = false;
         _mask = mask;
-        if (mask == null && _cut) _tool = _Tool.erase;
+        if (mask == null && _shape == _Shape.cut) _tool = _Tool.erase;
       });
-      if (mask == null && _cut) {
+      if (mask == null && _shape == _Shape.cut) {
         _say('No clear background found. Rub it out with your finger.');
       }
     }
@@ -137,33 +167,28 @@ class _CoverEditorScreenState extends ConsumerState<CoverEditorScreen> {
 
   // Moving and drawing --------------------------------------------------------
 
-  /// From the speaker to a pixel of the picture.
-  Offset _pixel(Offset p) {
-    final d = (p - _at) / _scale, c = math.cos(-_turn), s = math.sin(-_turn);
-    return Offset(d.dx * c - d.dy * s + _w / 2, d.dx * s + d.dy * c + _h / 2);
-  }
+  /// From the stage to a pixel of the picture.
+  Offset _pixel(Offset p) => _lies.inside(p) + Offset(_w / 2, _h / 2);
 
   void _change({
     Offset around = Offset.zero,
     Offset by = Offset.zero,
     double? scale,
     double? turn,
-  }) {
-    final next = (scale ?? _scale).clamp(_fitted * 0.3, _fitted * 8);
-    final to = turn ?? _turn, angle = to - _turn;
-    final d = (_at + by - around) * (next / _scale);
-    final c = math.cos(angle), s = math.sin(angle);
-    final at = around + Offset(d.dx * c - d.dy * s, d.dx * s + d.dy * c);
-    if (!at.isFinite || !next.isFinite) return;
-    setState(() {
-      _moved = true;
-      _scale = next;
-      _turn = to;
-      // Never so far that it cannot be reached any more.
-      final far = 1 + math.max(_w, _h) * next / 2;
-      _at = Offset(at.dx.clamp(-far, far), at.dy.clamp(-far, far));
-    });
-  }
+  }) =>
+      setState(() {
+        _moved = true;
+        _lies = _lies.changed(
+          around: around,
+          by: by,
+          scale: scale,
+          turn: turn,
+          least: _fitted * 0.3,
+          most: _fitted * 8,
+          // Never so far that it cannot be reached any more.
+          reach: (scale) => 1 + math.max(_w, _h) * scale / 2,
+        );
+      });
 
   void _stroke(Offset p) {
     _drawing = true;
@@ -179,7 +204,7 @@ class _CoverEditorScreenState extends ConsumerState<CoverEditorScreen> {
 
   void _onStart(ScaleStartDetails d, Offset Function(Offset) place) {
     _startScale = _scale;
-    _startTurn = _turn;
+    _startTurn = _lies.turn;
     if (_searching) return;
     if (d.pointerCount > 1) {
       // The first of two fingers left a dot before the second came.
@@ -205,15 +230,11 @@ class _CoverEditorScreenState extends ConsumerState<CoverEditorScreen> {
       return;
     }
     if (d.pointerCount == 1 && _tool != _Tool.move) return;
-    // Two fingers never keep quite level: small turns do not count.
-    final turned = d.rotation.abs() < 0.12
-        ? 0.0
-        : d.rotation - 0.12 * d.rotation.sign;
     _change(
       around: p,
       by: d.focalPointDelta / unit,
       scale: d.pointerCount > 1 ? _startScale * d.scale : null,
-      turn: d.pointerCount > 1 ? _startTurn + turned : null,
+      turn: d.pointerCount > 1 ? _startTurn + steadyTurn(d.rotation) : null,
     );
   }
 
@@ -221,11 +242,10 @@ class _CoverEditorScreenState extends ConsumerState<CoverEditorScreen> {
     if (_busy || _searching) return;
     setState(() => _busy = true);
     void draw(Canvas canvas) {
-      // The square around the speaker becomes a square of 1.
+      // The square of the stage becomes a square of 1.
       canvas.scale(1 / (2 * kCoverReach));
       canvas.translate(kCoverReach, kCoverReach);
-      _placed(canvas, () => paintCut(canvas, widget.picture,
-          mask: _shownMask, strokes: _here));
+      _paintResult(canvas);
     }
 
     String? cover;
@@ -234,7 +254,8 @@ class _CoverEditorScreenState extends ConsumerState<CoverEditorScreen> {
       if (await visiblePart(draw, 1, 1) == null) {
         wrong = 'Nothing is left of the picture.';
       } else {
-        cover = await packCover(draw);
+        cover = await packCover(draw,
+            side: _isSticker ? kStickerPixels : kCoverPixels);
       }
     } catch (e) {
       appLog('LOOK', 'Could not make the cover: $e');
@@ -249,21 +270,36 @@ class _CoverEditorScreenState extends ConsumerState<CoverEditorScreen> {
   }
 
   void _placed(Canvas canvas, VoidCallback draw) {
-    canvas
-      ..save()
-      ..translate(_at.dx, _at.dy)
-      ..rotate(_turn)
-      ..scale(_scale)
-      ..translate(-_w / 2, -_h / 2);
+    canvas.save();
+    _lies.apply(canvas);
+    canvas.translate(-_w / 2, -_h / 2);
     draw();
     canvas.restore();
+  }
+
+  void _paintResult(Canvas canvas) {
+    void picture() {
+      canvas.save();
+      if (_shape == _Shape.round) {
+        canvas.clipPath(Path()
+          ..addOval(Rect.fromCircle(center: Offset.zero, radius: 1)));
+      }
+      _placed(
+          canvas,
+          () => paintCut(canvas, widget.picture,
+              mask: _shownMask, strokes: _here));
+      canvas.restore();
+    }
+
+    _isSticker ? paintWithRim(canvas, picture) : picture();
   }
 
   // On screen -----------------------------------------------------------------
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('When muted')),
+        appBar: AppBar(
+            title: Text(_isSticker ? 'Your own sticker' : 'When muted')),
         body: SafeArea(
           top: false,
           child: LayoutBuilder(builder: (context, box) {
@@ -306,14 +342,15 @@ class _CoverEditorScreenState extends ConsumerState<CoverEditorScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 12,
       children: [
-        SegmentedButton<bool>(
+        SegmentedButton<_Shape>(
           showSelectedIcon: false,
           segments: const [
-            ButtonSegment(value: false, label: Text('As it is')),
-            ButtonSegment(value: true, label: Text('No background')),
+            ButtonSegment(value: _Shape.whole, label: Text('As it is')),
+            ButtonSegment(value: _Shape.round, label: Text('Round')),
+            ButtonSegment(value: _Shape.cut, label: Text('Cut out')),
           ],
-          selected: {_cut},
-          onSelectionChanged: _busy ? null : (s) => _setCut(s.first),
+          selected: {_shape},
+          onSelectionChanged: _busy ? null : (s) => _setShape(s.first),
         ),
         Row(
           spacing: 8,
@@ -399,7 +436,7 @@ class _CoverEditorScreenState extends ConsumerState<CoverEditorScreen> {
         ),
         FilledButton(
           onPressed: _busy || _searching ? null : _use,
-          child: const Text('Use when muted'),
+          child: Text(_isSticker ? 'Use as sticker' : 'Use when muted'),
         ),
       ],
     );
@@ -409,7 +446,8 @@ class _CoverEditorScreenState extends ConsumerState<CoverEditorScreen> {
     final unit = side / (2 * kCoverReach);
     Offset place(Offset p) => (p - Offset(side / 2, side / 2)) / unit;
     final palette = ChannelPalette.of(
-        widget.dress.plastic, ToyMode.of(context), hushed: true);
+        widget.dress.plastic, ToyMode.of(context),
+        hushed: !_isSticker);
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -441,12 +479,16 @@ class _CoverEditorScreenState extends ConsumerState<CoverEditorScreen> {
             },
             child: Semantics(
               image: true,
-              label: 'Your picture on the speaker',
+              label: _isSticker
+                  ? 'Your picture as a sticker'
+                  : 'Your picture on the speaker',
               child: CustomPaint(
                 painter: _StagePainter(
                   editor: this,
                   palette: palette,
-                  holes: SpeakerHoles(widget.dress.speaker, unit),
+                  holes: _isSticker
+                      ? null
+                      : SpeakerHoles(widget.dress.speaker, unit),
                   unit: unit,
                 ),
               ),
@@ -483,7 +525,7 @@ class _CoverEditorScreenState extends ConsumerState<CoverEditorScreen> {
   }
 }
 
-/// The muted speaker with the picture on it.
+/// What the picture is for, with the picture on it.
 class _StagePainter extends CustomPainter {
   _StagePainter({
     required this.editor,
@@ -492,9 +534,11 @@ class _StagePainter extends CustomPainter {
     required this.unit,
   });
 
-  final _CoverEditorScreenState editor;
+  final _PictureEditorScreenState editor;
   final ChannelPalette palette;
-  final SpeakerHoles holes;
+
+  /// Of the speaker below; a sticker is made on plain plastic.
+  final SpeakerHoles? holes;
   final double unit;
 
   @override
@@ -504,10 +548,12 @@ class _StagePainter extends CustomPainter {
       ..clipRRect(RRect.fromRectAndRadius(
           Offset.zero & size, const Radius.circular(24)))
       ..drawRect(Offset.zero & size, paint..color = palette.base)
-      ..translate(size.width / 2, size.height / 2)
-      ..drawCircle(Offset.zero, unit, paint..color = palette.dark);
-    for (final ring in holes.rings) {
-      canvas.drawPath(ring, paint..color = palette.unlit);
+      ..translate(size.width / 2, size.height / 2);
+    if (holes case final holes?) {
+      canvas.drawCircle(Offset.zero, unit, paint..color = palette.dark);
+      for (final ring in holes.rings) {
+        canvas.drawPath(ring, paint..color = palette.unlit);
+      }
     }
     canvas.scale(unit);
     final picture = editor.widget.picture;
@@ -520,11 +566,7 @@ class _StagePainter extends CustomPainter {
             Paint()..color = const Color(0x55000000));
       });
     }
-    editor._placed(
-      canvas,
-      () => paintCut(canvas, picture,
-          mask: editor._shownMask, strokes: editor._here),
-    );
+    editor._paintResult(canvas);
     if (editor._finger case final at? when editor._tool != _Tool.move) {
       canvas
         ..drawCircle(

@@ -21,8 +21,8 @@ import '../widgets/dress_option.dart';
 import '../widgets/color_sheet.dart';
 import '../widgets/emoji_sheet.dart';
 import '../widgets/sticker_picture_view.dart';
-import 'cover_editor_screen.dart';
-import 'sticker_crop_screen.dart';
+import 'picture_editor_screen.dart';
+import 'sticker_place_screen.dart';
 import '../widgets/toy_channel.dart';
 import '../widgets/toy_key.dart';
 
@@ -136,15 +136,23 @@ class _DressUpScreenState extends ConsumerState<DressUpScreen> {
     }
   }
 
-  Future<void> _pickPicture() => _fromPicture(
-        StickerCropScreen.route,
+  Future<void> _pickPicture(ChannelDress worn) => _fromPicture(
+        (picture) =>
+            PictureEditorScreen.route(picture, worn, PictureUse.sticker),
         (made) => _pickAwake((d) => d.copyWith(picture: made)),
       );
 
   Future<void> _pickCover(ChannelDress worn) => _fromPicture(
-        (picture) => CoverEditorScreen.route(picture, worn),
+        (picture) => 
+            PictureEditorScreen.route(picture, worn, PictureUse.cover),
         (made) => _pickMuffled((d) => d.copyWith(cover: made)),
       );
+
+  Future<void> _placeSticker(ChannelDress worn) async {
+    final spot =
+        await Navigator.of(context).push(StickerPlaceScreen.route(worn));
+    if (spot != null && mounted) _pickAwake((d) => d.copyWith(spot: spot));
+  }
 
   /// Mutes the preview for a moment, to show what is in the speaker then.
   void _pickMuffled(ChannelDress Function(ChannelDress) change) {
@@ -589,12 +597,22 @@ class _DressUpScreenState extends ConsumerState<DressUpScreen> {
             label: 'Picture sticker',
             selected: dress.picture != null,
             pitch: pitch,
-            onTap: _pickPicture,
+            onTap: () => _pickPicture(dress),
             child: dress.picture == null
                 ? const Icon(Icons.add_photo_alternate_outlined,
                     size: 26, color: ToyColors.black)
-                : StickerPictureView(dress.picture!, size: 32),
+                : StickerPictureView(dress.picture!, size: 36),
           ),
+          if (dress.emoji != null || dress.picture != null)
+            DressOption(
+              label: 'Move, size and turn the sticker',
+              selected: false,
+              pitch: pitch,
+              color: context.toy.key,
+              onTap: () => _placeSticker(dress),
+              child: Icon(Icons.open_with_rounded,
+                  size: 24, color: context.toy.keyInk),
+            ),
         ],
       ),
       group(

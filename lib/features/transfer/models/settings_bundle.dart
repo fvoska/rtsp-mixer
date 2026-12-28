@@ -10,6 +10,7 @@ import '../../../core/providers/settings_provider.dart';
 import '../../cameras/models/protect_camera.dart';
 import '../../monitoring/models/video_view.dart';
 import '../../toy/helpers/cover_picture.dart' show smallerCover;
+import '../../toy/helpers/sticker_picture.dart' show isCutSticker;
 import '../../toy/models/channel_dress.dart';
 
 /// How to reach the cameras. Everything in here is secret: whoever has it can
@@ -199,19 +200,32 @@ abstract final class BundleCodes {
   /// The codes for [bundle], and whether pictures had to stay behind because
   /// there would be too many. Covers go in a smaller size.
   static ({List<String> codes, bool leftOut}) forScreen(SettingsBundle bundle) {
-    final small = {
-      for (final d in bundle.dresses.values)
-        ?d.cover: smallerCover(d.cover ?? ''),
-    };
-    var codes = encode(bundle._dressed((d) => d.cover == null
-        ? d
-        : small[d.cover] == null
-            ? d.copyWith(muffler: d.muffler)
-            : d.copyWith(cover: small[d.cover])));
-    if (codes.length <= _patience) {
-      return (codes: codes, leftOut: small.values.contains(null));
+    var leftOut = false;
+    // What does not get any smaller stays behind.
+    ChannelDress smaller(ChannelDress d) {
+      final cover = d.cover, picture = d.picture;
+      var out = d;
+      if (cover != null) {
+        final small = smallerCover(cover);
+        out = small == null
+            ? out.copyWith(muffler: d.muffler)
+            : out.copyWith(cover: small);
+        leftOut |= small == null;
+      }
+      if (picture != null && isCutSticker(picture)) {
+        final small = smallerCover(picture);
+        out = small == null
+            ? out.copyWith(noSticker: true)
+            : out.copyWith(picture: small);
+        leftOut |= small == null;
+      }
+      return out;
     }
-    codes = encode(bundle._dressed((d) => d.copyWith(muffler: d.muffler)));
+
+    final small = bundle._dressed(smaller);
+    var codes = encode(small);
+    if (codes.length <= _patience) return (codes: codes, leftOut: leftOut);
+    codes = encode(small._dressed((d) => d.copyWith(muffler: d.muffler)));
     if (codes.length > _patience) {
       codes = encode(bundle._dressed((d) => d.picture == null
           ? d.copyWith(muffler: d.muffler)
