@@ -174,6 +174,57 @@ void main() {
       });
     }
 
+    testWidgets('any colour can be the plastic, dragged or typed',
+        (tester) async {
+      open();
+      await show(tester);
+      await pick(tester, 'Your own colour');
+      await tester.pump(const Duration(seconds: 1));
+      final field = find.bySemanticsLabel(RegExp('^Shades'));
+      await tester.dragFrom(
+          tester.getCenter(field), tester.getSize(field).bottomRight(Offset.zero));
+      await tester.pump();
+      await tester.tap(find.text('Use this colour'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      final dragged = HSVColor.fromColor(dress().plastic.color!);
+      expect(dragged.saturation, 1);
+      expect(dragged.value, closeTo(0.42, 0.01));
+
+      Future<void> type(String code) async {
+        await pick(tester, 'Your own colour ${dress().plastic.name}');
+        await tester.pump(const Duration(seconds: 1));
+        await tester.enterText(find.byType(TextField), code);
+        await tester.pump();
+      }
+
+      await type('#3A7BD5');
+      await tester.tap(find.text('Use this colour'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(dress().plastic.name, '#3a7bd5');
+
+      await pick(tester, 'Your own colour #3a7bd5');
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(find.text('Use this colour'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(dress().plastic.name, '#3a7bd5', reason: 'opening changes nothing');
+
+      await type('808080');
+      expect(find.textContaining('Grey is for lost rooms'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'no code');
+      await tester.pump();
+      expect(find.textContaining('A code looks like'), findsOneWidget);
+      Navigator.of(tester.element(find.byType(TextField))).pop();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(dress().plastic.name, '#3a7bd5', reason: 'nothing was chosen');
+
+      await pick(tester, 'Pink plastic');
+      expect(dress().plastic, ToyPlastic.pink);
+    });
+
     testWidgets('any emoji can be the sticker, picked or typed',
         (tester) async {
       open();
@@ -253,7 +304,7 @@ void main() {
       };
       const others = {
         'Sunflower plastic', 'Tangerine plastic', 'Pink plastic',
-        'Grape plastic', 'Sky plastic', 'Leaf plastic', 'Cream plastic',
+        'Grape plastic', 'Sky plastic', 'Leaf plastic', 'Your own colour',
         'Slots speaker', 'Sun rays speaker', 'Grid speaker', 'Rings speaker',
         'Swirl speaker', 'Honeycomb speaker', 'Waves speaker',
         'Ball fader', 'Toy car fader', 'Brick fader', 'Sun fader',

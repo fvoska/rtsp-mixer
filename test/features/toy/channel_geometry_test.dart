@@ -296,6 +296,16 @@ void main() {
   });
 
   group('palette', () {
+    // The seven, and own colours from all over.
+    final plastics = [
+      ...ToyPlastic.values,
+      for (var hue = 0.0; hue < 360; hue += 24)
+        for (final saturation in [0.0, 0.3, 0.6, 1.0])
+          for (final value in [0.0, 0.42, 0.55, 0.7, 0.85, 1.0])
+            ToyPlastic.own(
+                HSVColor.fromAHSV(1, hue, saturation, value).toColor()),
+    ];
+
     test('a room that is off has hardly any colour, and is not a lost one', () {
       double colour(Color c) {
         final high = [c.r, c.g, c.b].reduce(math.max);
@@ -308,7 +318,7 @@ void main() {
         (ToyMode.day, ToyColors.day.ground),
         (ToyMode.oled, ToyColors.oled.ground),
       ]) {
-        for (final plastic in ToyPlastic.values) {
+        for (final plastic in plastics) {
           final off = ChannelPalette.off(plastic, mode);
           final why = '${plastic.name} ${mode.name}';
           expect(_contrast(off.ink, off.base), greaterThanOrEqualTo(4.5),
@@ -321,7 +331,7 @@ void main() {
     });
 
     test('text reads on every plastic, in every mode and state', () {
-      for (final plastic in ToyPlastic.values) {
+      for (final plastic in plastics) {
         for (final mode in ToyMode.values) {
           for (final (hushed, gone) in [
             (false, false),
@@ -350,8 +360,13 @@ void main() {
         expect(
             ChannelPalette.of(ToyPlastic.leaf, mode, gone: true, hushed: true),
             gone);
-        for (final plastic in ToyPlastic.values) {
-          expect(ChannelPalette.of(plastic, mode).base, isNot(gone.base));
+        for (final plastic in plastics) {
+          final base = ChannelPalette.of(plastic, mode).base;
+          expect(base, isNot(gone.base));
+          if (mode == ToyMode.oled) continue;
+          final parts = [base.r, base.g, base.b]..sort();
+          expect(parts.last - parts.first, greaterThan(0.13),
+              reason: '${plastic.name} looks grey');
         }
       }
     });

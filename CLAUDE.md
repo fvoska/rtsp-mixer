@@ -175,9 +175,9 @@ Two looks over one app: `AppLook.toy` ("Playful", a toy mixing desk) and `AppLoo
 
 Pages around the monitor (settings, help, logs, session details, phones) are built from `lib/core/widgets/look_page.dart`: `LookPage` instead of `Scaffold` + `AppBar`, `LookGroup` instead of `Card`, `LookNotice` for errors, `lookDangerStyle` for buttons that take something away. These read the look from the theme. Buttons, switches, segments, list tiles and text fields are styled in `ToyTheme`/`AppTheme`, so leave their `style` and `border` alone. `test/features/look/pages_test.dart` sweeps every page in both looks; add new pages there.
 
-### Stickers and cables
+### Colours, stickers and cables
 
-A `ChannelDress` has one place for a sticker, an `emoji` or a `picture`; `copyWith` with one clears the other. A picture is a 112 px JPEG as base64 inside the dress (`cutSticker`), so that it travels with copied settings; keep it small, every 480 characters are one more QR code. Open it only through `openSticker`, which refuses files that claim to be huge.
+A `ToyPlastic` is one of seven named colours or any colour (`ToyPlastic.own`), which is moved away from grey, as grey means lost; `ChannelPalette` works out its edges and inks. A `ChannelDress` has one place for a sticker, an `emoji` or a `picture`; `copyWith` with one clears the other. A picture is a 112 px JPEG as base64 inside the dress (`cutSticker`), so that it travels with copied settings; keep it small, every 480 characters are one more QR code. Open it only through `openSticker`, which refuses files that claim to be huge.
 
 Cables to pictures come from `pictureWires`, which routes them clear of every other channel (`picture_wires_test.dart` checks all combinations). A channel draws only its own end; `longCable` is for channels with nothing but the display above them.
 

@@ -438,7 +438,11 @@ void main() {
     }
 
     for (final mode in ToyMode.values) {
-      for (final p in ToyPlastic.values) {
+      for (final p in [
+        ...ToyPlastic.values,
+        for (final code in ['#e9dcbe', '#ffe000', '#3a7bd5', '#6b0f2a'])
+          ToyPlastic.parse(code),
+      ]) {
         for (final gone in [false, true]) {
           final skin = RoomRowSkin.toy(
               ChannelPalette.of(p, mode, gone: gone), mode);

@@ -1,10 +1,90 @@
-import 'package:flutter/widgets.dart' show StringCharacters, immutable;
+import 'dart:math' as math;
+
+import 'package:flutter/painting.dart' show HSVColor;
+import 'package:flutter/widgets.dart' show Color, StringCharacters, immutable;
 
 import '../helpers/sticker_picture.dart';
 
-/// The plastic a channel is moulded from. Grey is missing on purpose: a grey
-/// channel always means the room is lost.
-enum ToyPlastic { tomato, sunflower, tangerine, pink, grape, sky, leaf, cream }
+/// The plastic a channel is moulded from: one of [values], or a colour of
+/// one's own. Never grey: a grey channel always means the room is lost.
+@immutable
+class ToyPlastic {
+  const ToyPlastic._(this.name, [this.color]);
+
+  /// Any colour, moved just far enough away from grey and from black.
+  factory ToyPlastic.own(Color wish) {
+    var color = wish.withValues(alpha: 1);
+    if (!_isColourful(color)) {
+      final hsv = HSVColor.fromColor(color);
+      final value = hsv.value.clamp(minValue, 1.0);
+      color = HSVColor.fromAHSV(
+        1,
+        // Without a hue of its own it becomes cream, not pink.
+        hsv.saturation < 0.01 ? 42 : hsv.hue,
+        math.max(hsv.saturation, minSaturation(value)),
+        value,
+      ).toColor();
+    }
+    final rgb = (color.toARGB32() & 0xFFFFFF).toRadixString(16);
+    final name = '#${rgb.padLeft(6, '0')}';
+    return ToyPlastic._(name, Color(color.toARGB32()));
+  }
+
+  static const tomato = ToyPlastic._('tomato');
+  static const sunflower = ToyPlastic._('sunflower');
+  static const tangerine = ToyPlastic._('tangerine');
+  static const pink = ToyPlastic._('pink');
+  static const grape = ToyPlastic._('grape');
+  static const sky = ToyPlastic._('sky');
+  static const leaf = ToyPlastic._('leaf');
+
+  static const values = [tomato, sunflower, tangerine, pink, grape, sky, leaf];
+
+  /// The darkest and the palest an own colour may be. The darker it is, the
+  /// more saturated it has to be to be told from grey.
+  static const minValue = 0.42;
+  static double minSaturation(double value) =>
+      0.17 + (0.92 - value).clamp(0.0, 0.5) * 0.66;
+
+  static bool _isColourful(Color c) {
+    final hsv = HSVColor.fromColor(c);
+    // A little less than what is given, for rounding.
+    return hsv.value >= minValue - 0.01 &&
+        hsv.saturation >= minSaturation(hsv.value) - 0.015;
+  }
+
+  /// From storage or from another phone.
+  static ToyPlastic parse(Object? raw) {
+    // Cream was one of the seven until colours could be picked.
+    if (raw == 'cream') return ToyPlastic.own(const Color(0xFFE9DCBE));
+    for (final v in values) {
+      if (v.name == raw) return v;
+    }
+    final color = raw is String ? colorIn(raw) : null;
+    return color == null ? values.first : ToyPlastic.own(color);
+  }
+
+  /// "#1a2b3c", with or without the hash, or null.
+  static Color? colorIn(String text) {
+    final hex = RegExp(r'^#?([0-9a-fA-F]{6})$').firstMatch(text.trim());
+    return hex == null ? null : Color(0xFF000000 | int.parse(hex[1]!, radix: 16));
+  }
+
+  /// What it is stored as.
+  final String name;
+
+  /// Only of an own colour.
+  final Color? color;
+
+  @override
+  bool operator ==(Object other) => other is ToyPlastic && name == other.name;
+
+  @override
+  int get hashCode => name.hashCode;
+
+  @override
+  String toString() => 'ToyPlastic.$name';
+}
 
 /// The pattern of holes over the speaker.
 enum ToySpeaker { dots, slots, sun, grid, rings, swirl, honeycomb, waves }
@@ -71,7 +151,6 @@ class ChannelDress {
     ToyPlastic.tomato,
     ToyPlastic.sunflower,
     ToyPlastic.sky,
-    ToyPlastic.cream,
     ToyPlastic.leaf,
     ToyPlastic.tangerine,
     ToyPlastic.grape,
@@ -126,7 +205,7 @@ class ChannelDress {
 
     final picture = stickerPictureIn(raw['picture']);
     return ChannelDress(
-      plastic: pick(ToyPlastic.values, 'plastic'),
+      plastic: ToyPlastic.parse(raw['plastic']),
       speaker: pick(ToySpeaker.values, 'speaker'),
       knob: pick(ToyKnob.values, 'knob'),
       muffler: pick(ToyMuffler.values, 'muffler'),

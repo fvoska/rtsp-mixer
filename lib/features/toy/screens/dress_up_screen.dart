@@ -14,9 +14,11 @@ import '../helpers/dress_preview.dart';
 import '../helpers/sticker_picture.dart';
 import '../models/channel_contract.dart';
 import '../models/channel_dress.dart';
+import '../models/channel_palette.dart';
 import '../providers/channel_dress_provider.dart';
 import '../widgets/dress_icons.dart';
 import '../widgets/dress_option.dart';
+import '../widgets/color_sheet.dart';
 import '../widgets/emoji_sheet.dart';
 import '../widgets/sticker_picture_view.dart';
 import 'sticker_crop_screen.dart';
@@ -96,6 +98,13 @@ class _DressUpScreenState extends ConsumerState<DressUpScreen> {
     final emoji = await showEmojiSheet(context, worn: worn);
     if (emoji != null && mounted) {
       _pickAwake((d) => d.copyWith(emoji: emoji));
+    }
+  }
+
+  Future<void> _pickColor(ToyPlastic worn) async {
+    final plastic = await showColorSheet(context, worn: worn);
+    if (plastic != null && mounted) {
+      _pickAwake((d) => d.copyWith(plastic: plastic));
     }
   }
 
@@ -473,7 +482,6 @@ class _DressUpScreenState extends ConsumerState<DressUpScreen> {
       required String Function(T) label,
       required void Function(T) onPick,
       DressGlyph Function(T)? glyph,
-      Color Function(T)? color,
     }) =>
         DressOptionGroup(
           title: title,
@@ -485,20 +493,42 @@ class _DressUpScreenState extends ConsumerState<DressUpScreen> {
                 selected: value == worn,
                 pitch: pitch,
                 glyph: glyph?.call(value),
-                color: color?.call(value),
                 onTap: () => onPick(value),
               ),
           ],
         );
 
     return [
-      group(
-        'Plastic',
-        ToyPlastic.values,
-        worn: dress.plastic,
-        label: (v) => '${_word(v)} plastic',
-        color: plasticSwatch,
-        onPick: (v) => _pickAwake((d) => d.copyWith(plastic: v)),
+      DressOptionGroup(
+        title: 'Plastic',
+        pitch: pitch,
+        children: [
+          for (final plastic in ToyPlastic.values)
+            DressOption(
+              label: '${_capital(plastic.name)} plastic',
+              selected: plastic == dress.plastic,
+              pitch: pitch,
+              color: plasticSwatch(plastic),
+              onTap: () => _pickAwake((d) => d.copyWith(plastic: plastic)),
+            ),
+          DressOption(
+            label: dress.plastic.color == null
+                ? 'Your own colour'
+                : 'Your own colour ${dress.plastic.name}',
+            selected: dress.plastic.color != null,
+            pitch: pitch,
+            color: dress.plastic.color == null
+                ? null
+                : plasticSwatch(dress.plastic),
+            onTap: () => _pickColor(dress.plastic),
+            child: dress.plastic.color == null
+                ? const ColorWheel(size: 30)
+                : Icon(Icons.palette_outlined,
+                    size: 22,
+                    color:
+                        ChannelPalette.of(dress.plastic, ToyMode.night).ink),
+          ),
+        ],
       ),
       group(
         'Speaker',
@@ -566,8 +596,9 @@ class _DressUpScreenState extends ConsumerState<DressUpScreen> {
     ];
   }
 
-  static String _word(Enum value) =>
-      value.name[0].toUpperCase() + value.name.substring(1);
+  static String _word(Enum value) => _capital(value.name);
+  static String _capital(String word) =>
+      word[0].toUpperCase() + word.substring(1);
 }
 
 /// Gives a standing channel at least the size at which it shows every part

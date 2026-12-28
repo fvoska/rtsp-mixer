@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/toy_theme.dart';
 import '../models/channel_dress.dart';
 import '../models/channel_mood.dart';
+import '../models/channel_palette.dart';
 
 /// One of the rooms whose picture is not on screen.
 typedef TaggedRoom = ({
@@ -46,16 +47,19 @@ class RoomTag extends StatelessWidget {
   final bool shown;
   final double maxWidth;
 
-  static Color _chip(ToyPlastic plastic) => switch (plastic) {
-        ToyPlastic.tomato => const Color(0xFFD8442F),
-        ToyPlastic.sunflower => const Color(0xFFE0A21B),
-        ToyPlastic.tangerine => const Color(0xFFDB7124),
-        ToyPlastic.pink => const Color(0xFFDB7A9F),
-        ToyPlastic.grape => const Color(0xFF8B66B2),
-        ToyPlastic.sky => const Color(0xFF4A95C4),
-        ToyPlastic.leaf => const Color(0xFF4FA37E),
-        ToyPlastic.cream => const Color(0xFFE9DCBE),
-      };
+  /// Bright enough for the black of the tag.
+  static final _chips = {
+    ToyPlastic.tomato: const Color(0xFFD8442F),
+    ToyPlastic.sunflower: const Color(0xFFE0A21B),
+    ToyPlastic.tangerine: const Color(0xFFDB7124),
+    ToyPlastic.pink: const Color(0xFFDB7A9F),
+    ToyPlastic.grape: const Color(0xFF8B66B2),
+    ToyPlastic.sky: const Color(0xFF4A95C4),
+    ToyPlastic.leaf: const Color(0xFF4FA37E),
+  };
+
+  static Color _chip(ToyPlastic plastic) =>
+      _chips[plastic] ?? ChannelPalette.of(plastic, ToyMode.night).light;
 
   @override
   Widget build(BuildContext context) {

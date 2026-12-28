@@ -76,7 +76,10 @@ class TapePlastics {
       ...rooms,
       ToyPlastic.sky,
       ToyPlastic.sunflower,
-    ].where((p) => p != body && p != ToyPlastic.cream);
+    ]
+        // A pale stripe is lost on the label.
+        .where((p) =>
+            p != body && (p.color?.computeLuminance() ?? 0) < 0.55);
     return TapePlastics(body, others.first);
   }
 

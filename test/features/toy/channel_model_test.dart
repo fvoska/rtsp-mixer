@@ -92,13 +92,39 @@ void main() {
   });
 
   group('dress', () {
-    test('the first eight rooms all differ', () {
+    test('the first seven rooms all differ', () {
       final plastics = {
-        for (var i = 0; i < 8; i++) ChannelDress.defaultFor(i).plastic
+        for (var i = 0; i < 7; i++) ChannelDress.defaultFor(i).plastic
       };
-      expect(plastics, hasLength(8));
-      expect(ChannelDress.defaultFor(8).plastic,
+      expect(plastics, hasLength(7));
+      expect(ChannelDress.defaultFor(7).plastic,
           ChannelDress.defaultFor(0).plastic);
+    });
+
+    test('a colour of one\'s own is kept, but never a grey one', () {
+      for (final code in ['#3a7bd5', '#ffe000', '#e9dcbe', '#7a1030']) {
+        final own = ToyPlastic.parse(code);
+        expect(own.name, code);
+        expect(ToyPlastic.parse(own.name), own);
+      }
+      for (final code in [
+        '#000000', '#ffffff', '#808080', '#545b5c', '#c5c9c6', '#101418', //
+      ]) {
+        final own = ToyPlastic.parse(code);
+        final c = own.color!;
+        final parts = [c.r, c.g, c.b]..sort();
+        expect(parts.last - parts.first, greaterThan(0.16), reason: code);
+        expect(parts.last, greaterThan(0.4), reason: code);
+        expect(ToyPlastic.parse(own.name), own, reason: 'stays as it is');
+      }
+      for (final odd in [null, 7, '', '#12', '#gggggg', 'neon']) {
+        expect(ToyPlastic.parse(odd), ToyPlastic.tomato);
+      }
+      expect(ToyPlastic.parse('cream').name, '#e9dcbe',
+          reason: 'rooms that wore it keep it');
+      final dress = ChannelDress(plastic: ToyPlastic.parse('#3a7bd5'));
+      expect(ChannelDress.fromJson(jsonDecode(jsonEncode(dress.toJson()))),
+          dress);
     });
 
     test('round-trips, and a part from the future keeps the rest', () {

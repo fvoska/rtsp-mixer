@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/toy_theme.dart';
@@ -52,7 +54,7 @@ class ChannelPalette {
 
   Color get capInk => ToyColors.black;
 
-  static const _plastics = <ToyPlastic, (Color, Color, Color, Color)>{
+  static final _plastics = <ToyPlastic, (Color, Color, Color, Color)>{
     ToyPlastic.tomato: (
       Color(0xFFBC3928),
       Color(0xFF8F2618),
@@ -70,12 +72,6 @@ class ChannelPalette {
       Color(0xFF17506F),
       Color(0xFF4A95C4),
       ToyColors.cream
-    ),
-    ToyPlastic.cream: (
-      Color(0xFFE9DCBE),
-      Color(0xFFB5A47D),
-      Color(0xFFFBF3E0),
-      ToyColors.black
     ),
     ToyPlastic.leaf: (
       Color(0xFF2B7856),
@@ -105,6 +101,45 @@ class ChannelPalette {
 
   static const _dullFill = Color(0xFF6B5D54);
 
+  static double _contrast(Color a, Color b) {
+    final x = a.computeLuminance() + 0.05, y = b.computeLuminance() + 0.05;
+    return x > y ? x / y : y / x;
+  }
+
+  /// Face, edge, top light and words of [plastic], and whether its edge is so
+  /// pale that icons on it are black.
+  static (Color, Color, Color, Color, bool) _mould(ToyPlastic plastic) {
+    if (_plastics[plastic] case (final a, final b, final c, final d)?) {
+      return (a, b, c, d, false);
+    }
+    const white = Color(0xFFFFFFFF);
+    var base = plastic.color ?? const Color(0xFFBC3928);
+    final onCream = _contrast(ToyColors.cream, base) >= 4.6;
+    if (!onCream) {
+      // Between the two inks: a shade lighter, so that black reads.
+      for (var i = 0; i < 12 && _contrast(ToyColors.black, base) < 4.6; i++) {
+        base = Color.lerp(base, white, 0.04)!;
+      }
+    }
+    final pale = base.computeLuminance() > 0.6;
+    final hsv = HSVColor.fromColor(base);
+    final deep = hsv.withSaturation(math.min(1, hsv.saturation + 0.1));
+    var value = hsv.value * (pale ? 0.78 : 0.7);
+    var dark = deep.withValue(value).toColor();
+    for (var i = 0;
+        i < 24 && !pale && _contrast(ToyColors.cream, dark) < 4.6;
+        i++) {
+      dark = deep.withValue(value *= 0.93).toColor();
+    }
+    return (
+      base,
+      dark,
+      Color.lerp(base, white, pale ? 0.5 : 0.24)!,
+      onCream ? ToyColors.cream : ToyColors.black,
+      pale,
+    );
+  }
+
   /// [gone] is the grey of a lost room and wins over everything else.
   factory ChannelPalette.of(
     ToyPlastic plastic,
@@ -115,7 +150,7 @@ class ChannelPalette {
     if (gone) return _gone(mode);
     Color mix(Color a, Color b, double t) => Color.lerp(a, b, t)!;
     final oled = mode == ToyMode.oled;
-    var (base, dark, light, ink) = _plastics[plastic]!;
+    var (base, dark, light, ink, isPale) = _mould(plastic);
     if (oled) {
       const white = Color(0xFFFFFFFF), black = Color(0xFF000000);
       ink = mix(light, white, 0.7);
@@ -130,8 +165,7 @@ class ChannelPalette {
       light = mix(light, night, 0.55);
       ink = ToyColors.cream;
     }
-    // Cream is the one plastic whose dark edge is too pale for cream icons.
-    final pale = plastic == ToyPlastic.cream && !hushed && !oled;
+    final pale = isPale && !hushed && !oled;
     return ChannelPalette(
       base: base,
       dark: dark,
@@ -139,7 +173,9 @@ class ChannelPalette {
       ink: ink,
       keyInk: pale ? ToyColors.black : ToyColors.cream,
       lit: pale ? ToyColors.black : ToyColors.cream,
-      unlit: pale ? const Color(0xFF97875F) : (oled ? light : base),
+      unlit: pale
+          ? mix(dark, ToyColors.black, 0.2)
+          : (oled ? light : base),
       cap: hushed ? const Color(0xFFCDBE9E) : ToyColors.cream,
       fill: hushed ? _dullFill : ToyColors.yellow,
     );
@@ -155,7 +191,7 @@ class ChannelPalette {
       ToyMode.oled => (ToyColors.oled, 0.1),
     };
     Color mix(Color a, Color b, double t) => Color.lerp(a, b, t)!;
-    final color = _plastics[plastic]!.$1;
+    final color = _mould(plastic).$1;
     final grey = HSLColor.fromColor(color).withSaturation(0).toColor();
     final base = mix(toy.ground, mix(grey, color, 0.35), trace);
     final dark = mix(toy.ground, const Color(0xFF000000), 0.22);
