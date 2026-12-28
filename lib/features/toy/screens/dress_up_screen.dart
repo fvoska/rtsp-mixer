@@ -469,12 +469,11 @@ class _DressUpScreenState extends ConsumerState<DressUpScreen> {
     DressOptionGroup group<T extends Enum>(
       String title,
       List<T> values, {
-      required T? worn,
+      required T worn,
       required String Function(T) label,
       required void Function(T) onPick,
       DressGlyph Function(T)? glyph,
       Color Function(T)? color,
-      List<Widget> more = const [],
     }) =>
         DressOptionGroup(
           title: title,
@@ -489,7 +488,6 @@ class _DressUpScreenState extends ConsumerState<DressUpScreen> {
                 color: color?.call(value),
                 onTap: () => onPick(value),
               ),
-            ...more,
           ],
         );
 
@@ -518,16 +516,17 @@ class _DressUpScreenState extends ConsumerState<DressUpScreen> {
         glyph: knobGlyph,
         onPick: (v) => _pickAwake((d) => d.copyWith(knob: v)),
       ),
-      group(
-        'Sticker',
-        ToySticker.values,
-        worn: dress.emoji == null && dress.picture == null
-            ? dress.sticker
-            : null,
-        label: (v) => v == ToySticker.none ? 'No sticker' : '${_word(v)} sticker',
-        glyph: stickerGlyph,
-        onPick: (v) => _pickAwake((d) => d.copyWith(sticker: v)),
-        more: [
+      DressOptionGroup(
+        title: 'Sticker',
+        pitch: pitch,
+        children: [
+          DressOption(
+            label: 'No sticker',
+            selected: dress.emoji == null && dress.picture == null,
+            pitch: pitch,
+            glyph: noStickerGlyph,
+            onTap: () => _pickAwake((d) => d.copyWith(noSticker: true)),
+          ),
           DressOption(
             label: dress.emoji == null
                 ? 'Emoji sticker'
@@ -556,7 +555,11 @@ class _DressUpScreenState extends ConsumerState<DressUpScreen> {
         'When muted',
         ToyMuffler.values,
         worn: dress.muffler,
-        label: (v) => '${_word(v)} when muted',
+        label: (v) => switch (v) {
+          ToyMuffler.hat => 'Woolly hat when muted',
+          ToyMuffler.duck => 'Rubber duck when muted',
+          _ => '${_word(v)} when muted',
+        },
         glyph: mufflerGlyph,
         onPick: _pickMuffler,
       ),

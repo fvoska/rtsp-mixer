@@ -145,12 +145,21 @@ void main() {
     await tester.pump();
   }
 
+  /// Puts an emoji on through the sheet.
+  Future<void> stick(WidgetTester tester, String name) async {
+    await pick(tester, 'Emoji sticker');
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.bySemanticsLabel(name));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+  }
+
   group('picking', () {
     final picks = <String, ChannelDress>{
       'Grape plastic': const ChannelDress(plastic: ToyPlastic.grape),
       'Sun rays speaker': const ChannelDress(speaker: ToySpeaker.sun),
       'Toy car fader': const ChannelDress(knob: ToyKnob.car),
-      'Moon sticker': const ChannelDress(sticker: ToySticker.moon),
+      'Sun fader': const ChannelDress(knob: ToyKnob.sun),
       'Cork when muted': const ChannelDress(muffler: ToyMuffler.cork),
     };
     for (final MapEntry(key: label, value: expected) in picks.entries) {
@@ -186,19 +195,19 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       expect(dress().emoji, '🐧');
 
-      await pick(tester, 'Star sticker');
-      expect((dress().sticker, dress().emoji), (ToySticker.star, null));
+      await pick(tester, 'No sticker');
+      expect(dress().emoji, isNull);
     });
 
     testWidgets('one part keeps the others, "none" takes the sticker off',
         (tester) async {
       open();
       await show(tester);
-      await pick(tester, 'Star sticker');
+      await stick(tester, 'Owl');
       await pick(tester, 'Leaf plastic');
       expect(
         dress(),
-        const ChannelDress(plastic: ToyPlastic.leaf, sticker: ToySticker.star),
+        const ChannelDress(plastic: ToyPlastic.leaf, emoji: '🦉'),
       );
       await pick(tester, 'No sticker');
       expect(dress(), const ChannelDress(plastic: ToyPlastic.leaf));
@@ -218,7 +227,7 @@ void main() {
       open();
       await show(tester);
       await pick(tester, 'Pink plastic');
-      await pick(tester, 'Heart sticker');
+      await stick(tester, 'Fox');
       await tester.pumpWidget(const SizedBox());
       container.dispose();
 
@@ -226,7 +235,7 @@ void main() {
       await show(tester);
       expect(
         preview(tester).dress,
-        const ChannelDress(plastic: ToyPlastic.pink, sticker: ToySticker.heart),
+        const ChannelDress(plastic: ToyPlastic.pink, emoji: '🦊'),
       );
     });
 
@@ -245,13 +254,16 @@ void main() {
       const others = {
         'Sunflower plastic', 'Tangerine plastic', 'Pink plastic',
         'Grape plastic', 'Sky plastic', 'Leaf plastic', 'Cream plastic',
-        'Slots speaker', 'Sun rays speaker', 'Grid speaker', //
-        'Ball fader', 'Toy car fader', 'Brick fader',
-        'Moon sticker', 'Star sticker', 'Paw sticker', 'Leaf sticker',
-        'Wrench sticker', 'Heart sticker',
-        'Cork when muted', 'Mitten when muted',
+        'Slots speaker', 'Sun rays speaker', 'Grid speaker', 'Rings speaker',
+        'Swirl speaker', 'Honeycomb speaker', 'Waves speaker',
+        'Ball fader', 'Toy car fader', 'Brick fader', 'Sun fader',
+        'Flower fader', 'Star fader', 'Cloud fader',
+        'Emoji sticker', 'Picture sticker',
+        'Cork when muted', 'Mitten when muted', 'Pillow when muted',
+        'Woolly hat when muted', 'Pacifier when muted', 'Teddy when muted',
+        'Rubber duck when muted',
       };
-      expect(find.byType(DressOption), findsNWidgets(28));
+      expect(find.byType(DressOption), findsNWidgets(35));
       for (final label in {...worn, ...others}) {
         expect(
           tester.getSemantics(option(label)),

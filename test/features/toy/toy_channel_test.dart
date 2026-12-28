@@ -194,6 +194,20 @@ Future<List<(Duration, Timer)>> _periodicTimers(
 }
 
 void main() {
+  test('the number on the car stays clear of its windscreen', () {
+    for (final standing in [true, false]) {
+      final label = ToyArt.capLabel(ToyKnob.car, standing);
+      final number =
+          Rect.fromCenter(center: label.at, width: label.room, height: 18);
+      expect(number.overlaps(ToyArt.carWindscreen(standing)), isFalse);
+      final roof = Rect.fromCenter(
+          center: Offset.zero,
+          width: standing ? 44 : 70,
+          height: standing ? 70 : 44);
+      expect(roof.deflate(3).expandToInclude(number), roof.deflate(3));
+    }
+  });
+
   setUpAll(() async {
     final font = FontLoader(ToyTheme.family);
     for (final weight in ['Bold', 'ExtraBold', 'Black']) {
@@ -748,7 +762,7 @@ void main() {
               plastic: pick(ToyPlastic.values),
               speaker: pick(ToySpeaker.values),
               knob: pick(ToyKnob.values),
-              sticker: pick(ToySticker.values),
+              emoji: pick(const [null, '🦊']),
               muffler: pick(ToyMuffler.values),
             ),
           );
@@ -941,6 +955,12 @@ void main() {
             final box = ring.getBounds();
             expect(box.isFinite, isTrue, reason: '$pattern $radius');
             expect(box.longestSide, lessThanOrEqualTo(2 * radius + 0.01));
+            // So that every step of the level shows. On a small speaker the
+            // shortest slots are left out.
+            if (radius > 60) expect(box.isEmpty, isFalse, reason: '$pattern');
+          }
+          if (radius > 0) {
+            expect(holes.centre.contains(Offset.zero), isTrue);
           }
         }
       }

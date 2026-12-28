@@ -106,7 +106,7 @@ void main() {
         plastic: ToyPlastic.pink,
         speaker: ToySpeaker.sun,
         knob: ToyKnob.car,
-        sticker: ToySticker.moon,
+        emoji: '🌙',
         muffler: ToyMuffler.mitten,
       );
       expect(ChannelDress.fromJson(d.toJson()), d);
@@ -160,13 +160,21 @@ void main() {
     });
 
     test('there is one place for a sticker', () {
-      const star = ChannelDress(sticker: ToySticker.star);
-      final fox = star.copyWith(emoji: '🦊');
-      expect((fox.sticker, fox.emoji), (ToySticker.none, '🦊'));
+      const fox = ChannelDress(emoji: '🦊');
       expect(fox.copyWith(plastic: ToyPlastic.pink).emoji, '🦊');
-      final moon = fox.copyWith(sticker: ToySticker.moon);
-      expect((moon.sticker, moon.emoji), (ToySticker.moon, null));
-      expect(fox.copyWith(sticker: ToySticker.none).emoji, isNull);
+      expect(fox.copyWith(emoji: '🐻').emoji, '🐻');
+      expect(fox.copyWith(noSticker: true), const ChannelDress());
+    });
+
+    test('a drawn sticker from before becomes the emoji of the same thing', () {
+      for (final (name, emoji) in [
+        ('moon', '🌙'), ('heart', '❤️'), ('wrench', '🔧'), //
+        ('none', null), ('unicorn', null), (7, null),
+      ]) {
+        expect(ChannelDress.fromJson({'sticker': name}).emoji, emoji);
+      }
+      expect(ChannelDress.fromJson({'sticker': 'moon', 'emoji': '🦊'}).emoji,
+          '🦊');
     });
 
     test('is stored, and rubbish in its place is no emoji', () {

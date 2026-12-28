@@ -178,9 +178,8 @@ class ToyChannelPainter extends CustomPainter {
       }
       canvas.restore();
       if (mood.isLive) {
-        canvas.drawCircle(
-          Offset.zero,
-          math.max(3, holes!.step * 0.36),
+        canvas.drawPath(
+          holes!.centre,
           paint..color = palette.lit.withValues(alpha: motion.breath),
         );
         final ripple = motion.ripple;
@@ -209,9 +208,8 @@ class ToyChannelPainter extends CustomPainter {
       canvas.restore();
     }
 
-    final sticker = ToyArt.stickers[dress.sticker], emoji = dress.emoji;
-    final picture = this.picture;
-    if (sticker != null || emoji != null || picture != null) {
+    final emoji = dress.emoji, picture = this.picture;
+    if (emoji != null || picture != null) {
       canvas.translate(r * 0.74, r * 0.74);
       if (!geometry.standing || geometry.tight) canvas.scale(0.75);
       canvas.rotate(-10 * math.pi / 180);
@@ -231,13 +229,8 @@ class ToyChannelPainter extends CustomPainter {
             all,
             Paint()..filterQuality = FilterQuality.medium,
           );
-      } else if (emoji != null) {
-        paintEmoji(canvas, emoji, 21);
       } else {
-        paintShapes(canvas, [
-          sticker!,
-          (path: sticker.path, color: sticker.color, stroke: 2),
-        ]);
+        paintEmoji(canvas, emoji!, 21);
       }
     }
     canvas.restore();

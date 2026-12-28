@@ -85,7 +85,7 @@ void main() {
     expect(ChannelDress.fromJson(jsonDecode(jsonEncode(dress.toJson()))), dress);
     expect(dress.copyWith(plastic: ToyPlastic.pink).picture, data);
     expect(dress.copyWith(emoji: '🐻').picture, isNull);
-    expect(dress.copyWith(sticker: ToySticker.moon).picture, isNull);
+    expect(dress.copyWith(noSticker: true).picture, isNull);
   });
 
   testWidgets('from the gallery through the round frame onto the room',

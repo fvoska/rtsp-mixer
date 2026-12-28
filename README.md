@@ -48,9 +48,9 @@ One app, two faces, switchable during setup and in Settings.
 - **Phone, tablet and desktop** — the desk uses the space it gets.
 - **App icon and splash follow the look** (Android, can be turned off).
 
-| Dress up a room | Last night, Playful | Last night, Plain |
+| Dress up a room | Sessions, Playful | Sessions, Plain |
 | :---: | :---: | :---: |
-| <img src="docs/screenshots/playful-dress-up.png" width="250" alt="Choosing plastic, speaker, fader, sticker and what is stuffed into the speaker when the Nursery is muted"> | <img src="docs/screenshots/playful-sessions.png" width="250" alt="Sessions as cassettes; under the latest one the tape of each room, spliced where the Nursery dropped for 40 seconds"> | <img src="docs/screenshots/plain-sessions.png" width="250" alt="The same nights as a list, the latest as a timeline per room"> |
+| <img src="docs/screenshots/playful-dress-up.png" width="250" alt="Choosing plastic, speaker, fader, sticker and what is stuffed into the speaker when the Nursery is muted"> | <img src="docs/screenshots/playful-sessions.png" width="250" alt="Sessions as cassettes; under the latest one the tape of each room, spliced where the Nursery dropped for 40 seconds"> | <img src="docs/screenshots/plain-sessions.png" width="250" alt="The same sessions as a list, the latest as a timeline per room"> |
 
 <img src="docs/screenshots/playful-tablet.png" width="780" alt="The Playful monitor on a tablet with three rooms side by side">
 
@@ -84,7 +84,7 @@ The whole point: you fall asleep trusting it's still listening.
 
 Know it's working — and know why if it isn't.
 
-- **Last night at a glance** — every session as a cassette or a chart, with a timeline per room that shows when it dropped and how long it was gone.
+- **Every session at a glance** — as a cassette or a chart, with a timeline per room that shows when it dropped and how long it was gone.
 - **What happened, in plain words** — open a session for the full log: connection lost, trying again, back again. Up to 100 sessions are kept.
 - **Never a false all-clear** — a room that is connected but silent, muted or turned down to 0 is named as such in the app and in the notification.
 - **Active-session mini-bar** that keeps the current session in reach as you move between tabs.
@@ -109,7 +109,7 @@ See sound without turning the volume up.
 ## Persistence & UX
 
 - **Your order on the monitor** — hold a room and drag it to another place, or use **Reorder** in its menu. It is the same order as "Your order" in the camera list.
-- **Dress up each room** — plastic, speaker, fader and a sticker: one of ours, any emoji, or a photo you crop yourself.
+- **Dress up each room** — plastic, speaker, fader and a sticker: any emoji, or a photo you crop yourself.
 - **Copy settings to another phone** — the look, the order and dress of the rooms, and if you like the cameras too, as a QR code from phone to phone or as a file. With the cameras in it, whoever has the code or the file can listen in.
 - **Sort the camera list your way** — drag it into your own order, or sort A to Z, by recently used, or by most used in the last 7 days (3 to 90).
 - **Volume and mute persisted** across restarts.

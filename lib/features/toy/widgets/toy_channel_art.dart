@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 
 import '../../../core/logging/app_logger.dart';
+import '../../../core/theme/toy_theme.dart';
 import '../models/channel_dress.dart';
 
 /// Reads the SVG path notation the drawings of the toy channel are kept in:
@@ -74,6 +75,17 @@ typedef ToyShape = ({Path path, Color color, double stroke});
 ToyShape _fill(String data, int color) =>
     (path: toyPath(data), color: Color(color), stroke: 0);
 
+ToyShape _line(String data, int color, double width) =>
+    (path: toyPath(data), color: Color(color), stroke: width);
+
+ToyShape _oval(double x, double y, double rx, double ry, int color) => (
+      path: Path()
+        ..addOval(Rect.fromCenter(
+            center: Offset(x, y), width: rx * 2, height: ry * 2)),
+      color: Color(color),
+      stroke: 0,
+    );
+
 ToyShape _box(double l, double t, double w, double h, double r, int color) => (
       path: Path()
         ..addRRect(RRect.fromRectAndRadius(
@@ -108,9 +120,18 @@ void paintEmoji(Canvas canvas, String emoji, double size) {
       _emojis.clear();
     }
     final painter = _emojis[(emoji, size)] ??= TextPainter(
-      // No family: the system knows which font has the emojis.
       text: TextSpan(
-          text: emoji, style: TextStyle(inherit: false, fontSize: size)),
+          text: emoji,
+          style: TextStyle(
+            inherit: false,
+            fontSize: size,
+            // For systems that would rather draw a black outline.
+            fontFamilyFallback: const [
+              'Noto Color Emoji',
+              'Apple Color Emoji',
+              'Segoe UI Emoji',
+            ],
+          )),
       textDirection: TextDirection.ltr,
       maxLines: 1,
     )..layout();
@@ -225,35 +246,121 @@ abstract final class ToyArt {
           _cream),
       _box(-26, 28, 60, 18, 7, _cream),
     ],
+    ToyMuffler.pillow: [
+      _fill(_pillow, 0xFF9A86C9),
+      _line(_pillow, 0xFF9A86C9, 9),
+      _line(
+          'M-32 -24 Q0 -17 32 -24 Q26 0 32 24 Q0 17 -32 24 Q-26 0 -32 -24 Z',
+          0xFFCDBFEA,
+          3),
+      _oval(0, 0, 5.5, 5.5, 0xFFCDBFEA),
+    ],
+    ToyMuffler.hat: [
+      _fill('M-35 16 V6 Q-35 -32 0 -32 Q35 -32 35 6 V16 Z', 0xFFD8553F),
+      _line('M-31 -3 L-21 -12 L-11 -3 L0 -12 L11 -3 L21 -12 L31 -3', _cream, 5),
+      _box(-42, 9, 84, 25, 10, _cream),
+      _line('M-28 16 V27 M-14 16 V27 M0 16 V27 M14 16 V27 M28 16 V27',
+          0xFFD9C7A3, 4),
+      _oval(0, -36, 12, 12, _cream),
+    ],
+    ToyMuffler.pacifier: [
+      _fill(
+          'M-43 -4 Q-43 -30 -19 -26 Q0 -20 19 -26 Q43 -30 43 -4 '
+          'Q43 22 19 18 Q0 12 -19 18 Q-43 22 -43 -4 Z',
+          0xFF6FB3D6),
+      _oval(-29, -4, 4.5, 4.5, 0xFF2C6388),
+      _oval(29, -4, 4.5, 4.5, 0xFF2C6388),
+      (
+        path: Path()
+          ..addOval(Rect.fromCircle(center: const Offset(0, 21), radius: 19)),
+        color: const Color(0xFFE0A21B),
+        stroke: 8,
+      ),
+      _oval(0, -3, 14, 14, _cream),
+    ],
+    ToyMuffler.teddy: [
+      _oval(-27, -26, 14, 14, 0xFFA8733F),
+      _oval(27, -26, 14, 14, 0xFFA8733F),
+      _oval(-27, -26, 7, 7, 0xFFE2BC88),
+      _oval(27, -26, 7, 7, 0xFFE2BC88),
+      _oval(0, 5, 39, 36, 0xFFA8733F),
+      _oval(0, 19, 19, 15, 0xFFE2BC88),
+      // Asleep, as the room is not heard.
+      _line('M-23 -1 Q-17 5 -11 -1 M11 -1 Q17 5 23 -1', _black, 3.5),
+      _oval(0, 12, 6, 4.5, _black),
+      _line('M0 15 V20 Q-4 25 -8 22 M0 20 Q4 25 8 22', _black, 2.5),
+    ],
+    ToyMuffler.duck: [
+      _fill('M-22 40 Q-46 36 -45 6 Q-45 -2 -38 2 Q-26 12 -10 8 L16 0 '
+          'Q36 6 36 20 Q36 40 14 40 Z', 0xFFFFD25A),
+      _oval(13, -17, 22, 22, 0xFFFFD25A),
+      _fill('M31 -22 Q47 -23 47 -15 Q45 -7 30 -9 Z', 0xFFE8792B),
+      _oval(18, -22, 4, 4, _black),
+      _fill('M-22 17 Q-4 10 12 19 Q6 34 -10 31 Q-21 28 -22 17 Z', 0xFFE0A21B),
+    ],
   };
+
+  static const _pillow =
+      'M-38 -30 Q0 -22 38 -30 Q31 0 38 30 Q0 22 -38 30 Q-31 0 -38 -30 Z';
 
   static const stickerRadius = 17.0;
-
-  /// Filled, and stroked 2 wide in the same colour.
-  static final stickers = <ToySticker, ToyShape>{
-    ToySticker.moon: _fill(
-        'M4 -10 A10.5 10.5 0 1 0 9 6 A8.5 8.5 0 0 1 4 -10 Z', 0xFF25709F),
-    ToySticker.star: _fill(
-        'M0 -11 L3 -3.5 L11 -3 L5 2.5 L7 10 L0 6 L-7 10 L-5 2.5 L-11 -3 '
-        'L-3 -3.5 Z',
-        0xFFE0A21B),
-    ToySticker.paw: _fill(
-        'M-6 5 Q0 -4 6 5 Q7 10 0 9 Q-7 10 -6 5 Z M-9 -2 h0.1 M-4 -7 h0.1 '
-        'M4 -7 h0.1 M9 -2 h0.1',
-        0xFF8F4A2B),
-    ToySticker.leaf: _fill('M-8 8 Q-10 -8 9 -9 Q10 8 -8 8 Z', 0xFF2B7856),
-    ToySticker.wrench: _fill(
-        'M-9 9 L2 -2 M2 -2 Q0 -9 7 -10 L5 -5 L8 -3 L11 -7 Q12 1 4 0',
-        0xFF545B5C),
-    ToySticker.heart: _fill(
-        'M0 9 Q-12 0 -8 -7 Q-3 -11 0 -4 Q3 -11 8 -7 Q12 0 0 9 Z', 0xFFD8442F),
-  };
 
   static final _ballShine = toyPath('M-17 -9 Q-12 -20 0 -20');
   static final _wheels = toyPath('M-27 -24 h8 v14 h-8 z M19 -24 h8 v14 h-8 z '
       'M-27 12 h8 v14 h-8 z M19 12 h8 v14 h-8 z');
   static final _windscreen =
-      toyPath('M-15 -17 Q0 -26 15 -17 L13 -11 Q0 -17 -13 -11 Z');
+      toyPath('M-15 -20 Q0 -28 15 -20 L13 -14 Q0 -19 -13 -14 Z');
+
+  /// Ten rays, long and short in turn.
+  static final sunRays = () {
+    final p = Path();
+    for (var i = 0; i < 10; i++) {
+      final a = -math.pi / 2 + i * math.pi / 5;
+      p.addPolygon([
+        Offset.fromDirection(a - 0.25, 18),
+        Offset.fromDirection(a, i.isEven ? 29.5 : 26),
+        Offset.fromDirection(a + 0.25, 18),
+      ], true);
+    }
+    return p;
+  }();
+  static final petals = () {
+    final p = Path();
+    for (var i = 0; i < 6; i++) {
+      p.addOval(Rect.fromCircle(
+          center: Offset.fromDirection(-math.pi / 2 + i * math.pi / 3, 18.5),
+          radius: 11.5));
+    }
+    return p;
+  }();
+
+  /// To be stroked as wide as [_starRound] as well, which rounds its points.
+  static final star = Path()
+    ..addPolygon([
+      for (var i = 0; i < 10; i++)
+        Offset.fromDirection(
+            -math.pi / 2 + i * math.pi / 5, i.isEven ? 26.5 : 17),
+    ], true);
+  static const _starRound = 6.0;
+  static final cloud = toyPath('M-22 20 Q-35 20 -35 8 Q-35 -3 -24 -4 '
+      'Q-22 -16 -10 -15 Q-3 -26 9 -21 Q18 -17 19 -8 Q35 -8 35 6 Q35 20 21 20 Z');
+
+  /// Where the windscreen of the car is, from the middle of the cap.
+  @visibleForTesting
+  static Rect carWindscreen(bool standing) {
+    final r = _windscreen.getBounds();
+    return standing ? r : Rect.fromLTRB(-r.bottom, r.left, -r.top, r.right);
+  }
+
+  static const _sunny = Color(0xFFFFD25A);
+
+  /// [c] as dark as [cap] is next to the cream of a room that is not muted.
+  static Color _dimmed(Color c, Color cap) => Color.from(
+        alpha: 1,
+        red: math.min(1, c.r * cap.r / ToyColors.cream.r),
+        green: math.min(1, c.g * cap.g / ToyColors.cream.g),
+        blue: math.min(1, c.b * cap.b / ToyColors.cream.b),
+      );
 
   /// The cap of the fader around its middle. [width] is that of the plain
   /// block; the other caps have their own.
@@ -273,6 +380,21 @@ abstract final class ToyArt {
             paint..color = c);
     void dot(double x, double y, double r, Color c) =>
         canvas.drawCircle(Offset(x, y), r, paint..color = c);
+    void body(Path path, Color c, {double round = 0, Color under = edge}) {
+      canvas
+        ..save()
+        ..translate(0, 3);
+      paintShapes(canvas, [
+        (path: path, color: under, stroke: 0),
+        if (round > 0) (path: path, color: under, stroke: round),
+      ]);
+      canvas.restore();
+      paintShapes(canvas, [
+        (path: path, color: c, stroke: 0),
+        if (round > 0) (path: path, color: c, stroke: round),
+      ]);
+    }
+
     switch (knob) {
       case ToyKnob.block:
         box(-width / 2, -19, width, 44, 11, edge);
@@ -306,16 +428,33 @@ abstract final class ToyArt {
         }
         box(-34, -17, 68, 40, 4, edge);
         box(-34, -20, 68, 38, 4, color);
+      case ToyKnob.sun:
+        body(sunRays, _dimmed(const Color(0xFFF2992E), color),
+            under: _dimmed(const Color(0xFFB4611A), color));
+        dot(0, 0, 21, _dimmed(_sunny, color));
+      case ToyKnob.flower:
+        body(petals, color);
+        dot(0, 0, 18.5, _dimmed(_sunny, color));
+      case ToyKnob.star:
+        body(star, color, round: _starRound);
+      case ToyKnob.cloud:
+        body(cloud, color);
     }
   }
 
-  /// How far below the middle of the cap its number sits, and how much width
-  /// it has there.
-  static ({double drop, double room}) capLabel(ToyKnob knob, bool standing) =>
+  /// Where the middle of the number is, from the middle of the cap, and how
+  /// much width it has there. On the car that is the roof, behind the
+  /// windscreen, whichever way the car points.
+  static ({Offset at, double room}) capLabel(ToyKnob knob, bool standing) =>
       switch (knob) {
-        ToyKnob.car => (drop: standing ? 8 : 0, room: standing ? 42 : 56),
-        ToyKnob.ball => (drop: 0, room: 46),
-        ToyKnob.block || ToyKnob.brick => (drop: 0, room: 58),
+        ToyKnob.car when standing => (at: const Offset(0, 9), room: 36),
+        ToyKnob.car => (at: const Offset(-10.5, 0), room: 41),
+        ToyKnob.ball => (at: Offset.zero, room: 46),
+        ToyKnob.sun => (at: Offset.zero, room: 37),
+        ToyKnob.flower => (at: Offset.zero, room: 33),
+        ToyKnob.star => (at: const Offset(0, 2), room: 36),
+        ToyKnob.cloud => (at: const Offset(0, 3), room: 52),
+        ToyKnob.block || ToyKnob.brick => (at: Offset.zero, room: 58),
       };
 
   /// Key icons on a 24 by 24 field.
@@ -330,17 +469,70 @@ abstract final class ToyArt {
 /// The holes of a speaker as four rings from the middle outwards, so they can
 /// light up with the level.
 class SpeakerHoles {
-  SpeakerHoles(this.pattern, this.radius) : rings = _rings(pattern, radius);
+  SpeakerHoles(this.pattern, this.radius)
+      : rings = _rings(pattern, radius),
+        centre = _centre(pattern, radius);
 
   final ToySpeaker pattern;
   final double radius;
   final List<Path> rings;
+
+  /// The hole in the middle, which glows while the room is heard, however
+  /// quiet it is.
+  final Path centre;
 
   double get step => radius / 5.4;
 
   /// How many rings light up at [level] (0..1).
   static int litRings(double level) =>
       level.isFinite ? (level * 5.6 - 0.6).floor().clamp(0, 4) : 0;
+
+  /// Part of the pattern, so in the shape its holes have.
+  static Path _centre(ToySpeaker pattern, double radius) {
+    final step = radius / 5.4;
+    Rect around(double part) => Rect.fromCircle(
+        center: Offset.zero, radius: math.max(2.6, step * part));
+    switch (pattern) {
+      case ToySpeaker.dots:
+        return Path()..addOval(around(0.36));
+      case ToySpeaker.swirl:
+        return Path()..addOval(around(0.42));
+      case ToySpeaker.sun || ToySpeaker.rings:
+        return Path()..addOval(around(0.5));
+      case ToySpeaker.grid:
+        return Path()..addRect(around(0.3));
+      case ToySpeaker.honeycomb:
+        return _cell(step);
+      case ToySpeaker.slots:
+        final t = step * 0.26;
+        return Path()
+          ..addRRect(RRect.fromLTRBR(
+              -step * 1.2, -t, step * 1.2, t, Radius.circular(t)));
+      case ToySpeaker.waves:
+        // One whole wave.
+        return _wave(1.2, step);
+    }
+  }
+
+  static Path _cell(double step) => Path()
+    ..addPolygon([
+      for (var c = 0; c < 6; c++)
+        Offset.fromDirection(math.pi / 6 + c * math.pi / 3, step * 0.58),
+    ], true);
+
+  /// A slot in waves, [half] steps to either side.
+  static Path _wave(double half, double step) {
+    const points = 36, t = 0.23;
+    double y(double x) => 0.34 * math.sin(x * 2 * math.pi / 2.4);
+    final xs = [
+      for (var k = 0; k <= points; k++) half * (2 * k / points - 1),
+    ];
+    return Path()
+      ..addPolygon([
+        for (final x in xs) Offset(x, y(x) - t) * step,
+        for (final x in xs.reversed) Offset(x, y(x) + t) * step,
+      ], true);
+  }
 
   static List<Path> _rings(ToySpeaker pattern, double radius) {
     final rings = [for (var i = 0; i < 4; i++) Path()];
@@ -388,6 +580,40 @@ class SpeakerHoles {
               along * from - side,
             ], true);
           }
+        }
+      case ToySpeaker.rings:
+        for (var r = 1; r <= 4; r++) {
+          final t = step * 0.22;
+          ring(r)
+            ..fillType = PathFillType.evenOdd
+            ..addOval(Rect.fromCircle(
+                center: Offset.zero, radius: r * step + t))
+            ..addOval(Rect.fromCircle(
+                center: Offset.zero, radius: r * step - t));
+        }
+      case ToySpeaker.swirl:
+        for (var arm = 0; arm < 6; arm++) {
+          for (var i = 0; i < 7; i++) {
+            final d = 1.05 + i * 0.55;
+            ring(d).addOval(Rect.fromCircle(
+                center: Offset.fromDirection(
+                    math.pi * arm / 3 + d * 0.62, d * step),
+                radius: step * (0.12 + d * 0.065)));
+          }
+        }
+      case ToySpeaker.honeycomb:
+        for (var q = -3; q <= 3; q++) {
+          for (var r = -3; r <= 3; r++) {
+            if ((q + r).abs() > 3 || (q == 0 && r == 0)) continue;
+            final at = Offset(q + r / 2, r * math.sqrt(3) / 2) * 1.32;
+            ring(at.distance).addPath(_cell(step), at * step);
+          }
+        }
+      case ToySpeaker.waves:
+        for (var i = -3; i <= 3; i++) {
+          final y = i * 1.2;
+          final half = math.sqrt(4.5 * 4.5 - math.pow(y.abs() + 0.3, 2));
+          ring(i.abs() + 1).addPath(_wave(half, step), Offset(0, y * step));
         }
     }
     return rings;

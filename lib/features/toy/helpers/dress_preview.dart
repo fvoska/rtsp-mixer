@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../monitoring/models/player_state.dart';
 import '../models/channel_dress.dart';
+import 'some_emojis.dart';
 
 /// Chance behind "Surprise me", replaceable so tests can seed it.
 final dressRandomProvider = Provider<Random>((_) => Random());
@@ -64,7 +65,7 @@ int dressDifference(ChannelDress a, ChannelDress b) => [
       a.plastic != b.plastic,
       a.speaker != b.speaker,
       a.knob != b.knob,
-      (a.sticker, a.emoji, a.picture) != (b.sticker, b.emoji, b.picture),
+      (a.emoji, a.picture) != (b.emoji, b.picture),
       a.muffler != b.muffler,
     ].where((differs) => differs).length;
 
@@ -88,12 +89,14 @@ ChannelDress surpriseDress({
   };
   // Only the current plastic is left to this room: keep it.
   final keepPlastic = free.isEmpty && !taken.contains(current.plastic);
-  final stickers = ToySticker.values.where((s) => s != ToySticker.none);
+  final stickers = [for (final (_, emoji) in kSomeEmojis) emoji];
+  // A photo was made for this room. Chance does not take it away.
+  final own = current.picture != null;
 
   final parts = <ChannelDress Function(ChannelDress)>[
     (d) => d.copyWith(speaker: other(ToySpeaker.values, {current.speaker})),
     (d) => d.copyWith(knob: other(ToyKnob.values, {current.knob})),
-    (d) => d.copyWith(sticker: other(stickers, {current.sticker})),
+    if (!own) (d) => d.copyWith(emoji: other(stickers, {current.emoji})),
     (d) => d.copyWith(muffler: other(ToyMuffler.values, {current.muffler})),
   ]..shuffle(random);
   final least = keepPlastic ? 3 : 2;
@@ -111,9 +114,12 @@ ChannelDress surpriseDress({
     dress = change(dress);
   }
   if (dress == previous) {
-    dress = dress.copyWith(
-      sticker: other(stickers, {current.sticker, dress.sticker}),
-    );
+    dress = own
+        ? dress.copyWith(
+            muffler:
+                other(ToyMuffler.values, {current.muffler, dress.muffler}))
+        : dress.copyWith(
+            emoji: other(stickers, {current.emoji, dress.emoji}));
   }
   return dress;
 }

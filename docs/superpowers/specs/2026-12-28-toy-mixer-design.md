@@ -54,7 +54,11 @@ Anti-goals
 - Keys on a picture grow out of its frame, in the frame's own colour. No gap.
 - Up to four pictures are always on screen together and only the channels
   scroll. From five on a picture never gets lower than 80 dp and scrolls too.
-- The sticker can be any emoji of the system, or a photo cropped to a circle.
+- The sticker can be any emoji of the system, or a photo cropped to a circle. There are
+  no drawn stickers.
+- Eight speakers, eight faders and eight things to stuff into a muted speaker.
+  The light in the middle of a speaker has the shape of its holes, and the
+  number on a fader never lies over a detail of it.
 - A cable only leads to a picture from the room that is in it, and only where
   that is plain: the picture stands above its channel or is the only one. All
   other cables go over the edge of their channel and down its back.

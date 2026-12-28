@@ -141,6 +141,13 @@ void main() {
       ..addFont(File('assets/fonts/RobotoMono-Regular.ttf')
           .readAsBytes()
           .then(ByteData.sublistView));
+    // The system draws emojis; here that has to be brought along.
+    final emoji = File('/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf');
+    if (emoji.existsSync()) {
+      await (FontLoader('Noto Color Emoji')
+            ..addFont(emoji.readAsBytes().then(ByteData.sublistView)))
+          .load();
+    }
     await icons.load();
     await mono.load();
     Directory('docs/screenshots').createSync(recursive: true);
@@ -170,7 +177,7 @@ void main() {
         ..setDress(
             'a',
             const ChannelDress(
-                sticker: ToySticker.moon, speaker: ToySpeaker.sun))
+                emoji: '🌙', speaker: ToySpeaker.sun))
         ..setDress(
             'b',
             const ChannelDress(

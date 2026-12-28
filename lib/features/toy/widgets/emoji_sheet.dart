@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/toy_theme.dart';
+import '../helpers/some_emojis.dart';
 import '../models/channel_dress.dart';
 import 'toy_channel_art.dart';
 
@@ -59,18 +60,6 @@ class _EmojiSheet extends StatefulWidget {
 }
 
 class _EmojiSheetState extends State<_EmojiSheet> {
-  static const _some = [
-    ('Fox', '🦊'), ('Bear', '🐻'), ('Rabbit', '🐰'), ('Lion', '🦁'), //
-    ('Panda', '🐼'), ('Koala', '🐨'), ('Unicorn', '🦄'), ('Owl', '🦉'),
-    ('Dinosaur', '🦖'), ('Octopus', '🐙'), ('Whale', '🐳'), ('Turtle', '🐢'),
-    ('Dog', '🐶'), ('Cat', '🐱'), ('Bee', '🐝'), ('Butterfly', '🦋'),
-    ('Baby', '👶'), ('Girl', '👧'), ('Boy', '👦'), ('Teddy bear', '🧸'),
-    ('Rocket', '🚀'), ('Rainbow', '🌈'), ('Sun', '☀️'), ('Sleeping', '😴'),
-    ('Bed', '🛏️'), ('Sofa', '🛋️'), ('Door', '🚪'), ('House', '🏠'),
-    ('Car', '🚗'), ('Tractor', '🚜'), ('Football', '⚽'), ('Guitar', '🎸'),
-    ('Strawberry', '🍓'), ('Avocado', '🥑'), ('Cactus', '🌵'), ('Flower', '🌻'),
-  ];
-
   bool _refused = false;
 
   void _typed(String text) {
@@ -113,7 +102,7 @@ class _EmojiSheetState extends State<_EmojiSheet> {
             Wrap(
               alignment: WrapAlignment.spaceBetween,
               children: [
-                for (final (name, emoji) in _some)
+                for (final (name, emoji) in kSomeEmojis)
                   Semantics(
                     button: true,
                     label: name,

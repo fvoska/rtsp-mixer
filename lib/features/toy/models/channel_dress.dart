@@ -7,15 +7,13 @@ import '../helpers/sticker_picture.dart';
 enum ToyPlastic { tomato, sunflower, tangerine, pink, grape, sky, leaf, cream }
 
 /// The pattern of holes over the speaker.
-enum ToySpeaker { dots, slots, sun, grid }
+enum ToySpeaker { dots, slots, sun, grid, rings, swirl, honeycomb, waves }
 
 /// The cap on the fader.
-enum ToyKnob { block, ball, car, brick }
-
-enum ToySticker { none, moon, star, paw, leaf, wrench, heart }
+enum ToyKnob { block, ball, car, brick, sun, flower, star, cloud }
 
 /// What gets stuffed into the speaker while the channel is muted.
-enum ToyMuffler { sock, cork, mitten }
+enum ToyMuffler { sock, cork, mitten, pillow, hat, pacifier, teddy, duck }
 
 final _pictures = RegExp(
     // The lint does not know the Unicode properties; Dart does.
@@ -34,26 +32,34 @@ String? emojiIn(Object? text) {
   return null;
 }
 
+/// The drawn stickers there used to be, by the name they were stored under. A
+/// room that wears one gets the emoji of the same thing.
+const _formerStickers = {
+  'moon': '🌙',
+  'star': '⭐',
+  'paw': '🐾',
+  'leaf': '🍃',
+  'wrench': '🔧',
+  'heart': '❤️',
+};
+
 /// How one camera's channel looks. Remembered per camera.
 @immutable
 class ChannelDress {
   final ToyPlastic plastic;
   final ToySpeaker speaker;
   final ToyKnob knob;
-  final ToySticker sticker;
   final ToyMuffler muffler;
 
-  /// Any emoji this phone can draw, stuck on in place of [sticker].
+  /// The sticker: any emoji this phone can draw, a picture (see [cutSticker]),
+  /// or none. Never both.
   final String? emoji;
-
-  /// Or a picture of one's own; see [cutSticker].
   final String? picture;
 
   const ChannelDress({
     this.plastic = ToyPlastic.tomato,
     this.speaker = ToySpeaker.dots,
     this.knob = ToyKnob.block,
-    this.sticker = ToySticker.none,
     this.muffler = ToyMuffler.sock,
     this.emoji,
     this.picture,
@@ -81,24 +87,20 @@ class ChannelDress {
     ToyPlastic? plastic,
     ToySpeaker? speaker,
     ToyKnob? knob,
-    ToySticker? sticker,
     ToyMuffler? muffler,
     String? emoji,
     String? picture,
+    bool noSticker = false,
   }) =>
       ChannelDress(
         plastic: plastic ?? this.plastic,
         speaker: speaker ?? this.speaker,
         knob: knob ?? this.knob,
-        // There is one place for a sticker: a new one replaces the other kind.
-        sticker: sticker ??
-            (emoji == null && picture == null
-                ? this.sticker
-                : ToySticker.none),
+        // There is one place for a sticker: a new one replaces the other.
         emoji: emoji ??
-            (sticker == null && picture == null ? this.emoji : null),
+            (noSticker || picture != null ? null : this.emoji),
         picture: picture ??
-            (sticker == null && emoji == null ? this.picture : null),
+            (noSticker || emoji != null ? null : this.picture),
         muffler: muffler ?? this.muffler,
       );
 
@@ -106,7 +108,6 @@ class ChannelDress {
         'plastic': plastic.name,
         'speaker': speaker.name,
         'knob': knob.name,
-        'sticker': sticker.name,
         'muffler': muffler.name,
         'emoji': ?emoji,
         'picture': ?picture,
@@ -123,14 +124,16 @@ class ChannelDress {
       return values.first;
     }
 
+    final picture = stickerPictureIn(raw['picture']);
     return ChannelDress(
       plastic: pick(ToyPlastic.values, 'plastic'),
       speaker: pick(ToySpeaker.values, 'speaker'),
       knob: pick(ToyKnob.values, 'knob'),
-      sticker: pick(ToySticker.values, 'sticker'),
       muffler: pick(ToyMuffler.values, 'muffler'),
-      emoji: emojiIn(raw['emoji']),
-      picture: stickerPictureIn(raw['picture']),
+      emoji: picture != null
+          ? null
+          : emojiIn(raw['emoji']) ?? _formerStickers[raw['sticker']],
+      picture: picture,
     );
   }
 
@@ -140,12 +143,11 @@ class ChannelDress {
       plastic == other.plastic &&
       speaker == other.speaker &&
       knob == other.knob &&
-      sticker == other.sticker &&
       muffler == other.muffler &&
       emoji == other.emoji &&
       picture == other.picture;
 
   @override
   int get hashCode => 
-      Object.hash(plastic, speaker, knob, sticker, muffler, emoji, picture);
+      Object.hash(plastic, speaker, knob, muffler, emoji, picture);
 }

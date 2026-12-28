@@ -173,7 +173,7 @@ class _ToyFaderState extends State<ToyFader>
     final cap = g.capAt(volume);
     final label = ToyArt.capLabel(widget.knob, _standing);
     final number = Rect.fromCenter(
-      center: cap.translate(0, label.drop * g.capScale - 1),
+      center: cap + label.at * g.capScale - const Offset(0, 1),
       width: math.min(label.room, g.capWidth) * g.capScale,
       height: 32 * g.capScale,
     );

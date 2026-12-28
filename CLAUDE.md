@@ -177,7 +177,7 @@ Pages around the monitor (settings, help, logs, session details, phones) are bui
 
 ### Stickers and cables
 
-A `ChannelDress` has one place for a sticker: a drawn one, an `emoji` or a `picture`; `copyWith` with one clears the others. A picture is a 112 px JPEG as base64 inside the dress (`cutSticker`), so that it travels with copied settings; keep it small, every 480 characters are one more QR code. Open it only through `openSticker`, which refuses files that claim to be huge.
+A `ChannelDress` has one place for a sticker, an `emoji` or a `picture`; `copyWith` with one clears the other. A picture is a 112 px JPEG as base64 inside the dress (`cutSticker`), so that it travels with copied settings; keep it small, every 480 characters are one more QR code. Open it only through `openSticker`, which refuses files that claim to be huge.
 
 Cables to pictures come from `pictureWires`, which routes them clear of every other channel (`picture_wires_test.dart` checks all combinations). A channel draws only its own end; `longCable` is for channels with nothing but the display above them.
 
