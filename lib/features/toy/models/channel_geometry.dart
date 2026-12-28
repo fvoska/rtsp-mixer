@@ -122,11 +122,12 @@ class ChannelGeometry {
 
   EdgeInsets get videoGap => switch (form) {
         ChannelForm.strip => const EdgeInsets.fromLTRB(2, 5, 4, 0),
-        ChannelForm.slim when speaker == null =>
-          const EdgeInsets.fromLTRB(6, 4, 6, 4),
         ChannelForm.slim => const EdgeInsets.fromLTRB(2, 5, 4, 2),
         _ => EdgeInsets.zero,
       };
+
+  /// Whether the words in the menu can be read there. A sheet has it if not.
+  bool get menuFits => (menu.width - 2 * menuPadding) / menuColumns >= 66;
 
   double get menuPadding => form == ChannelForm.slim ? 2 : 4;
 
@@ -420,9 +421,9 @@ class ChannelGeometry {
   static ChannelGeometry _slim(
       double w, bool battery, bool menuKey, bool videoKey) {
     const h = kSlimChannelHeight, fader = 74.0;
-    // Beside the menu's key, or in the place of the speaker where that would
-    // leave no room for the name.
-    final beside = videoKey && w >= 330;
+    // A short one does without the speaker: name and fader take its place.
+    final short = w < (videoKey ? 330 : 280);
+    final left = short ? 34.0 : 98.0;
     return ChannelGeometry._(
       form: ChannelForm.slim,
       size: Size(w, h),
@@ -431,21 +432,18 @@ class ChannelGeometry {
       hasHandle: false,
       screws: const [],
       plug: const Offset(15, 52),
-      speaker: videoKey && !beside
+      speaker: short
           ? null
           : Rect.fromCircle(center: const Offset(60, 52), radius: 29),
-      text: _box(98, 5, w - (beside ? 110 : 58), 45),
+      text: _box(
+          short && battery ? 46 : left, 5, w - (videoKey ? 110 : 58), 45),
       bars: null,
       barCount: 0,
-      slot: _box(98, fader - 8, w - 62, fader + 8),
-      grip: _box(92, fader - 24, w - 56, fader + 26),
+      slot: _box(left, fader - 8, w - 62, fader + 8),
+      grip: _box(left - 6, fader - 24, w - 56, fader + 26),
       mute: Rect.fromLTWH(w - 56, 51, 56, 50),
       more: menuKey ? Rect.fromLTWH(w - 56, 3, 56, 48) : null,
-      video: !videoKey
-          ? null
-          : beside
-              ? Rect.fromLTWH(w - 106, 3, 50, 47)
-              : const Rect.fromLTRB(30, 26, 90, 78),
+      video: videoKey ? Rect.fromLTWH(w - 106, 3, 50, 47) : null,
       menu: _box(6, 3, w - 60, h - 6),
       menuColumns: 3,
       hasBattery: battery,

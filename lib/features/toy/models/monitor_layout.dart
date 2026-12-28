@@ -19,6 +19,13 @@ enum TileKind {
 /// Wider than this, a tile has room for buttons.
 const kBigTileWidth = 260.0;
 
+/// A lower picture shows nothing anyone could recognise. Rather than going
+/// below it the desk scrolls. Only what a very small screen can hold is less.
+const kMinTileHeight = 80.0;
+
+/// So many pictures are always on screen together; only channels scroll.
+const kAlwaysInSight = 4;
+
 /// Below this a standing channel has no fader left worth having.
 const kMinStandingHeight = 330.0;
 
@@ -123,7 +130,8 @@ class DeskSpacing {
 ///
 /// Pictures get the largest size at which the channels still fit. On a short
 /// screen they shrink first, then the channels lie down, then the desk
-/// scrolls.
+/// scrolls. Up to [kAlwaysInSight] pictures never do; when more of them would
+/// get lower than [kMinTileHeight], each joins its channel and both scroll.
 @immutable
 class MonitorLayout {
   final List<PictureSpot> wall;
@@ -217,9 +225,11 @@ class _Planner {
       space.isFlush ? 0 : MonitorLayout.sidePadding(Size(width, height));
   late final double inner = math.max(0, width - 2 * pad);
 
-  static const _minSlimWidth = 250.0;
+  static const _minSlimWidth = 204.0;
   static const _minStripWidth = 100.0;
-  static const _minTileHeight = 36.0;
+
+  /// Not even a few pictures are drawn below this.
+  static const _leastTile = 36.0;
 
   static double _tileHeight(double w) => (w * 9 / 16).roundToDouble();
   static double _tileWidth(double h) => (h * 16 / 9).floorToDouble();
@@ -319,23 +329,16 @@ class _Planner {
     }
 
     // Lines of small pictures. A hole at the end offers another room.
-    for (final columns in const [2, 3]) {
-      final lines = (shown.length / columns).ceil();
-      final rooms = [...shown, ..._offers(columns * lines - shown.length)];
-      final grid = _grid(rooms, columns);
-      final left = height - space.tileTop - grid.height;
-      // A row and a half still tells that there is more below.
-      if (left >= math.min(_slimDesk(n), 168)) {
-        return _phoneDesk(grid.tiles, grid.height);
-      }
-      if (columns < 3) continue;
-      final room = height - space.tileTop - _slimDesk(1);
-      final h = ((room - (lines - 1) * space.tileGap) / lines).floorToDouble();
-      if (h < _minTileHeight) continue;
-      final low = _grid(rooms, columns, maxTileHeight: h);
-      return _phoneDesk(low.tiles, low.height);
+    final lines = (shown.length / 2).ceil();
+    final grid =
+        _grid([...shown, ..._offers(2 * lines - shown.length)], 2);
+    final left = height - space.tileTop - grid.height;
+    // A row and a half still tells that there is more below.
+    if (left >= math.min(_slimDesk(n), 168)) {
+      return _phoneDesk(grid.tiles, grid.height);
     }
-    return _phoneDesk(const [], 0);
+    final wall = _fixedWall();
+    return wall == null ? _pairs(1) : _phoneDesk(wall.tiles, wall.height);
   }
 
   /// Two rooms, two pictures: each picture directly above its own slim row.
@@ -414,10 +417,14 @@ class _Planner {
       return _desk(const [], 0, [for (var i = 0; i < n; i++) spot(i)], height,
           Axis.horizontal);
     }
+    var columns = n;
+    while (columns > 1 && _share(columns, space.columnGap) < _minSlimWidth) {
+      columns--;
+    }
     return _wideStanding(gap, bottom) ??
         _wideSlim() ??
         _wideWall() ??
-        _lying(const [], 0, columns: 2);
+        _pairs(columns);
   }
 
   /// [limit] keeps a toy in proportion; flush channels take what there is.
@@ -474,29 +481,79 @@ class _Planner {
         Axis.horizontal);
   }
 
-  /// More rooms than columns: a tile per room over two columns of slim rows.
+  /// More rooms than columns: the pictures stay on screen, over two columns of
+  /// slim rows that scroll.
   MonitorLayout? _wideWall() {
-    final left = height -
-        space.tileTop -
-        math.min(_slimDesk((n / 2).ceil()), _slimDesk(2));
-    final rooms = [for (var i = 0; i < n; i++) i];
+    final wall = _fixedWall();
+    return wall == null ? null : _lying(wall.tiles, wall.height, columns: 2);
+  }
+
+  // Shared -----------------------------------------------------------------
+
+  /// The pictures as large as they get above at least one slim row. Up to
+  /// [kAlwaysInSight] of them must be seen at a glance, however small that
+  /// makes them; more than that rather scroll than get lower than
+  /// [kMinTileHeight].
+  ({List<PictureSpot> tiles, double height})? _fixedWall() {
+    final few = shown.length <= kAlwaysInSight;
+    final left = height - space.tileTop - _slimDesk(1);
     ({List<PictureSpot> tiles, double height})? best;
-    var bestTile = 0.0;
-    for (var columns = 1; columns <= n; columns++) {
-      final lines = (n / columns).ceil();
+    var bestTile = few ? _leastTile : kMinTileHeight - 1;
+    for (var columns = 1; columns <= shown.length; columns++) {
+      final lines = (shown.length / columns).ceil();
       final h = ((left - (lines - 1) * space.tileGap) / lines).floorToDouble();
-      if (h < _minTileHeight) continue;
-      final grid = _grid(rooms, columns, maxTileHeight: h);
+      if (h <= bestTile) continue;
+      // A hole at the end offers another room.
+      final holes = columns * lines - shown.length;
+      final grid = _grid([...shown, ..._offers(holes)], columns,
+          maxTileHeight: h);
       final tile = grid.tiles.first.rect.height;
       if (tile <= bestTile) continue;
       best = grid;
       bestTile = tile;
     }
-    if (best == null) return null;
-    return _lying(best.tiles, best.height, columns: 2);
+    return best;
   }
 
-  // Shared -----------------------------------------------------------------
+  /// Each picture above its own slim row, in lines of [columns], and all of it
+  /// scrolls. In a single column a room whose picture is off is only its row.
+  MonitorLayout _pairs(int columns) {
+    final gap = columns == 1 ? 0.0 : space.columnGap;
+    final column = _share(columns, gap);
+    // A picture and its row are on screen together.
+    final fits = height -
+        space.lieTop -
+        space.pairGap -
+        kSlimChannelHeight -
+        space.bottom;
+    final full = _tileHeight(column);
+    final h = math.min(
+        full, math.max(math.min(full, kMinTileHeight), fits.floorToDouble()));
+    final rooms = <RoomSpot>[];
+    var top = space.lieTop;
+    for (var line = 0; line * columns < n; line++) {
+      final from = line * columns, to = math.min(n, from + columns);
+      final bare = columns == 1 && !shown.contains(from);
+      final row = bare ? top : top + h + space.pairGap;
+      for (var i = from; i < to; i++) {
+        // A last line that is not full gives its rooms the whole width only
+        // when nothing may stay empty.
+        final (x, own) = _place(
+            i - from, space.isFlush ? to - from : columns, gap);
+        final tw = h >= full ? own : math.min(own, _tileWidth(h));
+        rooms.add(RoomSpot(
+          room: i,
+          form: ChannelForm.slim,
+          rect: Rect.fromLTWH(x, row, own, kSlimChannelHeight),
+          picture:
+              bare ? null : _tile(i, x + (own - tw) / 2, top, tw, h),
+        ));
+      }
+      top = row + kSlimChannelHeight + space.rowGap;
+    }
+    return _desk(const [], 0, rooms, top - space.rowGap + space.bottom,
+        Axis.vertical);
+  }
 
   /// Channels lying down, all of them high where that fits without scrolling
   /// and slim otherwise.

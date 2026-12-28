@@ -18,6 +18,9 @@ Iterable<(ChannelForm, Size)> _sizes() sync* {
       yield (ChannelForm.radio, Size(w, h));
     }
   }
+  for (final w in [204.0, 216.0, 249.0, 250.0]) {
+    yield (ChannelForm.slim, Size(w, kSlimChannelHeight));
+  }
   for (final w in [300.0, 336.0, 366.0, 412.0, 460.0]) {
     yield (ChannelForm.row, Size(w, kRowChannelHeight));
     yield (ChannelForm.slim, Size(w, kSlimChannelHeight));
@@ -145,6 +148,11 @@ void main() {
             isTrue,
             reason: '$why: ${g.menu}');
         expect(g.menu.overlaps(g.more!), isFalse, reason: why);
+        // Too small to have it on itself: opens a sheet.
+        if (!g.menuFits) {
+          expect(g.size.width, lessThan(270), reason: why);
+          continue;
+        }
         final rows = (5 / g.menuColumns).ceil();
         final inner = g.menu.deflate(g.menuPadding);
         expect(inner.height / rows, greaterThanOrEqualTo(44), reason: why);

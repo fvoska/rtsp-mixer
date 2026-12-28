@@ -268,9 +268,46 @@ void main() {
       expect(l.scrolls, isFalse);
     });
 
-    test('more rooms than columns: one line of tiles over two columns', () {
+    test('three pictures on a phone held sideways can be recognised', () {
+      // As on a real one: 833 wide, less the tab rail.
+      final l = _layout(const Size(718, 300), 3, pictures: {0, 1, 2});
+      expect(l.isPaired, isTrue);
+      expect(l.scrolls, isFalse);
+      for (final r in l.rooms) {
+        expect(r.picture!.rect.height, greaterThanOrEqualTo(118));
+        expect(r.picture!.rect.center.dx, r.rect.center.dx);
+      }
+    });
+
+    test('up to four pictures are on screen together, more are never tiny', () {
+      for (final size in const [
+        Size(718, 300), Size(844, 337), Size(560, 283), //
+        Size(390, 672), Size(390, 500), Size(320, 460), Size(1188, 694),
+      ]) {
+        for (var n = 1; n <= 7; n++) {
+          for (var on = 1; on <= n; on++) {
+            final l = _layout(size, n, pictures: _first(on));
+            final why = '$size, $on of $n rooms';
+            final tiles = [
+              for (final t in [...l.wall, for (final r in l.rooms) ?r.picture])
+                if (t.kind == TileKind.picture) t,
+            ];
+            expect(tiles, hasLength(on), reason: why);
+            for (final t in tiles) {
+              expect(t.rect.height, greaterThanOrEqualTo(on <= 4 ? 60 : 80),
+                  reason: why);
+              if (on > 4 || l.wall.contains(t)) continue;
+              expect(t.rect.bottom + l.desk.top, lessThanOrEqualTo(size.height),
+                  reason: why);
+            }
+          }
+        }
+      }
+    });
+
+    test('more rooms than columns: only the pictures, over two columns', () {
       final l = _layout(_sideways, 5, pictures: {0, 1});
-      expect(l.wall, hasLength(5));
+      expect(l.wall, hasLength(2));
       expect(l.wall.map((t) => t.rect.top).toSet(), hasLength(1));
       expect(l.rooms[0].rect.top, l.rooms[1].rect.top);
     });
@@ -374,7 +411,7 @@ void _check(Size size, int n, Set<int> pictures, Set<int> noCamera) {
     switch (r.form) {
       case ChannelForm.slim:
         expect(r.rect.height, 104, reason: why);
-        expect(r.rect.width, greaterThanOrEqualTo(250), reason: why);
+        expect(r.rect.width, greaterThanOrEqualTo(204), reason: why);
       case ChannelForm.row:
         expect(r.rect.height, 156, reason: why);
         expect(r.rect.width, greaterThanOrEqualTo(250), reason: why);

@@ -258,6 +258,41 @@ class _ToyChannelState extends State<ToyChannel>
     return Size(width, height);
   }
 
+  /// The menu of a channel that is too small to have it on itself.
+  void _openSheet(String name) => showModalBottomSheet<void>(
+        context: context,
+        useRootNavigator: true,
+        isScrollControlled: true,
+        useSafeArea: true,
+        showDragHandle: true,
+        constraints: const BoxConstraints(maxWidth: 560),
+        builder: (sheet) => SafeArea(
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child:
+                      Text(name, style: Theme.of(sheet).textTheme.titleLarge),
+                ),
+                for (final item in _menuItems())
+                  ListTile(
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+                    title: Text(item.label),
+                    onTap: () {
+                      Navigator.of(sheet).pop();
+                      item.onTap();
+                    },
+                  ),
+                const SizedBox(height: 12),
+              ],
+            ),
+          ),
+        ),
+      );
+
   static Widget _fixed(Widget body) => body;
 
   Widget _parts(
@@ -388,7 +423,9 @@ class _ToyChannelState extends State<ToyChannel>
             rect: more,
             child: ToyChannelKey(
               label: 'More options for $name',
-              onTap: () => setState(() => _open = !_open),
+              onTap: () => g.menuFits
+                  ? setState(() => _open = !_open)
+                  : _openSheet(name),
               expanded: _open,
               color: palette.dark,
               ink: palette.keyInk,

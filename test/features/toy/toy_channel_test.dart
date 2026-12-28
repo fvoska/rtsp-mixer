@@ -549,6 +549,21 @@ void main() {
       }
     });
 
+    testWidgets('a channel too small for its menu opens a sheet',
+        (tester) async {
+      final desk = _Desk(_cam());
+      await _pump(tester, desk,
+          form: ChannelForm.slim, size: const Size(216, 104));
+      await tester.tap(find.bySemanticsLabel('More options for Nursery'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(find.widgetWithText(ListTile, 'Details'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(desk.calls, ['details']);
+      expect(find.byType(ListTile), findsNothing);
+    });
+
     testWidgets('a room without camera or choice of quality offers neither',
         (tester) async {
       await _pump(tester, _Desk(_cam()), video: false, quality: false);
