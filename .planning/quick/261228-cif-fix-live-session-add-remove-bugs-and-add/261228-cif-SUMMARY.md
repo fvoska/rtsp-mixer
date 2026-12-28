@@ -6,7 +6,7 @@ tags: [live-session, level-meter, notifications, camera-picker]
 status: complete
 completed: 2026-12-28
 commits: 3
-tests: 709 -> 744
+tests: 708 -> 744
 ---
 
 # Quick Task 261228-cif: live add/remove fixes and camera picker ordering
