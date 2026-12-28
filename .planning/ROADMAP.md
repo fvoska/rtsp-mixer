@@ -16,7 +16,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 2: RTSP Audio Streaming** - Extract audio-only from two RTSP streams simultaneously with per-camera volume control and monitoring UI (completed 2026-04-03)
 - [ ] **Phase 3: Android Background Operation** - Run as foreground service on physical Android device with screen off overnight
 - [ ] **Phase 4: Reliability + Overnight Monitoring** - Auto-reconnect on stream drops, connection status UI, watchdog, and overnight health summary
-- [ ] **Phase 5: Toy mixer redesign** - Playful and Plain looks: toy mixing desk monitor, several pictures at once, per-camera dress-up, onboarding, icon and splash per look
+- [x] **Phase 5: Toy mixer redesign** - Playful and Plain looks: toy mixing desk monitor, several pictures at once, per-camera dress-up, onboarding, icon and splash per look
 
 ## Phase Details
 
@@ -90,10 +90,10 @@ Plans:
 **Plans:** 4 plans
 
 Plans:
-- [ ] 05-01-PLAN.md -- Look setting, toy theme, channels, monitor layouts, pictures, full screen, dress-up
-- [ ] 05-02 -- Plain channels and monitor
-- [ ] 05-03 -- Onboarding, camera picker, sessions, navigation
-- [ ] 05-04 -- App icon and splash per look
+- [x] 05-01-PLAN.md -- Look setting, toy theme, channels, monitor layouts, pictures, full screen, dress-up
+- [x] 05-02 -- Plain channels and monitor
+- [x] 05-03 -- Onboarding, camera picker, sessions, navigation
+- [x] 05-04 -- App icon and splash per look
 
 ## Progress
 
@@ -106,3 +106,4 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4
 | 2. RTSP Audio Streaming | 2/2 | Complete | 2026-04-03 |
 | 3. Android Background Operation | 0/2 | Not started | - |
 | 4. Reliability + Overnight Monitoring | 0/5 | Not started | - |
+| 5. Toy mixer redesign | 4/4 | Built, phone check open | 2026-12-28 |

@@ -4,8 +4,8 @@ milestone: v1.0
 milestone_name: milestone
 status: executing
 stopped_at: Phase 4 UI-SPEC approved
-last_updated: "2026-04-24T10:25:55.850Z"
-last_activity: 2026-09-20 -- Quick task 260920-bat (host phone battery on the monitor)
+last_updated: "2026-12-28T14:00:00.000Z"
+last_activity: 2026-12-28 -- Phase 5 built and reviewed, phone check open
 progress:
   total_phases: 4
   completed_phases: 3
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-04-01)
 Phase: 04 (reliability-overnight-monitoring) — EXECUTING
 Plan: 1 of 5
 Status: Executing Phase 04
-Last activity: 2026-09-27 -- Completed quick task 260927-qqp (PCM level tap on Windows via named pipe)
+Last activity: 2026-12-28 -- Phase 05 (toy-mixer) built and reviewed; the checks on a real phone in 05-SUMMARY.md are open
 
 Progress: [█████░░░░░] 50%
 

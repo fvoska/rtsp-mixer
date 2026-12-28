@@ -171,9 +171,13 @@ Always build the picture with `cameraVideo()`: media_kit's `Video` pauses its pl
 
 Two looks over one app: `AppLook.toy` ("Playful", a toy mixing desk) and `AppLook.plain`. Design: `docs/superpowers/specs/2026-12-28-toy-mixer-design.md`. States and wording come from `ChannelMood`, layouts from `MonitorLayout`, both shared by the looks; a channel only gets state and `RoomActions` and never touches a provider or player. Grey plastic means lost, masking tape means muted, a yellow display means attention: use them for nothing else. Idle motion stays at or below 10 frames a second and stops with reduced motion, battery saver and a hidden screen.
 
+### Starting, stopping, restarting
+
+Everything that opens or closes players goes through `AudioPlayerNotifier._runLifecycle`. Code outside it uses `SessionStarter` to start and stop, never `startMonitoring` or `stopMonitoringAndCleanup` directly. Two of these steps at once leave a player nobody owns, which keeps sounding after Stop. Every surface that names the state of a session uses `sessionStatusOf`/`monitorTitle`; a connected room that sends no sound is `SessionStatus.silent`, not healthy.
+
 ### Media keys and lost audio devices
 
-A car or a pair of headphones sends "pause" or "stop" as it switches off, and audio_service delivers it like a key someone pressed. `OutputGuard` (`lib/features/monitoring/services/output_guard.dart`) tells the two apart by the device leaving within 10 s of the key, before or after; `AppSettings.outputLoss` then decides. A lost device must never end monitoring. The notification's own Stop is a custom action (`MonitoringAudioHandler.stopAction`) so that it is never mistaken for a device's stop key.
+A car or a pair of headphones sends "pause" or "stop" as it switches off, and audio_service delivers it like a key someone pressed. `OutputGuard` (`lib/features/monitoring/services/output_guard.dart`) tells the two apart by the device leaving within 10 s of the key, before or after (and ignores the "play" many cars press as they connect, which Android reports as the same key); `AppSettings.outputLoss` then decides. A lost device must never end monitoring. The notification's own Stop is a custom action (`MonitoringAudioHandler.stopAction`) so that it is never mistaken for a device's stop key.
 
 ### Authentication
 

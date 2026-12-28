@@ -32,6 +32,15 @@ Your ears, your mix.
 - More than two cameras allowed (with a gentle performance warning when you go higher).
 - **Quick-add** a camera to a session that's already running, without interrupting the streams you're already listening to.
 
+## Two looks
+
+One app, two faces, switchable during setup and in Settings.
+
+- **Playful** — the live monitor is a toy mixing desk. Every room is a plastic channel you can dress up: colour, cap, speaker, stickers. Muted rooms are taped over, lost rooms turn grey with a loose cable.
+- **Plain** — the same controls and layouts as charts and faders, and nothing that moves by itself.
+- **Any number of rooms** — one room fills the screen, more share it, and several video previews can be on at once.
+- **App icon and splash follow the look** (Android, can be turned off).
+
 ## Audio-first by design
 
 - **Headphones or the car switch off? Your choice** — the rooms go on playing from the phone, or go quiet. Monitoring itself never stops because a Bluetooth device left (Android).
@@ -53,8 +62,10 @@ The whole point: you fall asleep trusting it's still listening.
 
 - **Foreground service** with a persistent notification so Android won't kill the app while you sleep.
 - **Lock-screen media controls** and a **wakelock** to keep the CPU alive through the night.
+- **Six-step setup** that ends with a sound check, so you hear every room before you rely on it.
 - Guided **battery-optimization** and **notification permission** prompts to get past OEM power management.
 - **Auto-resume** monitoring after an app or device restart.
+- **Tells you when Android ended the app** — a loud alert instead of a notification that still says "Listening".
 
 ## Health & observability
 
