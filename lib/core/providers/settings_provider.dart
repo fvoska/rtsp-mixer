@@ -1,9 +1,11 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart' show ThemeMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/auth/providers/auth_provider.dart';
+import '../../features/cameras/models/camera_sort.dart';
 import '../logging/app_logger.dart';
 
 /// Persisted as a stable string rather than the enum index: reordering
@@ -25,6 +27,10 @@ ThemeMode _themeModeFromName(Object? raw) {
   }
   return ThemeMode.system;
 }
+
+/// Tolerant list decode: anything that is not a list of strings is skipped.
+List<String> _stringList(Object? raw) =>
+    raw is List ? raw.whereType<String>().toList() : const [];
 
 /// Tolerant bool decode: anything that is not a real `true` reads as false.
 bool _boolOrFalse(Object? raw) => raw is bool && raw;
@@ -133,6 +139,16 @@ class AppSettings {
   /// metadata work that feeds the on-screen meter and debug panel is cut.
   final bool batterySaverMode;
 
+  /// Order of the camera selection list.
+  final CameraSort cameraSort;
+
+  /// Window, in days, that [CameraSort.mostUsed] counts sessions over.
+  final int cameraSortDays;
+
+  /// Camera ids in the user's own order ([CameraSort.custom]). Empty until
+  /// they drag something; cameras missing from it go last.
+  final List<String> cameraOrder;
+
   const AppSettings({
     this.useRtsp = false,
     this.audioBufferSeconds = 0.5,
@@ -142,6 +158,9 @@ class AppSettings {
     this.themeMode = ThemeMode.system,
     this.oledDark = false,
     this.batterySaverMode = false,
+    this.cameraSort = CameraSort.custom,
+    this.cameraSortDays = kDefaultCameraSortDays,
+    this.cameraOrder = const [],
   });
 
   AppSettings copyWith({
@@ -153,6 +172,9 @@ class AppSettings {
     ThemeMode? themeMode,
     bool? oledDark,
     bool? batterySaverMode,
+    CameraSort? cameraSort,
+    int? cameraSortDays,
+    List<String>? cameraOrder,
   }) =>
       AppSettings(
         useRtsp: useRtsp ?? this.useRtsp,
@@ -164,6 +186,9 @@ class AppSettings {
         themeMode: themeMode ?? this.themeMode,
         oledDark: oledDark ?? this.oledDark,
         batterySaverMode: batterySaverMode ?? this.batterySaverMode,
+        cameraSort: cameraSort ?? this.cameraSort,
+        cameraSortDays: cameraSortDays ?? this.cameraSortDays,
+        cameraOrder: cameraOrder ?? this.cameraOrder,
       );
 
   @override
@@ -177,7 +202,10 @@ class AppSettings {
           levelThreshold == other.levelThreshold &&
           themeMode == other.themeMode &&
           oledDark == other.oledDark &&
-          batterySaverMode == other.batterySaverMode;
+          batterySaverMode == other.batterySaverMode &&
+          cameraSort == other.cameraSort &&
+          cameraSortDays == other.cameraSortDays &&
+          listEquals(cameraOrder, other.cameraOrder);
 
   @override
   int get hashCode => Object.hash(
@@ -189,6 +217,9 @@ class AppSettings {
         themeMode,
         oledDark,
         batterySaverMode,
+        cameraSort,
+        cameraSortDays,
+        Object.hashAll(cameraOrder),
       );
 
   Map<String, dynamic> toJson() => {
@@ -200,6 +231,9 @@ class AppSettings {
         'themeMode': _themeModeToName(themeMode),
         'oledDark': oledDark,
         'batterySaverMode': batterySaverMode,
+        'cameraSort': cameraSortToName(cameraSort),
+        'cameraSortDays': cameraSortDays,
+        'cameraOrder': cameraOrder,
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> json) => AppSettings(
@@ -221,6 +255,14 @@ class AppSettings {
         // that — so one wrong-typed field would silently reset every setting.
         oledDark: _boolOrFalse(json['oledDark']),
         batterySaverMode: _boolOrFalse(json['batterySaverMode']),
+        cameraSort: cameraSortFromName(json['cameraSort']),
+        cameraSortDays: _clampedDouble(
+          json['cameraSortDays'],
+          kDefaultCameraSortDays.toDouble(),
+          1,
+          kMaxCameraSortDays.toDouble(),
+        ).round(),
+        cameraOrder: _stringList(json['cameraOrder']),
       );
 }
 
@@ -297,6 +339,25 @@ class SettingsNotifier extends Notifier<AppSettings> {
   void setLevelThreshold(double value) {
     state = state.copyWith(levelThreshold: value);
     appLog('SETTINGS', 'Level threshold: $value');
+    _save();
+  }
+
+  void setCameraSort(CameraSort value) {
+    state = state.copyWith(cameraSort: value);
+    appLog('SETTINGS', 'Camera sort: ${cameraSortToName(value)}');
+    _save();
+  }
+
+  void setCameraSortDays(int value) {
+    final days = value.clamp(1, kMaxCameraSortDays);
+    state = state.copyWith(cameraSortDays: days);
+    appLog('SETTINGS', 'Camera sort window: $days days');
+    _save();
+  }
+
+  void setCameraOrder(List<String> ids) {
+    state = state.copyWith(cameraOrder: List.unmodifiable(ids));
+    appLog('SETTINGS', 'Camera order: ${ids.length} cameras');
     _save();
   }
 

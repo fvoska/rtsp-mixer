@@ -1,0 +1,106 @@
+import '../../monitoring/models/session.dart';
+import '../models/camera_sort.dart';
+import '../models/protect_camera.dart';
+
+/// How much each camera was listened to, by camera id. Derived from the
+/// session history the app already keeps, so it covers nights from before
+/// this feature existed.
+class CameraUsage {
+  const CameraUsage({this.lastUsed = const {}, this.sessions = const {}});
+
+  /// End of the latest session the camera was in; now, if it still is.
+  final Map<String, DateTime> lastUsed;
+
+  /// Sessions within the counting window.
+  final Map<String, int> sessions;
+}
+
+/// Summarise [history] (running session included). A session counts towards
+/// [CameraUsage.sessions] when any part of it falls in the last [days] days.
+CameraUsage cameraUsage(
+  Iterable<Session> history, {
+  required DateTime now,
+  required int days,
+}) {
+  final windowStart = now.subtract(Duration(days: days));
+  final lastUsed = <String, DateTime>{};
+  final sessions = <String, int>{};
+  for (final session in history) {
+    final end = session.endedAt ?? now;
+    for (final id in session.cameras.map((c) => c.id).toSet()) {
+      final known = lastUsed[id];
+      if (known == null || end.isAfter(known)) lastUsed[id] = end;
+      if (end.isAfter(windowStart)) sessions[id] = (sessions[id] ?? 0) + 1;
+    }
+  }
+  return CameraUsage(lastUsed: lastUsed, sessions: sessions);
+}
+
+/// [cameras] in the chosen order. Ties, and cameras the order says nothing
+/// about (never used, never dragged), keep their place in the incoming list.
+List<ProtectCamera> orderCameras(
+  List<ProtectCamera> cameras, {
+  required CameraSort sort,
+  List<String> customOrder = const [],
+  CameraUsage usage = const CameraUsage(),
+}) {
+  int byRecency(ProtectCamera a, ProtectCamera b) {
+    final x = usage.lastUsed[a.id], y = usage.lastUsed[b.id];
+    if (x == null || y == null) return x == y ? 0 : (x == null ? 1 : -1);
+    return y.compareTo(x);
+  }
+
+  int rank(ProtectCamera c) {
+    final i = customOrder.indexOf(c.id);
+    return i < 0 ? customOrder.length : i;
+  }
+
+  final int Function(ProtectCamera, ProtectCamera) compare = switch (sort) {
+    CameraSort.custom => (a, b) => rank(a).compareTo(rank(b)),
+    CameraSort.alphabetical => (a, b) => _compareNames(a.name, b.name),
+    CameraSort.recentlyUsed => byRecency,
+    CameraSort.mostUsed => (a, b) {
+        final byCount =
+            (usage.sessions[b.id] ?? 0).compareTo(usage.sessions[a.id] ?? 0);
+        return byCount != 0 ? byCount : byRecency(a, b);
+      },
+  };
+
+  // List.sort is not stable; the original index settles ties.
+  final indexed = cameras.indexed.toList()
+    ..sort((a, b) {
+      final c = compare(a.$2, b.$2);
+      return c != 0 ? c : a.$1.compareTo(b.$1);
+    });
+  return [for (final (_, camera) in indexed) camera];
+}
+
+/// The order to save after the camera at [from] in [shown] was dropped at
+/// [to]. Ids in [saved] that are not on screen right now (console offline, for
+/// one) are kept at the end instead of being forgotten.
+List<String> reorderedIds(
+  List<String> shown, {
+  required int from,
+  required int to,
+  List<String> saved = const [],
+}) {
+  final ids = [...shown];
+  ids.insert(to, ids.removeAt(from));
+  return [...ids, ...saved.where((id) => !shown.contains(id))];
+}
+
+final _chunks = RegExp(r'\d+|\D+');
+
+/// Case-insensitive, with digits compared as numbers ("Room 2" before
+/// "Room 10"). Unnamed cameras go last.
+int _compareNames(String? a, String? b) {
+  if (a == null || b == null) return a == b ? 0 : (a == null ? 1 : -1);
+  final x = _chunks.allMatches(a.toLowerCase()).map((m) => m[0]!).toList();
+  final y = _chunks.allMatches(b.toLowerCase()).map((m) => m[0]!).toList();
+  for (var i = 0; i < x.length && i < y.length; i++) {
+    final m = BigInt.tryParse(x[i]), n = BigInt.tryParse(y[i]);
+    final c = m != null && n != null ? m.compareTo(n) : x[i].compareTo(y[i]);
+    if (c != 0) return c;
+  }
+  return x.length.compareTo(y.length);
+}

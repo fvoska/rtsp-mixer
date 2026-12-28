@@ -81,6 +81,7 @@ See sound without turning the volume up.
 
 ## Persistence & UX
 
+- **Sort the camera list your way** — drag it into your own order, or sort A to Z, by recently used, or by most used in the last 7 days (3 to 90).
 - **Volume and mute persisted** across restarts.
 - **Cached cameras** for instant startup, refreshed in the background.
 - Credentials stored in **platform secure storage** (with an in-memory fallback).

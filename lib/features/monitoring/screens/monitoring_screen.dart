@@ -15,8 +15,12 @@ import '../../../core/theme/app_typography.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/status_colors.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../cameras/helpers/camera_ordering.dart';
+import '../../cameras/models/camera_sort.dart';
 import '../../cameras/models/protect_camera.dart';
 import '../../cameras/providers/camera_provider.dart';
+import '../../cameras/providers/ordered_cameras_provider.dart';
+import '../../cameras/widgets/camera_sort_sheet.dart';
 import '../../cameras/widgets/camera_source_badge.dart';
 import '../../peer/helpers/peer_urls.dart';
 import '../helpers/session_status.dart';
@@ -390,8 +394,8 @@ class _LiveMonitoringView extends ConsumerWidget {
         // add the chosen one to the LIVE session (never restarts the others).
         void openAddPicker() {
           final cameraState = ref.read(cameraNotifierProvider).value;
-          final all = cameraState?.cameras ?? const <ProtectCamera>[];
-          final addable = addableCameras(all, state.cameras);
+          final addable =
+              addableCameras(ref.read(orderedCamerasProvider), state.cameras);
           showModalBottomSheet<void>(
             context: context,
             builder: (sheetContext) => _AddCameraSheet(
@@ -947,6 +951,9 @@ class _IdleCameraPicker extends ConsumerWidget {
     final isManualMode =
         ref.watch(authNotifierProvider).value?.isManualMode ?? false;
     final canRefresh = !isManualMode;
+    final cameras = ref.watch(orderedCamerasProvider);
+    final (sort, sortDays) = ref.watch(
+        settingsProvider.select((s) => (s.cameraSort, s.cameraSortDays)));
 
     void refresh() {
       final host = ref.read(authNotifierProvider).value?.host;
@@ -1022,11 +1029,29 @@ class _IdleCameraPicker extends ConsumerWidget {
               child: Row(
                 children: [
                   Expanded(
-                    child: Text(
-                      'Choose cameras to monitor',
-                      style: theme.textTheme.bodyLarge,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Choose cameras to monitor',
+                          style: theme.textTheme.bodyLarge,
+                        ),
+                        if (cameras.length > 1)
+                          Text(
+                            cameraSortLabel(sort, sortDays),
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                      ],
                     ),
                   ),
+                  if (cameras.length > 1)
+                    IconButton(
+                      icon: const Icon(Icons.sort),
+                      tooltip: 'Sort cameras',
+                      onPressed: () => showCameraSortSheet(context),
+                    ),
                   PopupMenuButton<_AddCameraKind>(
                     icon: const Icon(Icons.add),
                     tooltip: 'Add camera',
@@ -1068,59 +1093,61 @@ class _IdleCameraPicker extends ConsumerWidget {
                 builder: (context, constraints) {
                   final isWide =
                       constraints.maxWidth >= _kWideLayoutBreakpoint;
-                  if (!isWide) {
-                    return ListView.builder(
-                      itemCount: state.cameras.length,
-                      itemBuilder: (_, i) {
-                        final cam = state.cameras[i];
-                        final selected = state.selectedIds.contains(cam.id);
-                        return CheckboxListTile(
-                          value: selected,
-                          onChanged: (_) => ref
-                              .read(cameraNotifierProvider.notifier)
-                              .toggleCamera(cam.id),
-                          title: Row(
+                  if (sort == CameraSort.custom && cameras.length > 1) {
+                    // Dragging needs a single column, so the wide layout
+                    // shows a list too while the order is the user's own.
+                    return Align(
+                      alignment: Alignment.topCenter,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 640),
+                        child: ReorderableListView.builder(
+                          buildDefaultDragHandles: false,
+                          itemCount: cameras.length,
+                          onReorderItem: (from, to) => ref
+                              .read(settingsProvider.notifier)
+                              .setCameraOrder(reorderedIds(
+                                [for (final c in cameras) c.id],
+                                from: from,
+                                to: to,
+                                saved: ref.read(settingsProvider).cameraOrder,
+                              )),
+                          itemBuilder: (_, i) => Row(
+                            key: ValueKey(cameras[i].id),
                             children: [
-                              Flexible(
-                                child: Text(
-                                  cam.name ?? 'Unnamed Camera',
-                                  overflow: TextOverflow.ellipsis,
+                              ReorderableDragStartListener(
+                                index: i,
+                                child: SizedBox.square(
+                                  dimension: Touch.target,
+                                  child: Icon(
+                                    Icons.drag_indicator,
+                                    semanticLabel:
+                                        'Move ${cameras[i].name ?? 'camera'}',
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
                                 ),
                               ),
-                              if (state.hasMixedSources) ...[
-                                const SizedBox(width: Spacing.sm),
-                                CameraSourceBadge(source: cam.source),
-                              ],
+                              Expanded(
+                                child: _CameraPickerRow(
+                                  camera: cameras[i],
+                                  selected:
+                                      state.selectedIds.contains(cameras[i].id),
+                                  showSource: state.hasMixedSources,
+                                ),
+                              ),
                             ],
                           ),
-                          subtitle: Text(
-                            _cameraSubtitle(cam),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          secondary: cam.isLocallyManaged
-                              ? IconButton(
-                                  icon: Icon(
-                                    Icons.delete_outline,
-                                    color: theme.colorScheme.error,
-                                  ),
-                                  tooltip: 'Remove camera',
-                                  onPressed: () => ref
-                                      .read(cameraNotifierProvider.notifier)
-                                      .removeLocalCamera(cam.id),
-                                )
-                              : Container(
-                                  width: 8,
-                                  height: 8,
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    color: cam.isConnected
-                                        ? context.statusColors.live
-                                        : context.statusColors.offline,
-                                  ),
-                                ),
-                        );
-                      },
+                        ),
+                      ),
+                    );
+                  }
+                  if (!isWide) {
+                    return ListView.builder(
+                      itemCount: cameras.length,
+                      itemBuilder: (_, i) => _CameraPickerRow(
+                        camera: cameras[i],
+                        selected: state.selectedIds.contains(cameras[i].id),
+                        showSource: state.hasMixedSources,
+                      ),
                     );
                   }
                   final available = constraints.maxWidth - Spacing.lg * 2;
@@ -1137,7 +1164,7 @@ class _IdleCameraPicker extends ConsumerWidget {
                       spacing: Spacing.md,
                       runSpacing: Spacing.md,
                       children: [
-                        for (final cam in state.cameras)
+                        for (final cam in cameras)
                           SizedBox(
                             width: grid.itemWidth,
                             child: _CameraPickerTile(
@@ -1204,6 +1231,66 @@ class _IdleCameraPicker extends ConsumerWidget {
           ],
         );
       },
+    );
+  }
+}
+
+/// One checkable row of the idle picker's list.
+class _CameraPickerRow extends ConsumerWidget {
+  const _CameraPickerRow({
+    required this.camera,
+    required this.selected,
+    required this.showSource,
+  });
+
+  final ProtectCamera camera;
+  final bool selected;
+  final bool showSource;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final notifier = ref.read(cameraNotifierProvider.notifier);
+    return CheckboxListTile(
+      value: selected,
+      onChanged: (_) => notifier.toggleCamera(camera.id),
+      title: Row(
+        children: [
+          Flexible(
+            child: Text(
+              camera.name ?? 'Unnamed Camera',
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          if (showSource) ...[
+            const SizedBox(width: Spacing.sm),
+            CameraSourceBadge(source: camera.source),
+          ],
+        ],
+      ),
+      subtitle: Text(
+        _cameraSubtitle(camera),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      secondary: camera.isLocallyManaged
+          ? IconButton(
+              icon: Icon(
+                Icons.delete_outline,
+                color: Theme.of(context).colorScheme.error,
+              ),
+              tooltip: 'Remove camera',
+              onPressed: () => notifier.removeLocalCamera(camera.id),
+            )
+          : Container(
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: camera.isConnected
+                    ? context.statusColors.live
+                    : context.statusColors.offline,
+              ),
+            ),
     );
   }
 }
