@@ -163,7 +163,13 @@ A live stream's demuxer packet cache can only grow: mpv reads as fast as the net
 
 ### Video preview gestures
 
-`ZoomablePicture` (`lib/features/monitoring/widgets/zoomable_picture.dart`) replaces `InteractiveViewer`, which loses to the page around it: `Scrollable` claims a vertical drag after 18 px (a scale needs 36), and while it moves it ignores new pointers on its content, so the second finger of a pinch never arrives. Hence the pinch follows raw touches through a global pointer route and holds the page; one finger pans only while the picture is zoomed and not at that edge. The view is stored as a scale plus a centre in fractions of the picture (`VideoView`), per camera id, under the storage key `video_views`. Never store pixels: the frame size differs between phone, tablet and orientation.
+`ZoomSurface` (`lib/features/monitoring/widgets/zoom_surface.dart`; used by `ZoomablePicture` on a card and by `ToyPictureScreen` in full screen) replaces `InteractiveViewer`, which loses to the page around it: `Scrollable` claims a vertical drag after 18 px (a scale needs 36), and while it moves it ignores new pointers on its content, so the second finger of a pinch never arrives. Hence the pinch follows raw touches through a global pointer route and holds the page; one finger pans only while the picture is zoomed and not at that edge. The view is stored as a scale plus a centre in fractions of the picture (`VideoView`), per camera id, under the storage key `video_views`. Never store pixels: the frame size differs between phone, tablet and orientation.
+
+Always build the picture with `cameraVideo()`: media_kit's `Video` pauses its player when the app goes to the background (and never resumes it), and that player is also the sound of the room.
+
+### Looks
+
+Two looks over one app: `AppLook.toy` ("Playful", a toy mixing desk) and `AppLook.plain`. Design: `docs/superpowers/specs/2026-12-28-toy-mixer-design.md`. States and wording come from `ChannelMood`, layouts from `MonitorLayout`, both shared by the looks; a channel only gets state and `RoomActions` and never touches a provider or player. Grey plastic means lost, masking tape means muted, a yellow display means attention: use them for nothing else. Idle motion stays at or below 10 frames a second and stops with reduced motion, battery saver and a hidden screen.
 
 ### Authentication
 

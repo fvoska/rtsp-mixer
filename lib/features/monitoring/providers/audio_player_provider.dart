@@ -915,6 +915,17 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
         connectionStatus: CameraConnectionStatus.error,
         errorMessage: e.toString(),
       );
+      // The switch-off above was never reached, and a reconnect restores
+      // whatever it finds: without this the room would decode video nobody
+      // sees for the rest of the night.
+      if (!videoPreview) {
+        try {
+          final failed = _players[camera.id]?.platform;
+          if (failed is NativePlayer) await failed.setProperty('vid', 'no');
+        } catch (vidErr) {
+          appLog('AUDIO', '$cameraName: vid=no after failed open: $vidErr');
+        }
+      }
       // WR-01 fix: a failed initial open leaves the camera in `error` with
       // no supervisor or alert ownership. Hand off to both so D-04's 5-min
       // alert can fire and the supervisor's retry loop takes over.

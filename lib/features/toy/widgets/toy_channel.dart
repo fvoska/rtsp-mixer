@@ -1,13 +1,28 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../monitoring/models/player_state.dart';
 import '../models/channel_contract.dart';
 import '../models/channel_dress.dart';
+import '../models/channel_geometry.dart';
+import '../models/channel_mood.dart';
+import '../models/channel_palette.dart';
+import 'toy_channel_art.dart';
+import 'toy_channel_key.dart';
+import 'toy_channel_label.dart';
+import 'toy_channel_menu.dart';
+import 'toy_channel_motion.dart';
+import 'toy_channel_painter.dart';
+import 'toy_channel_tape.dart';
+import 'toy_fader.dart';
 
 /// One room of the toy mixing desk. Fills the size it is given.
 ///
-/// STUB: replaced by the channel agent. The constructor is the contract.
-class ToyChannel extends StatelessWidget {
+/// Shows what [ChannelMood] says about [camera] and hands every wish to
+/// [actions]; it never touches a stream itself. The plug's cable reaches about
+/// 20 dp out of the channel: above a standing one, left of a lying one.
+class ToyChannel extends StatefulWidget {
   const ToyChannel({
     super.key,
     required this.camera,
@@ -17,6 +32,8 @@ class ToyChannel extends StatelessWidget {
     this.levelThreshold = 0.25,
     this.batterySaver = false,
     this.pictureOn = false,
+    this.showSpeaker = true,
+    this.showMenu = true,
   });
 
   final CameraAudioState camera;
@@ -30,6 +47,368 @@ class ToyChannel extends StatelessWidget {
   /// so the fader keeps its length, and the menu says "Hide video".
   final bool pictureOn;
 
+  /// False leaves out the speaker of a standing channel although its own
+  /// picture is off, so neighbours of a picture keep faders of one length.
+  final bool showSpeaker;
+
+  /// False leaves out the more key and its menu, for a channel that is only
+  /// being looked at.
+  final bool showMenu;
+
   @override
-  Widget build(BuildContext context) => Text(camera.cameraName);
+  State<ToyChannel> createState() => _ToyChannelState();
+}
+
+class _ToyChannelState extends State<ToyChannel>
+    with TickerProviderStateMixin, WidgetsBindingObserver {
+  late final ChannelMotion _motion;
+  SpeakerHoles? _holes;
+  bool _open = false;
+  bool _visible = true;
+
+  /// Layout of the last build, kept while nothing it depends on changed:
+  /// the level changes four times a second, the words hardly ever.
+  Object? _planKey;
+  late ChannelGeometry _geometry;
+  late ChannelLabelPlan _plan;
+
+  @override
+  void initState() {
+    super.initState();
+    _motion = ChannelMotion(this);
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didUpdateWidget(ToyChannel old) {
+    super.didUpdateWidget(old);
+    if (old.camera.cameraId != widget.camera.cameraId || !widget.showMenu) {
+      _open = false;
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final visible = state != AppLifecycleState.hidden &&
+        state != AppLifecycleState.paused;
+    if (mounted && visible != _visible) setState(() => _visible = visible);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _motion.dispose();
+    super.dispose();
+  }
+
+  void _measure(Size size, String name, ChannelMood mood, TextScaler scaler) {
+    final battery = mood.lowBattery != null;
+    final key = (
+      widget.form,
+      size,
+      widget.pictureOn,
+      widget.showSpeaker,
+      widget.showMenu,
+      battery,
+      name,
+      mood.words,
+      mood.isAlarm,
+      scaler,
+    );
+    if (key == _planKey) return;
+    ChannelGeometry layOut([double textHeight = 0]) => ChannelGeometry.of(
+          widget.form,
+          size,
+          speaker: widget.showSpeaker && !widget.pictureOn,
+          battery: battery,
+          textHeight: textHeight,
+          menuKey: widget.showMenu,
+        );
+    var geometry = layOut();
+    ChannelLabelPlan fit([int? nameLines]) => ChannelLabelPlan.fit(
+          geometry,
+          name: name,
+          mood: mood,
+          scaler: scaler,
+          nameLines: nameLines,
+        );
+    var plan = fit();
+    if (plan.height > geometry.text.height) {
+      geometry = layOut(plan.height);
+      // Still too little room: the second line of the name goes first.
+      if (geometry.standing && plan.height > geometry.text.height + 0.5) {
+        plan = fit(1);
+        geometry = layOut(plan.height);
+      }
+    }
+    _geometry = geometry;
+    _plan = plan;
+    _planKey = key;
+  }
+
+  SpeakerHoles? _speakerHoles() {
+    final speaker = _geometry.speaker;
+    if (speaker == null) return _holes = null;
+    final radius = speaker.width / 2, holes = _holes;
+    if (holes != null &&
+        holes.radius == radius &&
+        holes.pattern == widget.dress.speaker) {
+      return holes;
+    }
+    return _holes = SpeakerHoles(widget.dress.speaker, radius);
+  }
+
+  void _choose(VoidCallback action) {
+    if (mounted) setState(() => _open = false);
+    action();
+  }
+
+  List<ToyMenuItem> _menuItems() {
+    final a = widget.actions;
+    final video = a.onToggleVideo, quality = a.onQuality;
+    ToyMenuItem item(String label, VoidCallback action,
+            {bool bright = false}) =>
+        (label: label, onTap: () => _choose(action), bright: bright);
+    return [
+      if (video != null)
+        item(widget.pictureOn ? 'Hide video' : 'Video', video),
+      item('Dress up', a.onDressUp, bright: true),
+      if (quality != null) item('Quality', quality),
+      item('Details', a.onDetails),
+      item('Remove', a.onRemove),
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final still = MediaQuery.disableAnimationsOf(context);
+    final scaler =
+        MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.3);
+    final showing = _visible && TickerMode.valuesOf(context).enabled;
+    final mode = ToyMode.of(context);
+    final mood = ChannelMood.of(
+      widget.camera,
+      threshold: widget.levelThreshold,
+      batterySaver: widget.batterySaver,
+    );
+    final name = toyRoomName(widget.camera.cameraName);
+    final palette = ChannelPalette.of(
+      widget.dress.plastic,
+      mode,
+      hushed: mood.isHushed,
+      gone: mood.isGone,
+    );
+
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.3,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final size = _sizeIn(constraints);
+          _measure(size, name, mood, scaler);
+          final holes = _speakerHoles();
+          _motion.follow(
+            mood,
+            still: still,
+            idle: showing && !widget.batterySaver,
+            speaker: holes != null,
+          );
+          // Inside the LayoutBuilder, which repaints with every rebuild: a
+          // level change in one room rebuilds the channels of all rooms.
+          return RepaintBoundary(
+            child: SizedBox.fromSize(
+              size: size,
+              child: _Tilt(
+                geometry: _geometry,
+                lost: mood.state == ChannelState.lost,
+                still: still,
+                child: TweenAnimationBuilder<ChannelPalette>(
+                  tween: ChannelPaletteTween(end: palette),
+                  duration:
+                      still ? Duration.zero : const Duration(milliseconds: 350),
+                  builder: (context, palette, _) =>
+                      _parts(palette, mood, name, holes, still),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Size _sizeIn(BoxConstraints box) {
+    final width = box.hasBoundedWidth
+        ? box.maxWidth
+        : (widget.form == ChannelForm.strip ? 178.0 : 366.0);
+    final height = switch (widget.form) {
+      ChannelForm.row => kRowChannelHeight,
+      ChannelForm.slim => kSlimChannelHeight,
+      _ => box.hasBoundedHeight ? box.maxHeight : 620.0,
+    };
+    return Size(width, height);
+  }
+
+  Widget _parts(
+    ChannelPalette palette,
+    ChannelMood mood,
+    String name,
+    SpeakerHoles? holes,
+    bool still,
+  ) {
+    final g = _geometry, more = _geometry.more;
+    final threshold = widget.levelThreshold.isFinite
+        ? widget.levelThreshold.clamp(0.0, 0.95)
+        : 0.25;
+    final mute = muteKeyColors(
+      muted: mood.muted,
+      dark: palette.dark,
+      ink: palette.keyInk,
+    );
+    // Parts of the name peeking out around the menu only confuse.
+    final covered = _open && g.menu.intersect(g.text).height > 16;
+    // What the open menu lies on must not be reachable behind it.
+    Widget unlessCovered(Rect part, Widget child) {
+      final out = _open && g.menu.overlaps(part);
+      return ExcludeFocus(
+        excluding: out,
+        child: ExcludeSemantics(excluding: out, child: child),
+      );
+    }
+
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Positioned.fill(
+          child: CustomPaint(
+            painter: ToyChannelPainter(
+              geometry: g,
+              palette: palette,
+              dress: widget.dress,
+              mood: mood,
+              bars: soundBars(
+                mood.isLive ? widget.camera.levelHistory : const [],
+                g.barCount,
+              ),
+              threshold: threshold,
+              holes: holes,
+              motion: _motion,
+              covered: covered,
+            ),
+          ),
+        ),
+        if (!covered)
+          Positioned.fromRect(
+            rect: g.text,
+            child: IgnorePointer(
+              child: ToyChannelLabel(
+                geometry: g,
+                palette: palette,
+                plan: _plan,
+                name: name,
+                alarm: mood.isAlarm,
+              ),
+            ),
+          ),
+        Positioned.fill(
+          child: unlessCovered(
+            g.grip,
+            ToyFader(
+              geometry: g,
+              palette: palette,
+              knob: widget.dress.knob,
+              volume: widget.camera.volume,
+              onVolume: widget.actions.onVolume,
+              label: '$name volume',
+              still: still,
+            ),
+          ),
+        ),
+        if (mood.isHushed)
+          Positioned.fromRect(
+            rect: g.tapeAt(widget.camera.volume),
+            child: Transform.rotate(
+              angle: g.tapeAngle,
+              child: ToyChannelTape(motion: _motion),
+            ),
+          ),
+        Positioned.fromRect(
+          rect: g.mute,
+          child: unlessCovered(
+            g.mute,
+            ToyChannelKey(
+              label: mood.muted ? 'Unmute $name' : 'Mute $name',
+              onTap: widget.actions.onToggleMute,
+              color: mute.color,
+              edge: mute.edge,
+              ink: mute.ink,
+              child: ToyKeyIconView(
+                mood.muted ? ToyKeyIcon.muted : ToyKeyIcon.sound,
+                color: mute.ink,
+              ),
+            ),
+          ),
+        ),
+        if (more != null)
+          Positioned.fromRect(
+            rect: more,
+            child: ToyChannelKey(
+              label: 'More options for $name',
+              onTap: () => setState(() => _open = !_open),
+              expanded: _open,
+              color: palette.dark,
+              ink: palette.keyInk,
+              child: ToyKeyIconView(ToyKeyIcon.more, color: palette.keyInk),
+            ),
+          ),
+        if (_open)
+          Positioned.fromRect(
+            rect: g.menu,
+            child: ToyChannelMenu(
+              geometry: g,
+              palette: palette,
+              items: _menuItems(),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// A lost channel hangs askew from its one remaining screw.
+class _Tilt extends StatelessWidget {
+  const _Tilt({
+    required this.geometry,
+    required this.lost,
+    required this.still,
+    required this.child,
+  });
+
+  final ChannelGeometry geometry;
+  final bool lost;
+  final bool still;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final size = geometry.size;
+    if (size.isEmpty) return child;
+    final hinge = geometry.standing
+        ? const Offset(14, 14)
+        : Offset(10, size.height / 2);
+    // Never further than 10 dp, the space between two neighbours.
+    final angle = math.min(
+      (geometry.standing ? 1.6 : 0.8) * math.pi / 180,
+      math.atan(10 / size.longestSide),
+    );
+    return AnimatedRotation(
+      turns: lost ? angle / (2 * math.pi) : 0,
+      alignment: Alignment(
+        hinge.dx / size.width * 2 - 1,
+        hinge.dy / size.height * 2 - 1,
+      ),
+      duration: still ? Duration.zero : const Duration(milliseconds: 500),
+      curve: const Cubic(.4, 1.6, .5, 1),
+      child: child,
+    );
+  }
 }

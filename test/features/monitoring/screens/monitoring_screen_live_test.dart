@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rtsp_mixer/core/look/app_look.dart';
+import 'package:rtsp_mixer/core/providers/settings_provider.dart';
 import 'package:rtsp_mixer/features/auth/models/auth_state.dart';
 import 'package:rtsp_mixer/features/auth/providers/auth_provider.dart';
 import 'package:rtsp_mixer/features/cameras/models/protect_camera.dart';
@@ -20,6 +22,12 @@ class _FakeAudio extends AudioPlayerNotifier {
   final MonitoringState _s;
   @override
   Future<MonitoringState> build() async => _s;
+}
+
+/// The cards of the Plain look; the Playful desk has its own tests.
+class _PlainSettings extends SettingsNotifier {
+  @override
+  AppSettings build() => const AppSettings(look: AppLook.plain);
 }
 
 class _FakeSession extends SessionHistoryNotifier {
@@ -65,6 +73,7 @@ Future<void> _pumpLive(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        settingsProvider.overrideWith(() => _PlainSettings()),
         audioPlayerProvider
             .overrideWith(() => _FakeAudio(MonitoringState(cameras: cams))),
         sessionHistoryProvider

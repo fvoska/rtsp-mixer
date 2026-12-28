@@ -112,11 +112,20 @@ class ChannelMood {
         SoundWord.loud => 'Loud',
       };
 
+  /// "42s", "5m", "1h 2m": an hour of silence is not worth counting seconds.
+  String get _silence {
+    if (silentFor < 60) return '${silentFor}s';
+    final minutes = silentFor ~/ 60;
+    if (minutes < 60) return '${minutes}m';
+    final rest = minutes % 60;
+    return rest == 0 ? '${minutes ~/ 60}h' : '${minutes ~/ 60}h ${rest}m';
+  }
+
   /// The line under the room's name.
   String get words => switch (state) {
         ChannelState.connecting => 'Connecting…',
         ChannelState.reconnecting => 'Reconnecting…',
-        ChannelState.silent => 'No sound for ${silentFor}s',
+        ChannelState.silent => 'No sound for $_silence',
         ChannelState.lost => 'Camera unreachable',
         ChannelState.live when lowBattery != null =>
           'Phone at $lowBattery%. Plug it in.',

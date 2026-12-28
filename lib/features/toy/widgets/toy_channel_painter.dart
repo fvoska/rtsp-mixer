@@ -1,0 +1,334 @@
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+
+import '../../../core/theme/toy_theme.dart';
+import '../../monitoring/helpers/audio_level_meter.dart';
+import '../models/channel_dress.dart';
+import '../models/channel_geometry.dart';
+import '../models/channel_mood.dart';
+import '../models/channel_palette.dart';
+import 'toy_channel_art.dart';
+import 'toy_channel_motion.dart';
+
+/// The last minute as [count] bars of 0..1, newest at the right: the loudest
+/// moment of each stretch, so a short cry is never averaged away. While less
+/// than a minute has been heard the left side stays empty.
+List<double> soundBars(List<double> history, int count) {
+  final bars = List<double>.filled(math.max(0, count), 0);
+  if (count <= 0) return bars;
+  final missing = kLevelHistoryCapacity - history.length;
+  for (var i = math.max(0, -missing); i < history.length; i++) {
+    final v = history[i];
+    if (!v.isFinite) continue;
+    final bar = (i + missing) * count ~/ kLevelHistoryCapacity;
+    // Whole steps, so that a flicker nobody can see does not repaint.
+    final step = (v.clamp(0.0, 1.0) * 50).round() / 50;
+    if (step > bars[bar]) bars[bar] = step;
+  }
+  return bars;
+}
+
+/// The moulded body with everything that only shows something: plug, speaker,
+/// battery and sound bars. Paints a little outside its size (the cable).
+class ToyChannelPainter extends CustomPainter {
+  ToyChannelPainter({
+    required this.geometry,
+    required this.palette,
+    required this.dress,
+    required this.mood,
+    required this.bars,
+    required this.threshold,
+    required this.holes,
+    required this.motion,
+    this.covered = false,
+  }) : super(repaint: motion);
+
+  final ChannelGeometry geometry;
+  final ChannelPalette palette;
+  final ChannelDress dress;
+  final ChannelMood mood;
+  final List<double> bars;
+  final double threshold;
+  final SpeakerHoles? holes;
+  final ChannelMotion motion;
+
+  /// The menu lies over the readings: what would stick out from under it is
+  /// left out.
+  final bool covered;
+
+  int get _litRings => SpeakerHoles.litRings(mood.level);
+
+  /// The cone jumps with the level, in steps too small to see.
+  double get _pulse =>
+      mood.isHushed ? 1 : 1 + (mood.level * 20).round() / 20 * 0.07;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (geometry.size.isEmpty) return;
+    if (geometry.hasHandle) _paintHandle(canvas);
+    _paintBody(canvas);
+    _paintPlug(canvas);
+    if (geometry.speaker != null && holes != null) _paintSpeaker(canvas);
+    if (mood.lowBattery != null && !covered) _paintBattery(canvas);
+    if (geometry.bars != null && !mood.resting && !covered) {
+      _paintBars(canvas);
+    }
+  }
+
+  void _paintHandle(Canvas canvas) {
+    final w = geometry.size.width, foot = geometry.body.top + 10;
+    final path = Path()
+      ..moveTo(74, foot)
+      ..lineTo(74, 34)
+      ..quadraticBezierTo(74, 12, 96, 12)
+      ..lineTo(w - 96, 12)
+      ..quadraticBezierTo(w - 74, 12, w - 74, 34)
+      ..lineTo(w - 74, foot);
+    final paint = Paint()..style = PaintingStyle.stroke;
+    canvas.drawPath(
+        path,
+        paint
+          ..color = ToyColors.black
+          ..strokeWidth = 22);
+    canvas.drawPath(
+        path,
+        paint
+          ..color = ToyColors.cream
+          ..strokeWidth = 13);
+  }
+
+  void _paintBody(Canvas canvas) {
+    final b = geometry.body, paint = Paint();
+    void layer(double top, double bottom, Color color) => canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTRB(b.left, b.top + top, b.right,
+              math.max(b.top + top, b.bottom - bottom)),
+          Radius.circular(geometry.bodyRadius),
+        ),
+        paint..color = color);
+    layer(0, 0, palette.dark);
+    layer(0, 6, palette.light);
+    layer(4, 6, palette.base);
+
+    // A lost channel hangs by one screw.
+    final lost = mood.state == ChannelState.lost;
+    for (final screw in lost ? geometry.screws.take(1) : geometry.screws) {
+      canvas.drawCircle(screw, 4, paint..color = palette.dark);
+    }
+  }
+
+  void _paintPlug(Canvas canvas) {
+    final paint = Paint();
+    final at = geometry.plug;
+    canvas.drawCircle(
+        at, geometry.plugRadius, paint..color = palette.dark);
+    canvas.drawCircle(at, geometry.standing ? 7 : 6,
+        paint..color = ToyColors.black);
+
+    canvas.save();
+    canvas.translate(at.dx, at.dy);
+    if (!geometry.standing) canvas.rotate(-math.pi / 2);
+    canvas.scale(geometry.plugScale);
+    if (ChannelMotion.isPlugged(mood)) {
+      canvas.translate(0, motion.plugDrop);
+      paintShapes(canvas, ToyArt.plugIn);
+    } else {
+      final swing = motion.loosePlug;
+      canvas.translate(-12, -40);
+      canvas.rotate(swing.angle);
+      canvas.translate(swing.dx, swing.dy);
+      paintShapes(canvas, ToyArt.looseCable);
+      canvas.translate(-6, 32);
+      canvas.rotate(10 * math.pi / 180);
+      paintShapes(canvas, ToyArt.looseHead);
+    }
+    canvas.restore();
+  }
+
+  void _paintSpeaker(Canvas canvas) {
+    final centre = geometry.speaker!.center;
+    final r = geometry.speaker!.width / 2;
+    final paint = Paint();
+    canvas.save();
+    canvas.translate(centre.dx, centre.dy);
+    canvas.drawCircle(Offset.zero, r, paint..color = palette.dark);
+
+    if (mood.state == ChannelState.silent) {
+      _paintLooseCone(canvas, r);
+    } else if (mood.resting) {
+      _paintSleepingSpeaker(canvas, r);
+    } else {
+      final lit = _litRings;
+      canvas.save();
+      canvas.scale(_pulse);
+      for (var i = 0; i < holes!.rings.length; i++) {
+        canvas.drawPath(
+          holes!.rings[i],
+          paint..color = i < lit ? palette.lit : palette.unlit,
+        );
+      }
+      canvas.restore();
+      if (mood.isLive) {
+        canvas.drawCircle(
+          Offset.zero,
+          math.max(3, holes!.step * 0.36),
+          paint..color = palette.lit.withValues(alpha: motion.breath),
+        );
+        final ripple = motion.ripple;
+        if (ripple != null) {
+          canvas.drawCircle(
+            Offset.zero,
+            r * ripple.scale,
+            Paint()
+              ..color = palette.lit.withValues(alpha: ripple.opacity)
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 5 * ripple.scale,
+          );
+        }
+      }
+    }
+
+    if (mood.isHushed) {
+      final unit = r / 73, pose = motion.muffler;
+      canvas.save();
+      canvas.translate(-6 * unit, 4 * unit);
+      canvas.scale(1.32 * unit);
+      canvas.rotate(-6 * math.pi / 180);
+      canvas.translate(pose.dx, pose.dy);
+      canvas.scale(pose.scaleX, pose.scaleY);
+      paintShapes(canvas, ToyArt.mufflers[dress.muffler] ?? const []);
+      canvas.restore();
+    }
+
+    final sticker = ToyArt.stickers[dress.sticker];
+    if (sticker != null && !geometry.tight) {
+      canvas.translate(r * 0.74, r * 0.74);
+      if (!geometry.standing) canvas.scale(0.72);
+      canvas.rotate(-10 * math.pi / 180);
+      const radius = ToyArt.stickerRadius;
+      canvas.drawCircle(const Offset(1.5, 2.5), radius,
+          paint..color = ToyColors.black.withValues(alpha: 0.35));
+      canvas.drawCircle(
+          Offset.zero, radius, paint..color = const Color(0xFFFFFFFF));
+      paintShapes(canvas, [
+        sticker,
+        (path: sticker.path, color: sticker.color, stroke: 2),
+      ]);
+    }
+    canvas.restore();
+  }
+
+  /// Connected but silent: the cone hangs out on its spring.
+  void _paintLooseCone(Canvas canvas, double r) {
+    final paint = Paint();
+    canvas.drawCircle(Offset.zero, r * 0.86, paint..color = ToyColors.black);
+    canvas.save();
+    canvas.rotate(motion.looseCone);
+    final spring = Path()..moveTo(0, -r * 0.3);
+    for (final (x, y) in const [
+      (0.16, -0.2),
+      (-0.14, -0.08),
+      (0.16, 0.04),
+      (-0.14, 0.16),
+      (0.14, 0.28),
+      (0.0, 0.4),
+    ]) {
+      spring.lineTo(r * x, r * y);
+    }
+    canvas.drawPath(
+        spring,
+        Paint()
+          ..color = const Color(0xFFB9B2A2)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3.5
+          ..strokeJoin = StrokeJoin.round);
+    canvas.translate(0, r * 0.62);
+    canvas.rotate(-8 * math.pi / 180);
+    Rect oval(double w, double h) => Rect.fromCenter(
+        center: Offset.zero, width: 2 * r * w, height: 2 * r * h);
+    canvas.drawOval(oval(0.62, 0.4), paint..color = palette.light);
+    canvas.drawOval(oval(0.46, 0.28), paint..color = palette.dark);
+    canvas.drawCircle(Offset.zero, 6, paint..color = ToyColors.black);
+    canvas.restore();
+  }
+
+  /// Battery saver: the meter rests behind a closed eye.
+  void _paintSleepingSpeaker(Canvas canvas, double r) {
+    canvas.drawCircle(Offset.zero, r * 0.8, Paint()..color = palette.light);
+    final lid = Path()
+      ..moveTo(-r * 0.42, 0)
+      ..quadraticBezierTo(0, r * 0.4, r * 0.42, 0);
+    for (final (x, y, dx, dy) in const [
+      (-0.34, 0.2, -0.1, 0.13),
+      (0.0, 0.24, 0.0, 0.17),
+      (0.34, 0.2, 0.1, 0.13),
+    ]) {
+      lid
+        ..moveTo(r * x, r * y)
+        ..relativeLineTo(r * dx, r * dy);
+    }
+    canvas.drawPath(
+        lid,
+        Paint()
+          ..color = palette.dark
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = (r * 5 / 73).clamp(3, 5)
+          ..strokeCap = StrokeCap.round);
+    canvas.drawCircle(
+        Offset(0, -r * 0.45),
+        (r * 4 / 73).clamp(2.5, 4),
+        Paint()..color = palette.keyInk);
+  }
+
+  void _paintBattery(Canvas canvas) {
+    final pose = motion.battery;
+    canvas.save();
+    canvas.translate(geometry.batteryAt.dx, geometry.batteryAt.dy);
+    canvas.scale(geometry.batteryScale);
+    paintShapes(canvas, ToyArt.batteryBay);
+    canvas.translate(pose.dx, pose.dy);
+    canvas.rotate(pose.angle);
+    paintShapes(canvas, ToyArt.battery);
+    canvas.restore();
+  }
+
+  void _paintBars(Canvas canvas) {
+    final area = geometry.bars!, paint = Paint();
+    if (bars.isEmpty) return;
+    final step = area.width / bars.length;
+    for (var i = 0; i < bars.length; i++) {
+      final height = math.max(4.0, bars[i] * area.height);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTRB(
+            area.left + i * step + 1.5,
+            area.bottom - height,
+            area.left + math.max(i * step + 2, (i + 1) * step - 1.5),
+            area.bottom,
+          ),
+          const Radius.circular(2.5),
+        ),
+        paint..color = bars[i] > threshold ? palette.ink : palette.dark,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(ToyChannelPainter old) =>
+      geometry != old.geometry ||
+      palette != old.palette ||
+      dress != old.dress ||
+      holes != old.holes ||
+      motion != old.motion ||
+      threshold != old.threshold ||
+      covered != old.covered ||
+      mood.state != old.mood.state ||
+      mood.muted != old.mood.muted ||
+      mood.resting != old.mood.resting ||
+      (mood.lowBattery == null) != (old.mood.lowBattery == null) ||
+      _litRings != old._litRings ||
+      _pulse != old._pulse ||
+      !listEquals(bars, old.bars);
+}

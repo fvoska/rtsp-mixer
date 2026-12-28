@@ -1,0 +1,308 @@
+import 'dart:math' as math;
+
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:rtsp_mixer/features/toy/models/channel_contract.dart';
+import 'package:rtsp_mixer/features/toy/models/channel_dress.dart';
+import 'package:rtsp_mixer/features/toy/models/channel_geometry.dart';
+import 'package:rtsp_mixer/features/toy/models/channel_palette.dart';
+
+/// Every size a monitor layout may hand out, and a few in between.
+Iterable<(ChannelForm, Size)> _sizes() sync* {
+  for (var h = 330.0; h <= 900; h += 15) {
+    for (final w in [100.0, 107.0, 115.0, 139.0, 140.0, 178.0, 230.0, 300.0]) {
+      yield (ChannelForm.strip, Size(w, h));
+    }
+    for (final w in [280.0, 320.0, 366.0, 400.0, 460.0]) {
+      yield (ChannelForm.radio, Size(w, h));
+    }
+  }
+  for (final w in [300.0, 336.0, 366.0, 412.0, 460.0]) {
+    yield (ChannelForm.row, Size(w, kRowChannelHeight));
+    yield (ChannelForm.slim, Size(w, kSlimChannelHeight));
+  }
+}
+
+Iterable<(String, ChannelGeometry)> _all() sync* {
+  for (final (form, size) in _sizes()) {
+    for (final speaker in [true, false]) {
+      for (final battery in [true, false]) {
+        for (final text in [0.0, 80.0, 130.0]) {
+          yield (
+            '${form.name} $size speaker=$speaker battery=$battery text=$text',
+            ChannelGeometry.of(form, size,
+                speaker: speaker, battery: battery, textHeight: text),
+          );
+        }
+      }
+    }
+  }
+}
+
+bool _standing(ChannelForm f) =>
+    f == ChannelForm.strip || f == ChannelForm.radio;
+
+double _contrast(Color a, Color b) {
+  final x = a.computeLuminance(), y = b.computeLuminance();
+  return (math.max(x, y) + 0.05) / (math.min(x, y) + 0.05);
+}
+
+void main() {
+  group('geometry', () {
+    test('nothing overlaps and everything stays inside, at every size', () {
+      for (final (why, g) in _all()) {
+        final parts = <String, Rect>{
+          'socket': Rect.fromCircle(center: g.plug, radius: g.plugRadius),
+          'text': g.text,
+          'grip': g.grip,
+          'mute': g.mute,
+          'more': g.more!,
+          'speaker': ?g.speaker,
+          'bars': ?g.bars,
+        };
+        final face = g.body.inflate(0.01);
+        for (final MapEntry(key: name, value: rect) in parts.entries) {
+          expect(rect.isFinite, isTrue, reason: '$why: $name $rect');
+          expect(rect.width > 0 && rect.height > 0, isTrue,
+              reason: '$why: $name $rect');
+          expect(
+              face.contains(rect.topLeft) && face.contains(rect.bottomRight),
+              isTrue,
+              reason: '$why: $name $rect sticks out of ${g.body}');
+        }
+        final names = parts.keys.toList();
+        for (var i = 0; i < names.length; i++) {
+          for (var j = i + 1; j < names.length; j++) {
+            final a = parts[names[i]]!.deflate(0.01), b = parts[names[j]]!;
+            expect(a.overlaps(b), isFalse,
+                reason: '$why: ${names[i]} $a over ${names[j]} $b');
+          }
+        }
+        for (final other in ['socket', 'text', 'mute', 'more']) {
+          expect(g.battery.deflate(0.01).overlaps(parts[other]!),
+              other == 'text' && !g.hasBattery ? anything : isFalse,
+              reason: '$why: battery ${g.battery} over $other');
+        }
+      }
+    });
+
+    test('the fader always keeps 90 dp of slot and its cap inside', () {
+      for (final (why, g) in _all()) {
+        final length = _standing(g.form) ? g.slot.height : g.slot.width;
+        expect(length, greaterThanOrEqualTo(90), reason: why);
+        expect(g.travel, greaterThanOrEqualTo(30), reason: why);
+        for (final v in [0.0, 100.0]) {
+          final cap = Rect.fromCenter(
+              center: g.capAt(v), width: 20 * g.capScale, height: 8);
+          expect(g.slot.inflate(12).contains(cap.center), isTrue, reason: why);
+          expect(cap.overlaps(g.mute) || cap.overlaps(g.more!), isFalse,
+              reason: why);
+        }
+      }
+    });
+
+    test('keys are big enough to hit in the dark', () {
+      for (final (why, g) in _all()) {
+        for (final key in [g.mute, g.more!]) {
+          expect(key.width, greaterThanOrEqualTo(44), reason: why);
+          expect(key.height, greaterThanOrEqualTo(44), reason: why);
+        }
+        expect(g.grip.shortestSide, greaterThanOrEqualTo(48), reason: why);
+      }
+    });
+
+    test('the menu fits inside, leaves its key free and has room for five', () {
+      for (final (why, g) in _all()) {
+        final face = g.body.inflate(0.01);
+        expect(
+            face.contains(g.menu.topLeft) && face.contains(g.menu.bottomRight),
+            isTrue,
+            reason: '$why: ${g.menu}');
+        expect(g.menu.overlaps(g.more!), isFalse, reason: why);
+        final rows = (5 / g.menuColumns).ceil();
+        final inner = g.menu.deflate(g.menuPadding);
+        expect(inner.height / rows, greaterThanOrEqualTo(44), reason: why);
+        expect(inner.width / g.menuColumns, greaterThanOrEqualTo(66),
+            reason: why);
+        if (g.form == ChannelForm.strip || !_standing(g.form)) {
+          expect(g.menu.contains(g.slot.center), isTrue, reason: why);
+        }
+      }
+    });
+
+    test('getting shorter: speaker shrinks, then the bars go, then the speaker',
+        () {
+      for (final w in [100.0, 115.0, 178.0, 300.0]) {
+        var radius = double.infinity;
+        var bars = true, speaker = true;
+        for (var h = 900.0; h >= 330; h -= 1) {
+          final g = ChannelGeometry.of(ChannelForm.strip, Size(w, h));
+          final r = (g.speaker?.width ?? 0) / 2;
+          expect(r, lessThanOrEqualTo(radius + 0.01), reason: '$w x $h');
+          if (g.speaker != null) {
+            expect(r, greaterThanOrEqualTo(math.min(44, (w - 26) / 2) - 0.01));
+          }
+          if (g.bars != null) expect(bars, isTrue, reason: 'bars back at $h');
+          if (g.speaker != null) expect(speaker, isTrue, reason: 'back at $h');
+          if (g.speaker == null) expect(g.bars, isNull, reason: '$w x $h');
+          radius = r;
+          bars = g.bars != null;
+          speaker = g.speaker != null;
+        }
+        expect(speaker, isFalse, reason: 'no speaker left at 330, width $w');
+      }
+    });
+
+    test('a picture takes the speaker away but not the bars', () {
+      final g = ChannelGeometry.of(ChannelForm.strip, const Size(178, 436),
+          speaker: false);
+      expect(g.speaker, isNull);
+      expect(g.bars, isNotNull);
+      final row = ChannelGeometry.of(ChannelForm.row, const Size(366, 156),
+          speaker: false);
+      expect(row.speaker, isNotNull, reason: 'lying channels keep theirs');
+    });
+
+    test('without a menu a standing channel has one wide mute key', () {
+      for (final (form, size) in _sizes()) {
+        final full = ChannelGeometry.of(form, size);
+        final bare = ChannelGeometry.of(form, size, menuKey: false);
+        expect(bare.more, isNull);
+        expect(bare, isNot(full));
+        expect(bare.slot, full.slot);
+        expect(bare.text, full.text);
+        expect(bare.speaker, full.speaker);
+        expect(
+          bare.mute,
+          _standing(form) ? full.mute.expandToInclude(full.more!) : full.mute,
+          reason: '${form.name} $size',
+        );
+      }
+    });
+
+    test('sits where the canvas put it at the canvas sizes', () {
+      final strip =
+          ChannelGeometry.of(ChannelForm.strip, const Size(178, 620));
+      expect(strip.speaker, const Rect.fromLTWH(16, 48, 146, 146));
+      expect(strip.text.topLeft, const Offset(6, 206));
+      expect(strip.bars, const Rect.fromLTWH(12, 273, 154, 38));
+      expect(strip.slot, const Rect.fromLTRB(81, 327, 97, 538));
+      expect(strip.mute, const Rect.fromLTWH(12, 556, 72, 50));
+      expect(strip.more, const Rect.fromLTWH(94, 556, 72, 50));
+
+      final tight =
+          ChannelGeometry.of(ChannelForm.strip, const Size(115, 640));
+      expect(tight.speaker, const Rect.fromLTWH(13, 48, 89, 89));
+      expect(tight.slot.top, closeTo(299, 1));
+      expect(tight.mute, const Rect.fromLTWH(7, 576, 48, 50));
+
+      final radio =
+          ChannelGeometry.of(ChannelForm.radio, const Size(366, 640));
+      expect(radio.speaker, const Rect.fromLTWH(24, 84, 224, 224));
+      expect(radio.slot, const Rect.fromLTRB(302, 126, 318, 548));
+      expect(radio.bars, const Rect.fromLTRB(26, 410, 250, 548));
+      expect(radio.mute, const Rect.fromLTWH(20, 564, 234, 58));
+      expect(radio.more, const Rect.fromLTWH(266, 564, 80, 58));
+
+      final row = ChannelGeometry.of(ChannelForm.row, const Size(366, 156));
+      expect(row.speaker, const Rect.fromLTWH(31, 16, 74, 74));
+      expect(row.slot, const Rect.fromLTRB(78, 116, 288, 132));
+      expect(row.bars, const Rect.fromLTRB(116, 68, 354, 94));
+
+      final slim = ChannelGeometry.of(ChannelForm.slim, const Size(366, 104));
+      expect(slim.speaker, const Rect.fromLTWH(31, 23, 58, 58));
+      expect(slim.slot, const Rect.fromLTRB(98, 66, 304, 82));
+      expect(slim.bars, isNull);
+    });
+
+    test('the cap runs from the quiet end to the loud end', () {
+      final up = ChannelGeometry.of(ChannelForm.strip, const Size(178, 620));
+      expect(up.capAt(100).dy, lessThan(up.capAt(0).dy));
+      expect(up.capAt(0).dy - up.capAt(100).dy, closeTo(up.travel, 0.01));
+      final lying = ChannelGeometry.of(ChannelForm.row, const Size(366, 156));
+      expect(lying.capAt(100).dx, greaterThan(lying.capAt(0).dx));
+      expect(up.capAt(double.nan), up.capAt(0));
+      expect(up.capAt(500), up.capAt(100));
+    });
+
+    test('the tape keeps clear of the number on the cap', () {
+      for (final (why, g) in _all()) {
+        for (var v = 0.0; v <= 100; v += 5) {
+          final number =
+              Rect.fromCenter(center: g.capAt(v), width: 30, height: 12);
+          expect(g.tapeAt(v).overlaps(number), isFalse, reason: '$why at $v');
+          expect(g.tapeAt(v).width, greaterThanOrEqualTo(48), reason: why);
+        }
+      }
+    });
+
+    test('odd sizes give finite numbers instead of exceptions', () {
+      for (final form in ChannelForm.values) {
+        for (final size in [
+          Size.zero,
+          const Size(-5, 10),
+          const Size(20, 20),
+          const Size(double.nan, 300),
+          const Size(double.infinity, double.infinity),
+        ]) {
+          final g = ChannelGeometry.of(form, size,
+              textHeight: double.nan, battery: true);
+          for (final r in [
+            g.body, g.text, g.slot, g.grip, g.mute, g.more!, g.menu, //
+            g.tapeAt(double.nan), ?g.speaker, ?g.bars,
+          ]) {
+            expect(r.isFinite && r.width >= 0 && r.height >= 0, isTrue,
+                reason: '$form $size $r');
+          }
+          expect(g.travel, greaterThan(0));
+          expect(g.capAt(50).isFinite, isTrue);
+        }
+      }
+    });
+  });
+
+  group('palette', () {
+    test('text reads on every plastic, in every mode and state', () {
+      for (final plastic in ToyPlastic.values) {
+        for (final mode in ToyMode.values) {
+          for (final (hushed, gone) in [
+            (false, false),
+            (true, false),
+            (false, true),
+          ]) {
+            final p = ChannelPalette.of(plastic, mode,
+                hushed: hushed, gone: gone);
+            final why = '${plastic.name} ${mode.name} hushed=$hushed gone=$gone';
+            expect(_contrast(p.ink, p.base), greaterThanOrEqualTo(4.5),
+                reason: '$why: words');
+            expect(_contrast(p.capInk, p.cap), greaterThanOrEqualTo(4.5),
+                reason: '$why: percentage');
+            expect(_contrast(p.keyInk, p.dark), greaterThanOrEqualTo(3),
+                reason: '$why: key icon');
+            expect(_contrast(p.lit, p.dark), greaterThanOrEqualTo(3),
+                reason: '$why: lit hole');
+          }
+        }
+      }
+    });
+
+    test('grey is only for lost rooms, and wins over muted', () {
+      for (final mode in ToyMode.values) {
+        final gone = ChannelPalette.of(ToyPlastic.tomato, mode, gone: true);
+        expect(
+            ChannelPalette.of(ToyPlastic.leaf, mode, gone: true, hushed: true),
+            gone);
+        for (final plastic in ToyPlastic.values) {
+          expect(ChannelPalette.of(plastic, mode).base, isNot(gone.base));
+        }
+      }
+    });
+
+    test('blends without leaving its ends', () {
+      final a = ChannelPalette.of(ToyPlastic.tomato, ToyMode.night);
+      final b = ChannelPalette.of(ToyPlastic.sky, ToyMode.day, hushed: true);
+      expect(ChannelPalette.lerp(a, b, 0), a);
+      expect(ChannelPalette.lerp(a, b, 1), b);
+    });
+  });
+}

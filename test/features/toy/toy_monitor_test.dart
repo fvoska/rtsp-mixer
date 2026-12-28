@@ -1,0 +1,869 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:rtsp_mixer/core/look/app_look.dart';
+import 'package:rtsp_mixer/core/providers/settings_provider.dart';
+import 'package:rtsp_mixer/core/storage/storage_service.dart';
+import 'package:rtsp_mixer/core/theme/toy_theme.dart';
+import 'package:rtsp_mixer/features/auth/models/auth_state.dart';
+import 'package:rtsp_mixer/features/auth/providers/auth_provider.dart';
+import 'package:rtsp_mixer/features/cameras/models/protect_camera.dart';
+import 'package:rtsp_mixer/features/cameras/providers/camera_provider.dart';
+import 'package:rtsp_mixer/features/cameras/providers/camera_state.dart';
+import 'package:rtsp_mixer/features/monitoring/helpers/session_status.dart';
+import 'package:rtsp_mixer/features/monitoring/models/player_state.dart';
+import 'package:rtsp_mixer/features/monitoring/models/session.dart';
+import 'package:rtsp_mixer/features/monitoring/providers/audio_player_provider.dart';
+import 'package:rtsp_mixer/features/monitoring/providers/session_history_provider.dart';
+import 'package:rtsp_mixer/features/monitoring/screens/monitoring_screen.dart';
+import 'package:rtsp_mixer/features/toy/models/channel_contract.dart';
+import 'package:rtsp_mixer/features/toy/models/channel_dress.dart';
+import 'package:rtsp_mixer/features/toy/screens/dress_up_screen.dart';
+import 'package:rtsp_mixer/features/toy/screens/toy_picture_screen.dart';
+import 'package:rtsp_mixer/features/toy/widgets/picture_tile.dart';
+import 'package:rtsp_mixer/features/toy/widgets/toy_channel.dart';
+import 'package:rtsp_mixer/features/toy/widgets/toy_display.dart';
+import 'package:rtsp_mixer/features/toy/widgets/toy_fader.dart';
+import 'package:rtsp_mixer/features/toy/widgets/toy_monitor.dart';
+
+/// Records what the desk asks of the player and never touches one.
+class _Audio extends AudioPlayerNotifier {
+  _Audio(this.start);
+
+  /// Null: still starting.
+  final MonitoringState? start;
+  final calls = <String>[];
+  bool videoFails = false;
+
+  @override
+  Future<MonitoringState> build() =>
+      start == null ? Completer<MonitoringState>().future : Future.value(start);
+
+  List<CameraAudioState> get rooms => state.value?.cameras ?? const [];
+  void put(List<CameraAudioState> cameras) =>
+      state = AsyncData(MonitoringState(cameras: cameras));
+
+  @override
+  void setVolume(int cameraIndex, double volume) =>
+      calls.add('volume ${rooms[cameraIndex].cameraId} ${volume.round()}');
+
+  @override
+  void toggleMute(int cameraIndex) =>
+      calls.add('mute ${rooms[cameraIndex].cameraId}');
+
+  @override
+  Future<void> switchQuality(int cameraIndex, String quality) async =>
+      calls.add('quality ${rooms[cameraIndex].cameraId} $quality');
+
+  @override
+  Future<void> setVideoEnabled(bool enabled) async =>
+      calls.add('video ALL $enabled');
+
+  @override
+  Future<void> setVideoEnabledForCamera(String cameraId, bool enabled) async {
+    calls.add('video $cameraId ${enabled ? 'on' : 'off'}');
+    if (videoFails) throw StateError('no such track');
+  }
+
+  @override
+  Future<void> removeCamera(String cameraId) async {
+    calls.add('remove $cameraId');
+    put([...rooms.where((c) => c.cameraId != cameraId)]);
+  }
+
+  @override
+  Future<void> addCameraToSession(String cameraId,
+      {bool videoPreview = false}) async {
+    calls.add('add $cameraId video=$videoPreview');
+    put([...rooms, _room(cameraId)]);
+  }
+
+  @override
+  Future<void> stopMonitoringAndCleanup() async => calls.add('stop');
+
+  @override
+  Future<void> startMonitoring({bool videoPreview = false}) async {
+    calls.add('start');
+    put([_room('c0')]);
+  }
+}
+
+class _Session extends SessionHistoryNotifier {
+  _Session(this.running);
+  final bool running;
+
+  @override
+  Future<SessionHistory> build() async => _history(running);
+
+  void run(bool running) => state = AsyncData(_history(running));
+
+  static SessionHistory _history(bool running) => running
+      ? SessionHistory(
+          current: Session(
+            id: 's',
+            startedAt:
+                DateTime.now().subtract(const Duration(hours: 6, minutes: 12)),
+            endedAt: null,
+            events: const [],
+            cameras: const [],
+          ),
+        )
+      : const SessionHistory();
+}
+
+class _Auth extends AuthNotifier {
+  @override
+  Future<AuthState> build() async =>
+      AuthState.authenticated(host: 'h', resumeMonitoring: false);
+}
+
+class _Cameras extends CameraNotifier {
+  @override
+  Future<CameraState> build() async => CameraState(
+        cameras: [
+          for (var i = 0; i < 8; i++)
+            ProtectCamera(id: 'c$i', name: _names[i], state: 'CONNECTED'),
+        ],
+        selectedIds: const {'c0'},
+      );
+}
+
+class _Settings extends SettingsNotifier {
+  _Settings(this.start);
+  final AppSettings start;
+
+  @override
+  AppSettings build() => start;
+}
+
+const _names = [
+  'Nursery',
+  'Big kid room',
+  'Guest room',
+  'Kitchen',
+  'Dog’s corner',
+  'Garage',
+  'Attic',
+  'Shed',
+];
+
+CameraAudioState _room(
+  String id, {
+  CameraConnectionStatus status = CameraConnectionStatus.playing,
+  CameraSource source = CameraSource.unifi,
+  bool muted = false,
+  double silence = 0,
+  double level = 0,
+  String? error,
+  String? url,
+  Map<String, String> qualities = const {'high': 'a', 'low': 'b'},
+}) =>
+    CameraAudioState(
+      cameraId: id,
+      cameraName: _names[int.parse(id.substring(1))],
+      connectionStatus: status,
+      source: source,
+      isMuted: muted,
+      silenceDuration: silence,
+      audioLevel: level,
+      errorMessage: error,
+      activeStreamUrl: url,
+      availableQualities: qualities,
+      activeQuality: 'low',
+    );
+
+List<CameraAudioState> _rooms(int n) => [for (var i = 0; i < n; i++) _room('c$i')];
+
+Future<_Audio> _pump(
+  WidgetTester tester,
+  List<CameraAudioState>? rooms, {
+  Size size = const Size(390, 844),
+  AppSettings settings = const AppSettings(),
+  bool running = true,
+  double textScale = 1,
+}) async {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  tester.platformDispatcher.textScaleFactorTestValue = textScale;
+  addTearDown(tester.view.reset);
+  addTearDown(tester.platformDispatcher.clearAllTestValues);
+  final audio =
+      _Audio(rooms == null ? null : MonitoringState(cameras: rooms));
+  await tester.pumpWidget(ProviderScope(
+    // A new container for every pump, also twice in one test.
+    key: UniqueKey(),
+    overrides: [
+      storageProvider.overrideWithValue(StorageService.inMemory()),
+      settingsProvider.overrideWith(() => _Settings(settings)),
+      audioPlayerProvider.overrideWith(() => audio),
+      sessionHistoryProvider.overrideWith(() => _Session(running)),
+      authNotifierProvider.overrideWith(_Auth.new),
+      cameraNotifierProvider.overrideWith(_Cameras.new),
+    ],
+    child: MaterialApp(theme: ToyTheme.night, home: const MonitoringScreen()),
+  ));
+  await _settle(tester);
+  return audio;
+}
+
+/// Long enough for a page or sheet to come or go. Not `pumpAndSettle`: a live
+/// desk never comes to rest.
+Future<void> _settle(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 600));
+  await tester.pump(const Duration(milliseconds: 600));
+}
+
+Finder _channel(String id) => find.byWidgetPredicate(
+    (w) => w is ToyChannel && w.camera.cameraId == id);
+Finder _tile(String id) => find.byWidgetPredicate(
+    (w) => w is PictureTile && w.camera.cameraId == id);
+
+RoomActions _actions(WidgetTester tester, String id) =>
+    tester.widget<ToyChannel>(_channel(id)).actions;
+
+Set<String> _pictures(WidgetTester tester) =>
+    tester.widget<ToyMonitor>(find.byType(ToyMonitor)).props.pictures;
+
+Future<void> _show(WidgetTester tester, Iterable<String> ids) async {
+  for (final id in ids) {
+    _actions(tester, id).onToggleVideo!();
+    await _settle(tester);
+  }
+}
+
+void _background(WidgetTester tester) {
+  for (final s in const [
+    AppLifecycleState.inactive,
+    AppLifecycleState.hidden,
+    AppLifecycleState.paused,
+  ]) {
+    tester.binding.handleAppLifecycleStateChanged(s);
+  }
+}
+
+void _foreground(WidgetTester tester) {
+  for (final s in const [
+    AppLifecycleState.hidden,
+    AppLifecycleState.inactive,
+    AppLifecycleState.resumed,
+  ]) {
+    tester.binding.handleAppLifecycleStateChanged(s);
+  }
+}
+
+void main() {
+  group('display', () {
+    DeskReading read(List<CameraAudioState> rooms,
+            {SessionStatus? status, String? uptime = '6h 12m'}) =>
+        DeskReading.of(
+          cameras: rooms,
+          status: status ?? sessionStatusOf(rooms),
+          uptime: uptime,
+        );
+    void says(DeskReading r, String title, String line, {bool alert = false}) {
+      expect((r.title, r.line, r.alert), (title, line, alert));
+    }
+
+    const connecting = CameraConnectionStatus.connecting;
+    const reconnecting = CameraConnectionStatus.reconnecting;
+    const lost = CameraConnectionStatus.error;
+
+    test('everything live', () {
+      says(read(_rooms(1)), 'Listening', '6h 12m, room live');
+      says(read(_rooms(2)), 'Listening', '6h 12m, all rooms live');
+      says(read(_rooms(2), uptime: null), 'Listening', 'All rooms live');
+    });
+
+    test('muted rooms are counted', () {
+      says(read([_room('c0', muted: true)]), 'Listening', '6h 12m, room muted');
+      says(read([_room('c0', muted: true), _room('c1')]), 'Listening',
+          '6h 12m, 1 room muted');
+      says(
+          read([_room('c0', muted: true), _room('c1', muted: true), _room('c2')]),
+          'Listening',
+          '6h 12m, 2 rooms muted');
+      says(read([_room('c0', muted: true), _room('c1', muted: true)]),
+          'Listening', '6h 12m, all rooms muted');
+    });
+
+    test('rooms that are off are named or counted', () {
+      says(read([_room('c0'), _room('c1', status: reconnecting)]),
+          'Reconnecting…', 'Big kid room is off',
+          alert: true);
+      says(read([_room('c0', status: connecting), _room('c1')]), 'Connecting…',
+          'Nursery is off',
+          alert: true);
+      says(read([_room('c0'), _room('c1', status: lost)]), 'Stream failed',
+          'Big kid room is off',
+          alert: true);
+      says(
+          read([_room('c0', status: reconnecting), _room('c1', status: lost)]),
+          'Stream failed',
+          '2 rooms are off',
+          alert: true);
+    });
+
+    test('a silent room asks for a look', () {
+      says(read([_room('c0', silence: 42), _room('c1')]), 'Check a room',
+          'No sound from Nursery',
+          alert: true);
+      says(read([_room('c0', silence: 42), _room('c1', silence: 42)]),
+          'Check 2 rooms', 'No sound from 2 rooms',
+          alert: true);
+      // A room that is off is the more urgent news.
+      says(read([_room('c0', silence: 42), _room('c1', status: reconnecting)]),
+          'Reconnecting…', 'Big kid room is off',
+          alert: true);
+    });
+
+    test('never claims more than the rooms or the status say', () {
+      final late = read([_room('c0'), _room('c1', status: reconnecting)],
+          status: SessionStatus.playing);
+      expect(late.alert, isTrue);
+      expect(late.title, 'Reconnecting…');
+      final early = read(_rooms(2), status: SessionStatus.error);
+      expect(early.alert, isTrue);
+      expect(early.line, isNot(contains('live')));
+      final none = read(const [], status: SessionStatus.playing);
+      expect(none.alert, isTrue);
+      expect(none.title, 'Connecting…');
+    });
+  });
+
+  group('screen', () {
+    for (final size in const [
+      Size(320, 480),
+      Size(390, 844),
+      Size(844, 390),
+      Size(1280, 800),
+    ]) {
+      testWidgets('fits 1, 2, 3, 4 and 6 cameras at $size', (tester) async {
+        for (final n in [1, 2, 3, 4, 6]) {
+          for (final textScale in [1.0, 2.0]) {
+            await _pump(tester, _rooms(n), size: size, textScale: textScale);
+            expect(tester.takeException(), isNull, reason: '$n cameras');
+            expect(find.byType(ErrorWidget), findsNothing);
+            expect(find.byType(ToyChannel), findsNWidgets(n));
+            // One picture more each time.
+            for (var i = 0; i < n; i++) {
+              _actions(tester, 'c$i').onToggleVideo!();
+              await tester.pump(const Duration(milliseconds: 400));
+              expect(tester.takeException(), isNull,
+                  reason: '$n cameras, ${i + 1} pictures');
+              expect(_pictures(tester), hasLength(i + 1));
+              for (var j = 0; j <= i; j++) {
+                expect(_tile('c$j'), findsOneWidget,
+                    reason: '$n cameras, ${i + 1} pictures');
+              }
+            }
+          }
+        }
+      });
+    }
+
+    testWidgets('survives every state at once', (tester) async {
+      await _pump(tester, [
+        _room('c0', status: CameraConnectionStatus.connecting),
+        _room('c1', status: CameraConnectionStatus.reconnecting, muted: true),
+        _room('c2', status: CameraConnectionStatus.error, error: 'gone'),
+        _room('c3', silence: double.infinity),
+        _room('c4', level: double.nan, source: CameraSource.peer),
+      ]);
+      _tapShowAllPictures(tester);
+      await _settle(tester);
+      expect(tester.takeException(), isNull);
+      expect(find.byType(ErrorWidget), findsNothing);
+    });
+
+    testWidgets('has no app bar and no banner; Stop and Add work',
+        (tester) async {
+      final audio = await _pump(tester, _rooms(2));
+      expect(find.byType(AppBar), findsNothing);
+      expect(find.text('Monitoring active'), findsNothing);
+      expect(find.text('Listening'), findsOneWidget);
+      expect(find.text('6h 12m, all rooms live'), findsOneWidget);
+
+      await tester.tap(find.bySemanticsLabel('Add a room'));
+      await _settle(tester);
+      expect(find.text('Add camera to session'), findsOneWidget);
+      await tester.tap(find.text('Kitchen'));
+      await _settle(tester);
+      expect(audio.calls, ['add c3 video=false']);
+      expect(_channel('c3'), findsOneWidget);
+
+      await tester.tap(find.text('Stop'));
+      expect(audio.calls.last, 'stop');
+    });
+
+    testWidgets('can be stopped while everything still starts',
+        (tester) async {
+      final audio = await _pump(tester, null);
+      expect(find.text('Connecting…'), findsOneWidget);
+      expect(find.textContaining('live'), findsNothing);
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      await tester.tap(find.text('Stop'));
+      expect(audio.calls, ['stop']);
+    });
+
+    testWidgets('a wide header has room to add while pictures are on',
+        (tester) async {
+      await _pump(tester, _rooms(2), size: const Size(1280, 800));
+      await _show(tester, ['c0', 'c1']);
+      expect(find.bySemanticsLabel('Hide all pictures'), findsOneWidget);
+      expect(find.text('Add a room'), findsOneWidget);
+    });
+
+    testWidgets('Plain keeps the cards', (tester) async {
+      await _pump(tester, _rooms(2),
+          settings: const AppSettings(look: AppLook.plain));
+      expect(find.byType(ToyMonitor), findsNothing);
+      expect(find.text('Monitoring active'), findsOneWidget);
+    });
+
+    testWidgets('without a session both looks show the picker',
+        (tester) async {
+      await _pump(tester, const [], running: false);
+      expect(find.byType(ToyMonitor), findsNothing);
+      expect(find.text('Choose cameras to monitor'), findsOneWidget);
+    });
+
+    testWidgets('a channel survives a change of layout', (tester) async {
+      await _pump(tester, _rooms(3), size: const Size(390, 732));
+      final before = tester.state(_channel('c0'));
+      expect(tester.widget<ToyChannel>(_channel('c0')).form, ChannelForm.strip);
+      await _show(tester, ['c0', 'c1', 'c2']);
+      expect(tester.widget<ToyChannel>(_channel('c0')).form, ChannelForm.slim);
+      expect(tester.state(_channel('c0')), same(before));
+    });
+
+    testWidgets('faders of neighbours stay level under a picture',
+        (tester) async {
+      Rect grip(String id) => tester.getRect(find.descendant(
+          of: _channel(id), matching: find.byType(ToyFader)));
+      for (final (size, rooms) in const [
+        (Size(390, 732), 2),
+        (Size(390, 844), 3),
+        (Size(1280, 800), 4),
+      ]) {
+        await _pump(tester, _rooms(rooms), size: size);
+        final alone = tester.widget<ToyChannel>(_channel('c1'));
+        expect(alone.showSpeaker, isTrue);
+        await _show(tester, ['c0']);
+        for (var i = 0; i < rooms; i++) {
+          final channel = tester.widget<ToyChannel>(_channel('c$i'));
+          expect(channel.form, ChannelForm.strip, reason: '$size');
+          expect(channel.pictureOn, i == 0);
+          expect(channel.showSpeaker, isFalse);
+          expect(grip('c$i').top, grip('c0').top, reason: '$size c$i');
+          expect(grip('c$i').height, grip('c0').height, reason: '$size c$i');
+        }
+      }
+    });
+
+    testWidgets('the header lies over the cables', (tester) async {
+      await _pump(tester, _rooms(2));
+      final stack = tester.widget<Stack>(find
+          .descendant(
+              of: find.byType(ToyMonitor), matching: find.byType(Stack))
+          .first);
+      expect(stack.children.last.key, const ValueKey('header'));
+    });
+
+    testWidgets('neighbours are dressed differently', (tester) async {
+      await _pump(tester, _rooms(4));
+      final plastics = {
+        for (final c in tester.widgetList<ToyChannel>(find.byType(ToyChannel)))
+          c.dress.plastic,
+      };
+      expect(plastics, hasLength(4));
+      expect(plastics, contains(ChannelDress.defaultFor(0).plastic));
+    });
+  });
+
+  group('sound', () {
+    testWidgets('volume and mute reach the right camera', (tester) async {
+      final audio = await _pump(tester, _rooms(3));
+      _actions(tester, 'c1')
+        ..onVolume(33)
+        ..onVolume(400)
+        ..onVolume(double.nan)
+        ..onToggleMute();
+      expect(audio.calls, ['volume c1 33', 'volume c1 100', 'mute c1']);
+    });
+
+    testWidgets('an old action finds its camera at its new place',
+        (tester) async {
+      final audio = await _pump(tester, _rooms(3));
+      final second = _actions(tester, 'c1'), first = _actions(tester, 'c0');
+      audio.put([_room('c1'), _room('c2')]);
+      second
+        ..onVolume(20)
+        ..onToggleMute();
+      first
+        ..onVolume(20)
+        ..onToggleMute();
+      expect(audio.calls, ['volume c1 20', 'mute c1']);
+    });
+  });
+
+  group('pictures', () {
+    testWidgets('are switched per camera, never all at once', (tester) async {
+      final audio = await _pump(tester, _rooms(3));
+      await _show(tester, ['c1']);
+      expect(audio.calls, ['video c1 on']);
+      expect(_tile('c1'), findsOneWidget);
+      expect(tester.widget<ToyChannel>(_channel('c1')).pictureOn, isTrue);
+      expect(tester.widget<ToyChannel>(_channel('c0')).pictureOn, isFalse);
+
+      await tester.tap(find.text('Show all'));
+      await _settle(tester);
+      expect(audio.calls, ['video c1 on', 'video c0 on', 'video c2 on']);
+
+      audio.calls.clear();
+      expect(find.bySemanticsLabel('Add a room'), findsNothing);
+      await tester.tap(find.bySemanticsLabel('Hide all pictures'));
+      await _settle(tester);
+      expect(audio.calls, ['video c0 off', 'video c1 off', 'video c2 off']);
+      expect(find.byType(PictureTile), findsNothing);
+      expect(find.bySemanticsLabel('Add a room'), findsOneWidget);
+    });
+
+    testWidgets('the cross on a picture hides it', (tester) async {
+      final audio = await _pump(tester, _rooms(2));
+      await _show(tester, ['c0']);
+      expect(find.text('Show both'), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('Hide picture of Nursery'));
+      await _settle(tester);
+      expect(audio.calls, ['video c0 on', 'video c0 off']);
+      expect(find.byType(PictureTile), findsNothing);
+    });
+
+    testWidgets('the hole in the wall brings another one', (tester) async {
+      final audio = await _pump(tester, _rooms(4));
+      await _show(tester, ['c0', 'c1', 'c2']);
+      await tester.tap(find.bySemanticsLabel('Show picture of Kitchen'));
+      await _settle(tester);
+      expect(audio.calls.last, 'video c3 on');
+      expect(_pictures(tester), {'c0', 'c1', 'c2', 'c3'});
+    });
+
+    testWidgets('a paired phone never gets one', (tester) async {
+      final audio = await _pump(tester, [
+        _room('c0'),
+        _room('c1', source: CameraSource.peer),
+        _room('c2'),
+      ]);
+      expect(_actions(tester, 'c1').onToggleVideo, isNull);
+      await _show(tester, ['c0']);
+      await tester.tap(find.text('Show both'));
+      await _settle(tester);
+      expect(audio.calls, ['video c0 on', 'video c2 on']);
+      expect(_pictures(tester), {'c0', 'c2'});
+    });
+
+    testWidgets('a lone picture has nobody to show next to it',
+        (tester) async {
+      await _pump(
+          tester, [_room('c0'), _room('c1', source: CameraSource.peer)]);
+      await _show(tester, ['c0']);
+      expect(find.text('Show both'), findsNothing);
+    });
+
+    testWidgets('a player that refuses costs nothing but the picture',
+        (tester) async {
+      final audio = await _pump(tester, _rooms(2));
+      audio.videoFails = true;
+      await _show(tester, ['c0']);
+      _background(tester);
+      _foreground(tester);
+      await _settle(tester);
+      expect(tester.takeException(), isNull);
+      expect(find.byType(ToyChannel), findsNWidgets(2));
+    });
+
+    testWidgets('tapping one opens it over the whole screen', (tester) async {
+      await _pump(tester, _rooms(2));
+      await _show(tester, ['c0']);
+      await tester.tap(find.bySemanticsLabel('Nursery, full screen'));
+      await _settle(tester);
+      final screen =
+          tester.widget<ToyPictureScreen>(find.byType(ToyPictureScreen));
+      expect(screen.cameraId, 'c0');
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('background (D-06)', () {
+    testWidgets('only the pictures that are on go off, and come back',
+        (tester) async {
+      final audio = await _pump(tester, _rooms(3));
+      await _show(tester, ['c1']);
+      audio.calls.clear();
+      _background(tester);
+      expect(audio.calls, ['video c1 off']);
+      audio.calls.clear();
+      _foreground(tester);
+      expect(audio.calls, ['video c1 on']);
+      expect(_pictures(tester), {'c1'});
+    });
+
+    testWidgets('without pictures nothing is touched', (tester) async {
+      final audio = await _pump(tester, _rooms(2));
+      _background(tester);
+      _foreground(tester);
+      expect(audio.calls, isEmpty);
+    });
+
+    testWidgets('a camera that connects in the background stays dark until '
+        'the app is back', (tester) async {
+      final audio = await _pump(tester, [
+        _room('c0'),
+        _room('c1', status: CameraConnectionStatus.connecting),
+      ]);
+      await _show(tester, ['c1']);
+      _background(tester);
+      audio.calls.clear();
+      audio.put(_rooms(2));
+      await tester.pump();
+      expect(audio.calls, ['video c1 off']);
+      audio.calls.clear();
+      _foreground(tester);
+      expect(audio.calls, ['video c1 on']);
+    });
+
+    testWidgets('a removed camera is forgotten', (tester) async {
+      final audio = await _pump(tester, _rooms(3));
+      await _show(tester, ['c0', 'c1']);
+      await _removeByMenu(tester, 'c1');
+      expect(audio.calls.last, 'remove c1');
+      expect(_pictures(tester), {'c0'});
+
+      audio.calls.clear();
+      _background(tester);
+      _foreground(tester);
+      expect(audio.calls, ['video c0 off', 'video c0 on']);
+
+      // Added again it starts without a picture.
+      audio.calls.clear();
+      await audio.addCameraToSession('c1');
+      await _settle(tester);
+      expect(_pictures(tester), {'c0'});
+    });
+
+    testWidgets('a camera removed from another screen is forgotten too',
+        (tester) async {
+      final audio = await _pump(tester, _rooms(2));
+      await _show(tester, ['c1']);
+      // As the full-screen picture does it: past this screen's callback.
+      await audio.removeCamera('c1');
+      await audio.addCameraToSession('c1');
+      await _settle(tester);
+      expect(_pictures(tester), isEmpty);
+      expect(_tile('c1'), findsNothing);
+      expect(audio.calls, [
+        'video c1 on',
+        'remove c1',
+        'add c1 video=false',
+      ]);
+
+      audio.calls.clear();
+      _background(tester);
+      _foreground(tester);
+      expect(audio.calls, isEmpty);
+    });
+
+    testWidgets('pictures return after the streams restart', (tester) async {
+      final audio = await _pump(tester, _rooms(2));
+      await _show(tester, ['c1']);
+      audio.calls.clear();
+      audio.put(const []);
+      await _settle(tester);
+      audio.put(_rooms(2));
+      await _settle(tester);
+      expect(audio.calls, contains('video c1 on'));
+      expect(audio.calls, isNot(contains('video c0 on')));
+      expect(_pictures(tester), {'c1'});
+    });
+
+    testWidgets('the next session starts without pictures', (tester) async {
+      final audio = await _pump(tester, _rooms(1));
+      final session = ProviderScope.containerOf(
+              tester.element(find.byType(MonitoringScreen)))
+          .read(sessionHistoryProvider.notifier) as _Session;
+      await _show(tester, ['c0']);
+      // The last room went from another screen, which ends the session.
+      await audio.removeCamera('c0');
+      session.run(false);
+      await _settle(tester);
+      audio.calls.clear();
+      await tester.tap(find.text('Start monitoring'));
+      session.run(true);
+      await _settle(tester);
+      expect(find.byType(ToyMonitor), findsOneWidget);
+      expect(audio.calls, ['start']);
+      expect(_pictures(tester), isEmpty);
+    });
+  });
+
+  group('sheets', () {
+    testWidgets('details follow the camera and show why it is lost',
+        (tester) async {
+      final audio = await _pump(tester, _rooms(2));
+      _actions(tester, 'c0').onDetails();
+      await _settle(tester);
+      expect(find.text('Nursery details'), findsOneWidget);
+      expect(find.text('UniFi Protect camera'), findsOneWidget);
+      expect(find.text('Device:'), findsOneWidget);
+
+      audio.put([
+        _room('c0',
+            status: CameraConnectionStatus.error, error: 'No route to host'),
+        _room('c1'),
+      ]);
+      await _settle(tester);
+      expect(find.text('No route to host'), findsOneWidget);
+      expect(find.text('Camera unreachable'), findsWidgets);
+    });
+
+    testWidgets('details never show the token of a paired phone',
+        (tester) async {
+      const url = 'http://192.168.1.9:8123/roomtone/v1/audio?token=s3cret';
+      await _pump(tester, [
+        _room('c0',
+            source: CameraSource.peer,
+            status: CameraConnectionStatus.error,
+            url: url,
+            error: 'player.open($url) exceeded 15s'),
+      ]);
+      _actions(tester, 'c0').onDetails();
+      await _settle(tester);
+      expect(find.text('Paired phone'), findsOneWidget);
+      expect(find.textContaining('exceeded 15s'), findsOneWidget);
+      expect(find.textContaining('192.168.1.9:8123'), findsWidgets);
+      expect(find.textContaining('s3cret'), findsNothing);
+    });
+
+    testWidgets('every sheet closes when its camera leaves', (tester) async {
+      final audio = await _pump(tester, _rooms(2));
+      final opens = <String, void Function(RoomActions)>{
+        'Nursery details': (a) => a.onDetails(),
+        'Nursery quality': (a) => a.onQuality!(),
+        'Remove Nursery?': (a) => a.onRemove(),
+      };
+      for (final MapEntry(key: title, value: open) in opens.entries) {
+        open(_actions(tester, 'c0'));
+        await _settle(tester);
+        expect(find.text(title), findsOneWidget);
+        // Another camera leaving is none of its business.
+        audio.put([_room('c0')]);
+        await _settle(tester);
+        expect(find.text(title), findsOneWidget);
+        audio.put([_room('c1')]);
+        await _settle(tester);
+        expect(find.text(title), findsNothing, reason: title);
+        expect(find.byType(ToyMonitor), findsOneWidget);
+        audio.put(_rooms(2));
+        await _settle(tester);
+      }
+      expect(audio.calls, isEmpty);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a sheet under another page closes without that page',
+        (tester) async {
+      final audio = await _pump(tester, _rooms(2));
+      _actions(tester, 'c0').onDetails();
+      await _settle(tester);
+      Navigator.of(tester.element(find.text('Nursery details'))).push(
+          MaterialPageRoute<void>(builder: (_) => const Text('On top')));
+      await _settle(tester);
+      audio.put([_room('c1')]);
+      await _settle(tester);
+      expect(find.text('On top'), findsOneWidget);
+      Navigator.of(tester.element(find.text('On top'))).pop();
+      await _settle(tester);
+      expect(find.text('Nursery details'), findsNothing);
+      expect(find.byType(ToyMonitor), findsOneWidget);
+    });
+
+    testWidgets('quality warns, marks the one that is on, and switches',
+        (tester) async {
+      final audio = await _pump(tester, _rooms(2));
+      _actions(tester, 'c1').onQuality!();
+      await _settle(tester);
+      expect(find.textContaining('goes quiet for a moment'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.widgetWithText(ListTile, 'Low'),
+          matching: find.byIcon(Icons.radio_button_checked),
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Low'));
+      await _settle(tester);
+      expect(audio.calls, isEmpty);
+
+      _actions(tester, 'c1').onQuality!();
+      await _settle(tester);
+      // It moved up while the sheet was open.
+      audio.put([_room('c1'), _room('c2')]);
+      await _settle(tester);
+      await tester.tap(find.text('High'));
+      await _settle(tester);
+      expect(audio.calls, ['quality c1 high']);
+      expect(find.text('Big kid room quality'), findsNothing);
+    });
+
+    testWidgets('quality waits for a camera that is not live', (tester) async {
+      final audio = await _pump(tester, [
+        _room('c0', status: CameraConnectionStatus.reconnecting),
+        _room('c1', qualities: const {'low': 'a'}),
+      ]);
+      expect(_actions(tester, 'c1').onQuality, isNull);
+      _actions(tester, 'c0').onQuality!();
+      await _settle(tester);
+      expect(find.textContaining('once Nursery is live again'), findsOneWidget);
+      await tester.tap(find.text('High'));
+      await _settle(tester);
+      expect(audio.calls, isEmpty);
+    });
+
+    testWidgets('removing asks first', (tester) async {
+      final audio = await _pump(tester, _rooms(2));
+      _actions(tester, 'c0').onRemove();
+      await _settle(tester);
+      expect(find.textContaining('Stops just this camera.'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await _settle(tester);
+      expect(audio.calls, isEmpty);
+
+      await _removeByMenu(tester, 'c0');
+      expect(audio.calls, ['remove c0']);
+      expect(_channel('c0'), findsNothing);
+    });
+
+    testWidgets('dress up opens for the right room', (tester) async {
+      await _pump(tester, _rooms(2));
+      _actions(tester, 'c1').onDressUp();
+      await _settle(tester);
+      final screen = tester.widget<DressUpScreen>(find.byType(DressUpScreen));
+      expect((screen.cameraId, screen.index), ('c1', 1));
+      expect(tester.takeException(), isNull);
+    });
+  });
+}
+
+void _tapShowAllPictures(WidgetTester tester) {
+  final props = tester.widget<ToyMonitor>(find.byType(ToyMonitor)).props;
+  props.onPictures({for (final c in props.cameras) c.cameraId});
+}
+
+Future<void> _removeByMenu(WidgetTester tester, String id) async {
+  _actions(tester, id).onRemove();
+  await _settle(tester);
+  await tester.tap(find.text('Remove'));
+  await _settle(tester);
+}

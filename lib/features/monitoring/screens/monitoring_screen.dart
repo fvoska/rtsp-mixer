@@ -4,11 +4,13 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/logging/app_logger.dart';
+import '../../../core/look/app_look.dart';
 import '../../../core/providers/settings_provider.dart';
 import '../../../core/services/foreground_service.dart';
 import '../../../core/theme/app_typography.dart';
@@ -23,6 +25,8 @@ import '../../cameras/providers/ordered_cameras_provider.dart';
 import '../../cameras/widgets/camera_sort_sheet.dart';
 import '../../cameras/widgets/camera_source_badge.dart';
 import '../../peer/helpers/peer_urls.dart';
+import '../../toy/models/channel_contract.dart';
+import '../../toy/widgets/toy_monitor.dart';
 import '../helpers/session_status.dart';
 import '../helpers/uptime_format.dart';
 import '../models/player_state.dart';
@@ -77,6 +81,9 @@ class _MonitoringScreenState extends ConsumerState<MonitoringScreen>
   bool _videoSuspendedByLifecycle = false;
   bool _disposed = false;
 
+  /// Cameras that were streaming at the last change of the session.
+  Set<String> _streaming = const {};
+
   @override
   void initState() {
     super.initState();
@@ -123,6 +130,13 @@ class _MonitoringScreenState extends ConsumerState<MonitoringScreen>
   /// Begin monitoring with the current camera selection. Used by both
   /// the explicit Start button and the auto-resume path.
   Future<void> _startMonitoringFlow() async {
+    // A new session starts without pictures, however the last one ended. Not
+    // when the session empties: a settings change restarts it that way, and
+    // then the pictures come back.
+    if (_isToy) {
+      _globalVideo = false;
+      _perCameraVideo.clear();
+    }
     await ref.read(audioPlayerProvider.notifier).startMonitoring();
     final monState = ref.read(audioPlayerProvider).value;
     if (monState != null && monState.cameras.isNotEmpty) {
@@ -173,6 +187,17 @@ class _MonitoringScreenState extends ConsumerState<MonitoringScreen>
   bool get _anyVideoOn =>
       _globalVideo || _perCameraVideo.values.any((v) => v);
 
+  bool get _isToy => ref.read(settingsProvider).look == AppLook.toy;
+
+  List<CameraAudioState> get _cameras =>
+      ref.read(audioPlayerProvider).value?.cameras ?? const [];
+
+  /// Cameras whose picture is on in the Playful look. A paired phone has none.
+  Set<String> _picturesOf(List<CameraAudioState> cameras) => {
+        for (final c in cameras)
+          if (!c.isPeer && _isVideoOn(c.cameraId)) c.cameraId,
+      };
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (_disposed) return;
@@ -183,8 +208,17 @@ class _MonitoringScreenState extends ConsumerState<MonitoringScreen>
           state == AppLifecycleState.paused) {
         if (_anyVideoOn) {
           appLog('LIFECYCLE', 'App backgrounded — disabling video preview (D-06)');
+          final already = _videoSuspendedByLifecycle;
           _videoSuspendedByLifecycle = true;
-          notifier.setVideoEnabled(false);
+          if (_isToy) {
+            // The way out and the way back both pass through several states.
+            if (already) return;
+            for (final id in _picturesOf(_cameras)) {
+              _applyVideo(id, false);
+            }
+          } else {
+            notifier.setVideoEnabled(false);
+          }
         }
       } else if (state == AppLifecycleState.resumed) {
         if (_videoSuspendedByLifecycle) {
@@ -200,9 +234,92 @@ class _MonitoringScreenState extends ConsumerState<MonitoringScreen>
 
   void _restoreVideoState() {
     final notifier = ref.read(audioPlayerProvider.notifier);
-    final cameras = ref.read(audioPlayerProvider).value?.cameras ?? [];
-    for (final cam in cameras) {
+    if (_isToy) {
+      for (final id in _picturesOf(_cameras)) {
+        _applyVideo(id, true);
+      }
+      return;
+    }
+    for (final cam in _cameras) {
       notifier.setVideoEnabledForCamera(cam.cameraId, _isVideoOn(cam.cameraId));
+    }
+  }
+
+  /// Switch one camera's video decoding. A failure costs the picture, never
+  /// the sound.
+  Future<void> _applyVideo(String cameraId, bool on) async {
+    try {
+      await ref
+          .read(audioPlayerProvider.notifier)
+          .setVideoEnabledForCamera(cameraId, on);
+    } catch (e) {
+      appLog('UI', 'Video ${on ? "on" : "off"} failed for $cameraId: $e');
+    }
+  }
+
+  /// Keeps the picture choices in step with the cameras in the session.
+  void _onSession(MonitoringState? session) {
+    final cameras = session?.cameras ?? const <CameraAudioState>[];
+    // Compared with the session itself, because a room can be removed from
+    // other places than this screen. Empty is also what a restart passes
+    // through; see [_startMonitoringFlow].
+    if (cameras.isNotEmpty) {
+      final ids = {for (final c in cameras) c.cameraId};
+      _perCameraVideo.removeWhere((id, _) => !ids.contains(id));
+    }
+    final streaming = {
+      for (final c in cameras)
+        if (c.isLive) c.cameraId,
+    };
+    final fresh = streaming.difference(_streaming);
+    _streaming = streaming;
+    if (!_isToy) return;
+    // A new player knows nothing of a choice made before it existed: after a
+    // restart, or while the camera was still connecting.
+    for (final c in cameras) {
+      if (c.isPeer || !fresh.contains(c.cameraId)) continue;
+      final on = _isVideoOn(c.cameraId);
+      if (on || _perCameraVideo.containsKey(c.cameraId)) {
+        _applyVideo(c.cameraId, on && !_videoSuspendedByLifecycle);
+      }
+    }
+  }
+
+  /// Show exactly the pictures of [wanted] (Playful). Only cameras that change
+  /// are touched.
+  void _setPictures(Set<String> wanted) {
+    final cameras = _cameras;
+    final before = _picturesOf(cameras);
+    setState(() {
+      for (final c in cameras) {
+        _perCameraVideo[c.cameraId] = !c.isPeer && wanted.contains(c.cameraId);
+      }
+      // From here on every camera has its own choice, and an added one starts
+      // without a picture.
+      _globalVideo = false;
+    });
+    final after = _picturesOf(cameras);
+    appLog('UI', 'Pictures: ${after.length} of ${cameras.length}');
+    for (final id in before.difference(after)) {
+      _applyVideo(id, false);
+    }
+    for (final id in after.difference(before)) {
+      _applyVideo(id, true);
+    }
+  }
+
+  Widget? _picture(String cameraId) {
+    try {
+      final controller =
+          ref.read(audioPlayerProvider.notifier).getVideoController(cameraId);
+      // See-through until the first frame, so what is behind it can say that
+      // the picture is on its way.
+      return controller == null
+          ? null
+          : cameraVideo(controller, fill: Colors.transparent);
+    } catch (e) {
+      appLog('UI', 'No picture for $cameraId: $e');
+      return null;
     }
   }
 
@@ -233,8 +350,10 @@ class _MonitoringScreenState extends ConsumerState<MonitoringScreen>
   }
 
   Future<void> _onRemoveCamera(String cameraId) async {
-    await ref.read(audioPlayerProvider.notifier).removeCamera(cameraId);
+    // Forgotten first: closing the player takes a moment, and the camera may
+    // be added again meanwhile.
     _perCameraVideo.remove(cameraId);
+    await ref.read(audioPlayerProvider.notifier).removeCamera(cameraId);
     if (mounted) setState(() {});
   }
 
@@ -242,16 +361,67 @@ class _MonitoringScreenState extends ConsumerState<MonitoringScreen>
     await ref
         .read(audioPlayerProvider.notifier)
         .addCameraToSession(cameraId, videoPreview: _isVideoOn(cameraId));
+    if (!mounted) return;
+    // The app may have gone to the background while the camera connected.
+    if (_videoSuspendedByLifecycle && _isVideoOn(cameraId)) {
+      await _applyVideo(cameraId, false);
+    }
     if (mounted) setState(() {});
+  }
+
+  /// Open a picker of cameras that exist but aren't in the mix yet, and add
+  /// the chosen one to the LIVE session (never restarts the others).
+  void _openAddPicker() {
+    final cameraState = ref.read(cameraNotifierProvider).value;
+    final addable = addableCameras(ref.read(orderedCamerasProvider), _cameras);
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (sheetContext) => _AddCameraSheet(
+        cameras: addable,
+        showSource: cameraState?.hasMixedSources ?? false,
+        onPick: (id) {
+          Navigator.of(sheetContext).pop();
+          _onAddCamera(id);
+        },
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(audioPlayerProvider, (_, next) {
+      try {
+        _onSession(next.value);
+      } catch (e) {
+        appLog('UI', 'Pictures out of step with the session: $e');
+      }
+    });
     final monitoringState = ref.watch(audioPlayerProvider);
     final sessionHistory = ref.watch(sessionHistoryProvider).value;
     final authState = ref.watch(authNotifierProvider).value;
     final hasCurrentSession = sessionHistory?.current != null ||
         (authState?.resumeMonitoring ?? false);
+    final isToy = ref.watch(settingsProvider.select((s) => s.look)) ==
+        AppLook.toy;
+
+    if (hasCurrentSession && isToy) {
+      final cameras =
+          monitoringState.value?.cameras ?? const <CameraAudioState>[];
+      return _ToyScaffold(
+        child: ToyMonitor(
+          props: LiveDeskProps(
+            cameras: cameras,
+            status: resolveSessionStatus(monitoringState),
+            pictures: _picturesOf(cameras),
+            onPictures: _setPictures,
+            onAddRoom: _openAddPicker,
+            onStop: _onStopPressed,
+            onRemoveRoom: _onRemoveCamera,
+            picture: _picture,
+          ),
+        ),
+      );
+    }
 
     return Scaffold(
       appBar: AppBar(title: const Text('Monitoring')),
@@ -274,12 +444,35 @@ class _MonitoringScreenState extends ConsumerState<MonitoringScreen>
                     isVideoOn: _isVideoOn,
                     onToggleCameraVideo: _toggleCameraVideo,
                     onRemoveCamera: _onRemoveCamera,
-                    onAddCamera: _onAddCamera,
+                    onAddCamera: _openAddPicker,
                   )
                 : _IdleCameraPicker(onStart: _startMonitoringFlow),
           ),
         ],
       ),
+    );
+  }
+}
+
+/// The screen around the toy desk. Without an app bar nothing else tells the
+/// system whether the status bar lies on a light or a dark ground.
+class _ToyScaffold extends StatelessWidget {
+  const _ToyScaffold({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final brightness = Theme.of(context).brightness;
+    final icons =
+        brightness == Brightness.dark ? Brightness.light : Brightness.dark;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarBrightness: brightness,
+        statusBarIconBrightness: icons,
+      ),
+      child: Scaffold(body: SafeArea(child: child)),
     );
   }
 }
@@ -369,7 +562,7 @@ class _LiveMonitoringView extends ConsumerWidget {
   final bool Function(String cameraId) isVideoOn;
   final void Function(String cameraId) onToggleCameraVideo;
   final Future<void> Function(String cameraId) onRemoveCamera;
-  final Future<void> Function(String cameraId) onAddCamera;
+  final VoidCallback onAddCamera;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -389,25 +582,6 @@ class _LiveMonitoringView extends ConsumerWidget {
         // Only distinguish sources when more than one type is being monitored.
         final showSourceBadge =
             state.cameras.map((c) => c.source).toSet().length > 1;
-
-        // Open a picker of cameras that exist but aren't in the mix yet, and
-        // add the chosen one to the LIVE session (never restarts the others).
-        void openAddPicker() {
-          final cameraState = ref.read(cameraNotifierProvider).value;
-          final addable =
-              addableCameras(ref.read(orderedCamerasProvider), state.cameras);
-          showModalBottomSheet<void>(
-            context: context,
-            builder: (sheetContext) => _AddCameraSheet(
-              cameras: addable,
-              showSource: cameraState?.hasMixedSources ?? false,
-              onPick: (id) {
-                Navigator.of(sheetContext).pop();
-                onAddCamera(id);
-              },
-            ),
-          );
-        }
 
         return LayoutBuilder(
           builder: (context, constraints) {
@@ -433,7 +607,7 @@ class _LiveMonitoringView extends ConsumerWidget {
                     cameraCount: state.cameras.length,
                     onToggleGlobalVideo: onToggleGlobalVideo,
                     onToggleShowDetails: onToggleShowDetails,
-                    onAddCamera: openAddPicker,
+                    onAddCamera: onAddCamera,
                   ),
                   _ListeningStatusLine(
                     status: resolveSessionStatus(monitoringState),

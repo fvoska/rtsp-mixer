@@ -39,6 +39,9 @@ void main() {
       expect(words(_cam(level: 0.9, muted: true)), 'Room is loud');
       expect(words(_cam(level: 0.4, muted: true)), 'Room: some noise');
       expect(words(_cam(silence: 42)), 'No sound for 42s');
+      expect(words(_cam(silence: 330)), 'No sound for 5m');
+      expect(words(_cam(silence: 3600)), 'No sound for 1h');
+      expect(words(_cam(silence: 3725)), 'No sound for 1h 2m');
       expect(words(_cam(status: CameraConnectionStatus.connecting)),
           'Connecting…');
       expect(words(_cam(status: CameraConnectionStatus.reconnecting)),
