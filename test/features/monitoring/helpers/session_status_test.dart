@@ -155,6 +155,25 @@ void main() {
           'Reconnecting…');
     });
 
+    test('a connected room without sound is not healthy', () {
+      final silent = room('A').copyWith(silenceDuration: 45);
+      expect(sessionStatusOf([silent, room('B')]), SessionStatus.silent);
+      expect(sessionStatusOf([silent, room('B')]).isHealthy, isFalse);
+      expect(monitorTitle([silent, room('B')]), 'No sound from a room');
+      expect(sessionNotificationText([silent, room('B')]),
+          'Monitoring: A (no sound), B');
+      // One that is gone altogether weighs more.
+      expect(sessionStatusOf([silent, room('B', live: false)]),
+          SessionStatus.reconnecting);
+    });
+
+    test('volume 0 is not listening either', () {
+      final down = room('A').copyWith(volume: 0);
+      expect(monitorTitle([down]), 'Volume is at 0');
+      expect(monitorTitle([down, room('B')]), 'Listening');
+      expect(sessionNotificationText([down]), 'Monitoring: A (volume at 0)');
+    });
+
     test('names the rooms that are muted', () {
       expect(
         sessionNotificationText([

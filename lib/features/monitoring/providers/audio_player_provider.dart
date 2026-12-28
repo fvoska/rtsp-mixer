@@ -1872,10 +1872,8 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
     if (cameraIndex < 0 || cameraIndex >= current.cameras.length) return;
 
     final camState = current.cameras[cameraIndex];
-    final player = _players[camState.cameraId];
-    if (player == null) return;
-
-    player.setVolume(camState.isMuted ? 0.0 : volume);
+    // Without a player yet the choice still counts: connecting applies it.
+    _players[camState.cameraId]?.setVolume(camState.isMuted ? 0.0 : volume);
     appLog('AUDIO', '${camState.cameraName} volume=${volume.toStringAsFixed(0)}');
 
     state = AsyncData(
@@ -1894,10 +1892,9 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
 
     final camState = current.cameras[cameraIndex];
     final player = _players[camState.cameraId];
-    if (player == null) return;
 
     if (camState.isMuted) {
-      player.setVolume(camState.preMuteVolume);
+      player?.setVolume(camState.preMuteVolume);
       appLog('AUDIO', '${camState.cameraName} unmuted (vol=${camState.preMuteVolume.toStringAsFixed(0)})');
       state = AsyncData(
         current.copyWithCamera(
@@ -1906,7 +1903,7 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
         ),
       );
     } else {
-      player.setVolume(0.0);
+      player?.setVolume(0.0);
       appLog('AUDIO', '${camState.cameraName} muted');
       state = AsyncData(
         current.copyWithCamera(
@@ -2009,26 +2006,25 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
       try {
         _reconnectSupervisor.cancel(camState.cameraId);
       } catch (_) {}
-      final updated = state.value!;
-      state = AsyncData(updated.copyWithCamera(
-        cameraIndex,
-        updated.cameras[cameraIndex].copyWith(
+      // By id: rooms may have been added or removed in the meantime.
+      _updateCamera(
+        camState.cameraId,
+        (c) => c.copyWith(
           connectionStatus: CameraConnectionStatus.playing,
           activeStreamUrl: winner.url,
         ),
-      ));
+      );
       appLog('AUDIO',
           '${camState.cameraName} now playing $quality via ${winner.label} candidate');
     } catch (e) {
       appLog('AUDIO', 'Error switching quality: $e');
-      final updated = state.value!;
-      state = AsyncData(updated.copyWithCamera(
-        cameraIndex,
-        updated.cameras[cameraIndex].copyWith(
+      _updateCamera(
+        camState.cameraId,
+        (c) => c.copyWith(
           connectionStatus: CameraConnectionStatus.error,
           errorMessage: e.toString(),
         ),
-      ));
+      );
     }
   }
 

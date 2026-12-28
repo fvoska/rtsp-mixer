@@ -51,6 +51,37 @@ ToyPose _play(List<(double, ToyPose)> frames, double t, Curve curve) {
   return frames.last.$2;
 }
 
+/// One clock for the idle motion of all channels. With a timer each, rooms that
+/// appeared at different moments would each ask for frames of their own: six
+/// rooms made 60 a second out of 10.
+class _IdleClock {
+  static final Map<ChannelMotion, Duration> _running = {};
+  static Timer? _timer;
+  static int _ticks = 0;
+
+  static void run(ChannelMotion motion, Duration? every) {
+    if (every == null) {
+      _running.remove(motion);
+    } else {
+      _running[motion] = every;
+    }
+    if (_running.isEmpty) {
+      _timer?.cancel();
+      _timer = null;
+      return;
+    }
+    _timer ??= Timer.periodic(ChannelMotion.swinging, (_) {
+      _ticks++;
+      for (final MapEntry(key: motion, value: every)
+          in _running.entries.toList()) {
+        final share =
+            every.inMilliseconds ~/ ChannelMotion.swinging.inMilliseconds;
+        if (_ticks % share == 0) motion._tick(every);
+      }
+    });
+  }
+}
+
 /// Everything on a channel that moves: short answers to a change of state, and
 /// the idle swinging and breathing, which runs on a slow timer so a night of
 /// it costs next to nothing.
@@ -82,7 +113,6 @@ class ChannelMotion extends ChangeNotifier {
 
   final AnimationController _plug;
   final AnimationController _hush;
-  Timer? _idle;
   Duration? _every;
   Duration _elapsed = Duration.zero;
   bool? _wasPlugged;
@@ -136,14 +166,13 @@ class ChannelMotion extends ChangeNotifier {
     }
     if (every == _every) return;
     _every = every;
-    _idle?.cancel();
-    _idle = every == null
-        ? null
-        : Timer.periodic(every, (_) {
-            _elapsed += every!;
-            notifyListeners();
-          });
+    _IdleClock.run(this, every);
     _elapsed = Duration.zero;
+  }
+
+  void _tick(Duration passed) {
+    _elapsed += passed;
+    notifyListeners();
   }
 
   double _phase(int period) => (_elapsed.inMilliseconds % period) / period;
@@ -238,7 +267,7 @@ class ChannelMotion extends ChangeNotifier {
 
   @override
   void dispose() {
-    _idle?.cancel();
+    _IdleClock.run(this, null);
     _plug.dispose();
     _hush.dispose();
     super.dispose();

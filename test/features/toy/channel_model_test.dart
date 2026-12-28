@@ -32,6 +32,19 @@ void main() {
     String words(CameraAudioState c, {bool saver = false}) =>
         ChannelMood.of(c, batterySaver: saver).words;
 
+    test('a muted room nobody measures is not called quiet', () {
+      final m = ChannelMood.of(_cam(level: 0.95).copyWith(isMuted: true),
+          batterySaver: true);
+      expect(m.words, 'Meter resting');
+      expect(m.shortWords, 'Muted');
+    });
+
+    test('volume 0 is said, because the meter goes on moving', () {
+      final m = ChannelMood.of(_cam(level: 0.95).copyWith(volume: 0));
+      expect((m.words, m.shortWords), ('Volume is at 0', 'Volume 0'));
+      expect(m.muted, isFalse);
+    });
+
     test('says what is going on in every state', () {
       expect(words(_cam()), 'Quiet');
       expect(words(_cam(level: 0.4)), 'Some noise');

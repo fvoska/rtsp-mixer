@@ -59,7 +59,7 @@ class SessionStarter {
     // Seed both notifications with the health we already know: a camera that
     // failed to open must not spend its first second labelled "Listening".
     // Subsequent transitions are pushed by the notifier's own refresh.
-    final title = sessionNotificationTitle(sessionStatusOf(cameras));
+    final title = monitorTitle(cameras);
     await _try('foreground service', () => _keepAlive(names, title: title));
     await _try('resume flag',
         () => _ref.read(storageProvider).write('was_monitoring', 'true'));

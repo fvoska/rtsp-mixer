@@ -683,12 +683,13 @@ void main() {
       await t.pumpAndSettle();
     }
 
-    testWidgets('"Hide video" only closes the screen', (t) async {
+    testWidgets('offers no "Hide video" that would only close the screen',
+        (t) async {
       await open(t);
-      await choose(t, 'Hide video');
-      expect(find.byType(ToyPictureScreen), findsNothing);
-      expect(pops, 1);
-      expect(audio.cameras.length, 3);
+      await t.tap(find.bySemanticsLabel('More options for Nursery'));
+      await t.pumpAndSettle();
+      expect(find.text('Details'), findsOneWidget);
+      expect(find.text('Hide video'), findsNothing);
     });
 
     group('"Remove"', () {

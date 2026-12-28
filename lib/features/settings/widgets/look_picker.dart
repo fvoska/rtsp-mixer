@@ -51,6 +51,7 @@ class _LookCard extends StatelessWidget {
       button: true,
       selected: selected,
       label: '${appLookLabel(look)} look',
+      onTap: onTap,
       excludeSemantics: true,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 160),

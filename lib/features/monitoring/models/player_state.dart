@@ -233,6 +233,8 @@ class CameraAudioState {
   bool get isLive => connectionStatus == CameraConnectionStatus.playing;
   bool get isError => connectionStatus == CameraConnectionStatus.error;
   bool get isReconnecting => connectionStatus == CameraConnectionStatus.reconnecting;
+  /// Muted, or turned all the way down: nobody hears this room.
+  bool get isInaudible => isMuted || !(volume > 0);
   bool get isSuspiciouslySilent => isLive && silenceDuration > 10.0;
 }
 

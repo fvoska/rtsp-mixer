@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../auth/providers/auth_provider.dart';
+import '../../cameras/helpers/camera_subtitle.dart';
 import '../../cameras/models/protect_camera.dart';
 import '../../cameras/providers/camera_provider.dart';
 import '../../cameras/providers/ordered_cameras_provider.dart';
@@ -68,8 +69,7 @@ class _RoomsStepState extends ConsumerState<RoomsStep> {
         .loadCameras(auth?.host, auth?.remoteHost));
   }
 
-  static bool _canListen(ProtectCamera camera) =>
-      !camera.isUnifi || camera.rtspsStreamUrls.isNotEmpty;
+  static bool _canListen(ProtectCamera camera) => cameraTrouble(camera) == null;
 
   @override
   Widget build(BuildContext context) {
@@ -171,7 +171,8 @@ class _RoomsStepState extends ConsumerState<RoomsStep> {
     required bool on,
     required ChannelDress dress,
   }) {
-    final can = _canListen(camera);
+    final trouble = cameraTrouble(camera);
+    final can = trouble == null;
     final mode = ToyMode.of(context);
     final plastic = ChannelPalette.of(dress.plastic, mode, gone: !can);
     final ink = style.isToy ? plastic.ink : style.ink;
@@ -189,11 +190,11 @@ class _RoomsStepState extends ConsumerState<RoomsStep> {
         ),
         const SizedBox(height: 2),
         Text(
-          !can
-              ? 'RTSP is off for this camera'
+          trouble != null
+              ? cameraTroubleReason(trouble)
               : on
-                  ? 'Listening'
-                  : 'Not listening',
+                  ? 'Will listen'
+                  : 'Off',
           style: style.body(15, color: ink, height: 1.3),
         ),
       ],

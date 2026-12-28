@@ -155,9 +155,8 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
     return sessionNotificationText(monState.cameras);
   }
 
-  String _currentNotificationTitle() => sessionNotificationTitle(
-    resolveSessionStatus(ref.read(audioPlayerProvider)),
-  );
+  String _currentNotificationTitle() =>
+      monitorTitle(ref.read(audioPlayerProvider).value?.cameras ?? const []);
 
   @override
   Widget build(BuildContext context) {

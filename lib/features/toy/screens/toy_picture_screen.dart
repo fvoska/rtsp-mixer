@@ -81,7 +81,8 @@ class _ToyPictureScreenState extends ConsumerState<ToyPictureScreen> {
   late final _actions = RoomActions(
     onVolume: (v) => _onRoom((audio, index) => audio.setVolume(index, v)),
     onToggleMute: () => _onRoom((audio, index) => audio.toggleMute(index)),
-    onToggleVideo: _close,
+    // "Back to all rooms" leaves; the desk is where pictures are switched.
+    onToggleVideo: null,
     onDressUp: _dressUp,
     onQuality: null,
     onDetails: _details,

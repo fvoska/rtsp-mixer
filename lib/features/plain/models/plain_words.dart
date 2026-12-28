@@ -61,6 +61,7 @@ List<String> plainWords(ChannelMood mood, {bool explained = false}) {
         ? ['Muted, phone at $battery%', 'Phone $battery%']
         : [mood.words, 'Phone at $battery%', 'Phone $battery%'];
   }
+  if (mood.turnedDown) return [mood.words, mood.shortWords];
   if (mood.resting) {
     return mood.muted
         ? const ['Muted, meter resting', 'Muted']

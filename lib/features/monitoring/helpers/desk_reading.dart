@@ -44,9 +44,13 @@ class DeskReading {
       );
     }
     final off = [for (final c in cameras) if (!c.isLive) c];
-    if (off.isNotEmpty || !status.isHealthy) {
+    // A silent room is connected: it is named further down.
+    if (off.isNotEmpty ||
+        (!status.isHealthy && status != SessionStatus.silent)) {
       // The status can be a frame older than the rooms.
-      final now = status.isHealthy ? sessionStatusOf(cameras) : status;
+      final now = status.isHealthy || status == SessionStatus.silent
+          ? sessionStatusOf(cameras)
+          : status;
       return DeskReading(
         sessionNotificationTitle(now),
         switch (off.length) {
@@ -68,16 +72,19 @@ class DeskReading {
               'No sound from ${silent.length} rooms',
               alert: true, grave: true);
     }
-    final muted = cameras.where((c) => c.isMuted).length;
+    final muted = cameras.where((c) => c.isInaudible).length;
+    final how = muted > 0 && !cameras.any((c) => c.isMuted)
+        ? 'at volume 0'
+        : 'muted';
     final rooms = cameras.length == 1
-        ? (muted == 1 ? 'room muted' : 'room live')
+        ? (muted == 1 ? 'room $how' : 'room live')
         : muted == cameras.length
-            ? 'all rooms muted'
+            ? 'all rooms $how'
             : muted > 0
-                ? '$muted ${muted == 1 ? 'room' : 'rooms'} muted'
+                ? '$muted ${muted == 1 ? 'room' : 'rooms'} $how'
                 : 'all rooms live';
     return DeskReading(
-      sessionNotificationTitle(SessionStatus.playing),
+      monitorTitle(cameras),
       uptime == null
           ? rooms[0].toUpperCase() + rooms.substring(1)
           : '$uptime, $rooms',

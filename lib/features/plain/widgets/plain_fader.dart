@@ -64,6 +64,13 @@ class _PlainFaderState extends State<PlainFader> {
   /// The finger's own position, never past the ends, so that turning back
   /// answers at once.
   double _finger = 0;
+
+  /// Where the finger landed, and how far it went before the cap started to
+  /// follow: the gesture may start on touch, and a tap is never perfectly
+  /// still.
+  Offset _down = Offset.zero;
+  double _lead = 0;
+  static const _tapWobble = 6.0;
   bool _focused = false;
 
   double get _volume =>
@@ -72,14 +79,23 @@ class _PlainFaderState extends State<PlainFader> {
 
   bool get _standing => widget.geometry.standing;
 
-  void _grab(DragStartDetails _) {
+  double _along(Offset travel) => _standing ? -travel.dy : travel.dx;
+
+  void _touch(DragDownDetails details) => _down = details.localPosition;
+
+  void _grab(DragStartDetails details) {
     _finger = _volume;
+    _lead = _along(details.localPosition - _down);
     setState(() => _held = _volume);
   }
 
   void _drag(DragUpdateDetails details) {
-    final moved = _standing ? -details.delta.dy : details.delta.dx;
+    final moved = _along(details.delta);
     if (!moved.isFinite || _held == null) return;
+    if (_lead.abs() < _tapWobble) {
+      _lead += moved;
+      return;
+    }
     _finger = (_finger + moved / widget.geometry.travel * 100)
         .clamp(0.0, 100.0);
     final next = _finger.roundToDouble();
@@ -179,10 +195,12 @@ class _PlainFaderState extends State<PlainFader> {
                   behavior: HitTestBehavior.opaque,
                   excludeFromSemantics: true,
                   supportedDevices: _devices,
+                  onVerticalDragDown: _standing ? _touch : null,
                   onVerticalDragStart: _standing ? _grab : null,
                   onVerticalDragUpdate: _standing ? _drag : null,
                   onVerticalDragEnd: _standing ? (_) => _release() : null,
                   onVerticalDragCancel: _standing ? _release : null,
+                  onHorizontalDragDown: _standing ? null : _touch,
                   onHorizontalDragStart: _standing ? null : _grab,
                   onHorizontalDragUpdate: _standing ? null : _drag,
                   onHorizontalDragEnd: _standing ? null : (_) => _release(),

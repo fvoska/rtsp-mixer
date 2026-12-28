@@ -123,6 +123,20 @@ void main() {
       expect(cameras().last.activeStreamUrl, 'rtsps://x/b');
     });
 
+    test('it can be muted and turned down before it has a player', () async {
+      final add = audio.addCameraToSession('b');
+      await settle();
+      audio.setVolume(1, 40);
+      audio.toggleMute(1);
+      expect(cameras().last.volume, 40);
+      expect(cameras().last.isMuted, isTrue);
+      audio.connects['b']!.complete(CameraConnectionStatus.playing);
+      await add;
+      expect(cameras().last.isLive, isTrue);
+      expect(cameras().last.volume, 40);
+      expect(cameras().last.isMuted, isTrue);
+    });
+
     test('a second add shows up while the first is still connecting',
         () async {
       final first = audio.addCameraToSession('b');

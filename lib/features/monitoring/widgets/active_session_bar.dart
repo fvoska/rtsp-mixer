@@ -85,6 +85,11 @@ class _ActiveSessionBarState extends ConsumerState<ActiveSessionBar> {
         ? SessionStatus.connecting
         : resolveSessionStatus(ref.watch(audioPlayerProvider));
     final healthy = session == null || status.isHealthy;
+    final cameras =
+        ref.watch(audioPlayerProvider).value?.cameras ?? const [];
+    final unheard = session != null &&
+        cameras.isNotEmpty &&
+        cameras.every((c) => c.isInaudible);
     final dress = _BarDress.of(theme, status, healthy: healthy);
     // One blink a second, on the tick that moves the clock along.
     final dim = dress.blinks &&
@@ -95,7 +100,9 @@ class _ActiveSessionBarState extends ConsumerState<ActiveSessionBar> {
     final semanticsLabel = session == null
         ? 'Resuming monitoring'
         : healthy
-            ? 'Return to monitoring, uptime $formatted'
+            ? 'Return to monitoring, '
+                '${unheard ? '${monitorTitle(cameras)}, ' : ''}'
+                'uptime $formatted'
             : 'Return to monitoring, ${sessionStatusLabel(status)}';
 
     final bar = Semantics(
@@ -135,7 +142,9 @@ class _ActiveSessionBarState extends ConsumerState<ActiveSessionBar> {
                     child: Text.rich(
                       healthy
                           ? TextSpan(
-                              text: 'Monitoring · ',
+                              text: unheard
+                                  ? '${monitorTitle(cameras)} · '
+                                  : 'Monitoring · ',
                               children: [
                                 TextSpan(
                                   text: formatted,

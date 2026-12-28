@@ -46,6 +46,10 @@ class ChannelMood {
   /// Battery saver is on: sound plays, the meter rests.
   final bool resting;
 
+  /// Turned all the way down without being muted: easy to forget, because the
+  /// meter goes on moving.
+  final bool turnedDown;
+
   /// Seconds without sound, for [ChannelState.silent].
   final int silentFor;
 
@@ -56,6 +60,7 @@ class ChannelMood {
     this.muted = false,
     this.lowBattery,
     this.resting = false,
+    this.turnedDown = false,
     this.silentFor = 0,
   });
 
@@ -86,6 +91,7 @@ class ChannelMood {
       muted: camera.isMuted,
       lowBattery: live && (battery?.isLow ?? false) ? battery!.percent : null,
       resting: live && batterySaver,
+      turnedDown: live && !camera.isMuted && camera.isInaudible,
       silentFor: camera.silenceDuration.isFinite
           ? camera.silenceDuration.round()
           : 0,
@@ -129,6 +135,9 @@ class ChannelMood {
         ChannelState.lost => 'Camera unreachable',
         ChannelState.live when lowBattery != null =>
           'Phone at $lowBattery%. Plug it in.',
+        ChannelState.live when turnedDown => 'Volume is at 0',
+        // While the meter rests nobody knows how loud a muted room is.
+        ChannelState.live when muted && resting => 'Meter resting',
         ChannelState.live when muted => sound == SoundWord.someNoise
             ? 'Room: some noise'
             : 'Room is ${_sound(sound).toLowerCase()}',
@@ -143,7 +152,8 @@ class ChannelMood {
         ChannelState.silent => 'No sound',
         ChannelState.lost => 'Gone',
         ChannelState.live when lowBattery != null => 'Phone $lowBattery%',
-        ChannelState.live when resting && !muted => 'Live',
+        ChannelState.live when turnedDown => 'Volume 0',
+        ChannelState.live when resting => muted ? 'Muted' : 'Live',
         ChannelState.live => _sound(sound),
       };
 }

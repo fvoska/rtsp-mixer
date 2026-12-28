@@ -126,7 +126,8 @@ class _Cameras extends CameraNotifier {
               id: 'c$i',
               name: _names[i],
               state: 'CONNECTED',
-              rtspsStreamUrls: const {'low': 'rtsps://h:7441/x'},
+              rtspsStreamUrls:
+                  i == 7 ? const {} : const {'low': 'rtsps://h:7441/x'},
             ),
         ],
         selectedIds: const {'c0'},
@@ -281,7 +282,7 @@ void main() {
     });
 
     test('muted rooms are counted', () {
-      says(read([_room('c0', muted: true)]), 'Listening', '6h 12m, room muted');
+      says(read([_room('c0', muted: true)]), 'Paused', '6h 12m, room muted');
       says(read([_room('c0', muted: true), _room('c1')]), 'Listening',
           '6h 12m, 1 room muted');
       says(
@@ -289,7 +290,13 @@ void main() {
           'Listening',
           '6h 12m, 2 rooms muted');
       says(read([_room('c0', muted: true), _room('c1', muted: true)]),
-          'Listening', '6h 12m, all rooms muted');
+          'Paused', '6h 12m, all rooms muted');
+    });
+
+    test('a room turned all the way down is not called live', () {
+      final down = _room('c0').copyWith(volume: 0);
+      says(read([down, _room('c1')]), 'Listening', '6h 12m, 1 room at volume 0');
+      says(read([down]), 'Volume is at 0', '6h 12m, room at volume 0');
     });
 
     test('rooms that are off are named or counted', () {
@@ -399,6 +406,39 @@ void main() {
 
       await tester.tap(find.text('Stop'));
       expect(audio.calls.last, 'stop');
+    });
+
+    testWidgets('a camera without a stream cannot be added, and says why',
+        (tester) async {
+      final audio = await _pump(tester, _rooms(2));
+      await tester.tap(find.bySemanticsLabel('Add a room'));
+      await _settle(tester);
+      final reason = find.text('RTSP is off for this camera');
+      await tester.scrollUntilVisible(reason, 80,
+          scrollable: find.descendant(
+              of: find.byType(BottomSheet), matching: find.byType(Scrollable)));
+      await tester.tap(reason);
+      await _settle(tester);
+      expect(audio.calls, isEmpty);
+    });
+
+    testWidgets('idle motion of all rooms shares its frames', (tester) async {
+      // Rooms that appear at different moments must not tick apart.
+      final audio = await _pump(tester, _rooms(1));
+      for (var i = 2; i <= 6; i++) {
+        await tester.pump(const Duration(milliseconds: 37));
+        audio.put(_rooms(i));
+        await tester.pump();
+      }
+      await tester.pump(const Duration(seconds: 3));
+      var frames = 0;
+      for (var ms = 0; ms < 1000; ms += 10) {
+        await tester.binding.delayed(const Duration(milliseconds: 10));
+        if (!tester.binding.hasScheduledFrame) continue;
+        frames++;
+        await tester.pump();
+      }
+      expect(frames, inInclusiveRange(1, 10));
     });
 
     testWidgets('can be stopped while everything still starts',

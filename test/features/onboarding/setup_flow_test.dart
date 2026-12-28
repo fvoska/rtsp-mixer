@@ -73,13 +73,13 @@ void main() {
     expect(app.container.read(authNotifierProvider).value!.isAuthenticated,
         isTrue);
     expect(find.text('Your console has 2 cameras.'), findsOneWidget);
-    expect(find.text('Not listening'), findsNWidgets(2));
+    expect(find.text('Off'), findsNWidgets(2));
     // Nothing chosen: no way on.
     await tester.tapOn('Pick at least one');
     expect(find.text(_rooms), findsOneWidget);
 
     await tester.tapOn('Nursery');
-    expect(find.text('Listening'), findsOneWidget);
+    expect(find.text('Will listen'), findsOneWidget);
     await tester.tapOn('Add 1 room');
     expect(find.text(_check), findsOneWidget);
     expect(find.byType(ToyChannel), findsOneWidget);
@@ -203,7 +203,7 @@ void main() {
 
       expect(find.text(_rooms), findsOneWidget);
       expect(find.text('Workshop'), findsOneWidget);
-      expect(find.text('Listening'), findsOneWidget);
+      expect(find.text('Will listen'), findsOneWidget);
       expect(find.text('Refresh'), findsNothing);
       expect(await app.storage.loadAuthMode(), 'manual');
       await tester.tapOn('Add 1 room');

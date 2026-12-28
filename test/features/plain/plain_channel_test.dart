@@ -438,6 +438,19 @@ void main() {
       await gesture.up();
     });
 
+    testWidgets('an unsteady tap changes nothing', (tester) async {
+      final log = await pump(tester);
+      for (final slip in const [Offset(0, -5), Offset(5, 0), Offset(3, 4)]) {
+        final gesture = await tester.startGesture(grip(tester).center);
+        for (var i = 0; i < 5; i++) {
+          await gesture.moveBy(slip / 5);
+        }
+        await gesture.up();
+        await tester.pump();
+      }
+      expect(log.volumes, isEmpty);
+    });
+
     testWidgets('a trackpad scroll over it is not a drag', (tester) async {
       final log = await pump(tester);
       final pointer =

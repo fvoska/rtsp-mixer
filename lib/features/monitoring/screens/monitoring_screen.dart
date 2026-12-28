@@ -404,8 +404,13 @@ class _AddCameraSheet extends StatelessWidget {
                 itemCount: cameras.length,
                 itemBuilder: (_, i) {
                   final cam = cameras[i];
-                  final subtitle = cameraSubtitle(cam);
+                  // The same verdict as in the picker.
+                  final trouble = cameraTrouble(cam);
+                  final subtitle = trouble == null
+                      ? cameraSubtitle(cam)
+                      : cameraTroubleReason(trouble);
                   return ListTile(
+                    enabled: trouble == null,
                     leading: cam.isLocallyManaged
                         ? null
                         : Container(
@@ -413,7 +418,7 @@ class _AddCameraSheet extends StatelessWidget {
                             height: 8,
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
-                              color: cam.isConnected
+                              color: trouble == null && cam.isConnected
                                   ? context.statusColors.live
                                   : context.statusColors.offline,
                             ),
@@ -434,10 +439,10 @@ class _AddCameraSheet extends StatelessWidget {
                     ),
                     subtitle: Text(
                       subtitle,
-                      maxLines: 1,
+                      maxLines: trouble == null ? 1 : 2,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    onTap: () => onPick(cam.id),
+                    onTap: trouble == null ? () => onPick(cam.id) : null,
                   );
                 },
               ),

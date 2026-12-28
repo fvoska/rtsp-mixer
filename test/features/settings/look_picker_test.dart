@@ -33,7 +33,7 @@ void main() {
     expect(container.read(settingsProvider).look, AppLook.plain);
     expect(
       tester.getSemantics(find.bySemanticsLabel('Plain look')),
-      isSemantics(isSelected: true, isButton: true),
+      isSemantics(isSelected: true, isButton: true, hasTapAction: true),
     );
     semantics.dispose();
   });

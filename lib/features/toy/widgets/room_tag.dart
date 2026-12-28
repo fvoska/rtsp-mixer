@@ -24,9 +24,7 @@ bool roomIsLoud(ChannelMood mood) =>
 /// What a tag says after the name.
 String roomTagWords(ChannelMood mood) {
   final words = mood.shortWords.toLowerCase();
-  if (!mood.isHushed) return words;
-  // While the meter rests nobody knows how loud the room is.
-  return mood.resting && mood.lowBattery == null ? 'muted' : 'muted, $words';
+  return !mood.isHushed || words == 'muted' ? words : 'muted, $words';
 }
 
 /// "Big kid room: loud", with a chip of that channel's plastic.

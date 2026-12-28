@@ -293,6 +293,25 @@ void main() {
       expect(await seen(AppTheme.dark), {1.0});
     });
 
+    testWidgets('never calls a silent or unheard session monitoring',
+        (tester) async {
+      final live = _cam(CameraConnectionStatus.playing);
+      for (final (camera, words) in [
+        (live.copyWith(silenceDuration: 45), 'No sound from a room'),
+        (live.copyWith(isMuted: true), 'Paused · '),
+        (live.copyWith(volume: 0), 'Volume is at 0 · '),
+      ]) {
+        await tester.pumpWidget(const SizedBox());
+        await _pumpBar(tester,
+            selectedIndex: 1,
+            currentSession: _liveSession(),
+            cameras: [camera]);
+        expect(find.textContaining(words, findRichText: true), findsOneWidget);
+        expect(find.textContaining('Monitoring', findRichText: true),
+            findsNothing);
+      }
+    });
+
     testWidgets('large text fits', (tester) async {
       tester.view.physicalSize = const Size(320, 480);
       tester.view.devicePixelRatio = 1;
