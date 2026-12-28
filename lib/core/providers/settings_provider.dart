@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/auth/providers/auth_provider.dart';
 import '../../features/cameras/models/camera_sort.dart';
+import '../../features/monitoring/models/output_loss.dart';
 import '../logging/app_logger.dart';
 import '../look/app_look.dart';
 
@@ -144,6 +145,12 @@ class AppSettings {
   /// the live monitor; never anything about the streams.
   final AppLook look;
 
+  /// Android: the launcher icon and the splash follow [look].
+  final bool matchLauncher;
+
+  /// What happens to the sound when headphones or a car disconnect.
+  final OutputLoss outputLoss;
+
   /// Order of the camera selection list.
   final CameraSort cameraSort;
 
@@ -164,6 +171,8 @@ class AppSettings {
     this.oledDark = false,
     this.batterySaverMode = false,
     this.look = AppLook.toy,
+    this.matchLauncher = true,
+    this.outputLoss = OutputLoss.keepPlaying,
     this.cameraSort = CameraSort.custom,
     this.cameraSortDays = kDefaultCameraSortDays,
     this.cameraOrder = const [],
@@ -179,6 +188,8 @@ class AppSettings {
     bool? oledDark,
     bool? batterySaverMode,
     AppLook? look,
+    bool? matchLauncher,
+    OutputLoss? outputLoss,
     CameraSort? cameraSort,
     int? cameraSortDays,
     List<String>? cameraOrder,
@@ -194,6 +205,8 @@ class AppSettings {
         oledDark: oledDark ?? this.oledDark,
         batterySaverMode: batterySaverMode ?? this.batterySaverMode,
         look: look ?? this.look,
+        matchLauncher: matchLauncher ?? this.matchLauncher,
+        outputLoss: outputLoss ?? this.outputLoss,
         cameraSort: cameraSort ?? this.cameraSort,
         cameraSortDays: cameraSortDays ?? this.cameraSortDays,
         cameraOrder: cameraOrder ?? this.cameraOrder,
@@ -212,6 +225,8 @@ class AppSettings {
           oledDark == other.oledDark &&
           batterySaverMode == other.batterySaverMode &&
           look == other.look &&
+          matchLauncher == other.matchLauncher &&
+          outputLoss == other.outputLoss &&
           cameraSort == other.cameraSort &&
           cameraSortDays == other.cameraSortDays &&
           listEquals(cameraOrder, other.cameraOrder);
@@ -227,6 +242,8 @@ class AppSettings {
         oledDark,
         batterySaverMode,
         look,
+        matchLauncher,
+        outputLoss,
         cameraSort,
         cameraSortDays,
         Object.hashAll(cameraOrder),
@@ -242,6 +259,8 @@ class AppSettings {
         'oledDark': oledDark,
         'batterySaverMode': batterySaverMode,
         'look': appLookToName(look),
+        'matchLauncher': matchLauncher,
+        'outputLoss': outputLossToName(outputLoss),
         'cameraSort': cameraSortToName(cameraSort),
         'cameraSortDays': cameraSortDays,
         'cameraOrder': cameraOrder,
@@ -267,6 +286,9 @@ class AppSettings {
         oledDark: _boolOrFalse(json['oledDark']),
         batterySaverMode: _boolOrFalse(json['batterySaverMode']),
         look: appLookFromName(json['look']),
+        // On unless switched off: an older blob does not know it.
+        matchLauncher: json['matchLauncher'] != false,
+        outputLoss: outputLossFromName(json['outputLoss']),
         cameraSort: cameraSortFromName(json['cameraSort']),
         cameraSortDays: _clampedDouble(
           json['cameraSortDays'],
@@ -357,6 +379,18 @@ class SettingsNotifier extends Notifier<AppSettings> {
   void setLook(AppLook value) {
     state = state.copyWith(look: value);
     appLog('SETTINGS', 'Look: ${appLookToName(value)}');
+    _save();
+  }
+
+  void setMatchLauncher(bool value) {
+    state = state.copyWith(matchLauncher: value);
+    appLog('SETTINGS', 'Launcher follows the look: $value');
+    _save();
+  }
+
+  void setOutputLoss(OutputLoss value) {
+    state = state.copyWith(outputLoss: value);
+    appLog('SETTINGS', 'When audio disconnects: ${outputLossToName(value)}');
     _save();
   }
 

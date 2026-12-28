@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -8,12 +9,18 @@ import '../../auth/models/auth_state.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../cameras/models/protect_camera.dart';
 import '../../cameras/providers/camera_provider.dart';
+import '../../monitoring/models/output_loss.dart';
 import '../../monitoring/providers/audio_player_provider.dart';
 import '../../peer/providers/peer_host_provider.dart';
 import '../widgets/look_picker.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
+
+  /// Only Android can change the launcher icon, and only there do media keys
+  /// and audio devices reach the app.
+  static bool get _onAndroid =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -94,7 +101,29 @@ class SettingsScreen extends ConsumerWidget {
             onChanged: notifier.setOledDark,
             secondary: const Icon(Icons.contrast),
           ),
+          if (_onAndroid)
+            SwitchListTile(
+              title: const Text('App icon and splash match'),
+              subtitle: Text(
+                settings.matchLauncher
+                    ? 'Both follow the look. The icon changes after you leave '
+                        'the app, not while it is listening, and may move on '
+                        'your home screen.'
+                    : 'Always the Playful icon and splash.',
+                style: theme.textTheme.bodySmall,
+              ),
+              value: settings.matchLauncher,
+              onChanged: notifier.setMatchLauncher,
+              secondary: const Icon(Icons.apps_outlined),
+            ),
           const Divider(height: 1),
+          if (_onAndroid) ...[
+            _OutputLossTile(
+              value: settings.outputLoss,
+              onChanged: notifier.setOutputLoss,
+            ),
+            const Divider(height: 1),
+          ],
           SwitchListTile(
             title: const Text('Use plain RTSP'),
             subtitle: Text(
@@ -581,4 +610,53 @@ class SettingsScreen extends ConsumerWidget {
     await ref.read(audioPlayerProvider.notifier).stopMonitoringAndCleanup();
     await ref.read(authNotifierProvider.notifier).logout();
   }
+}
+
+/// "When headphones or the car disconnect": play on, or go quiet.
+class _OutputLossTile extends StatelessWidget {
+  const _OutputLossTile({required this.value, required this.onChanged});
+
+  final OutputLoss value;
+  final ValueChanged<OutputLoss> onChanged;
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+        leading: const Icon(Icons.bluetooth_disabled),
+        title: const Text('When headphones or the car disconnect'),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              switch (value) {
+                OutputLoss.keepPlaying =>
+                  'The rooms go on playing from the phone, at the volume the '
+                      'phone itself is set to.',
+                OutputLoss.goQuiet =>
+                  'Every room is muted until you press play. Roomtone keeps '
+                      'listening and still tells you when a room drops.',
+              },
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: Spacing.sm),
+            SegmentedButton<OutputLoss>(
+              showSelectedIcon: false,
+              segments: const [
+                ButtonSegment(
+                  value: OutputLoss.keepPlaying,
+                  label: Text('Keep playing'),
+                ),
+                ButtonSegment(
+                  value: OutputLoss.goQuiet,
+                  label: Text('Go quiet'),
+                ),
+              ],
+              selected: {value},
+              onSelectionChanged: (s) {
+                if (s.isNotEmpty) onChanged(s.first);
+              },
+            ),
+            const SizedBox(height: Spacing.xs),
+          ],
+        ),
+      );
 }

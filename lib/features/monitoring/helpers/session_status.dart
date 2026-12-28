@@ -71,11 +71,24 @@ String sessionNotificationTitle(SessionStatus status) => switch (status) {
       SessionStatus.error => 'Stream failed',
     };
 
+/// [sessionNotificationTitle], except that a healthy session with every room
+/// muted reads "Paused": nobody hears anything, so it must not say otherwise.
+String monitorTitle(List<CameraAudioState> cameras) {
+  final status = sessionStatusOf(cameras);
+  return status.isHealthy && cameras.every((c) => c.isMuted)
+      ? 'Paused'
+      : sessionNotificationTitle(status);
+}
+
 /// Body text for the ongoing-monitoring notification: the camera names, each
-/// with a parenthesised status unless it is playing.
+/// with a parenthesised status unless it is playing and can be heard.
 String sessionNotificationText(List<CameraAudioState> cameras) {
   final parts = cameras.map((c) {
-    final suffix = c.isLive ? '' : ' (${c.connectionStatus.name})';
+    final suffix = !c.isLive
+        ? ' (${c.connectionStatus.name})'
+        : c.isMuted
+            ? ' (muted)'
+            : '';
     return '${c.cameraName}$suffix';
   });
   return 'Monitoring: ${parts.join(", ")}';

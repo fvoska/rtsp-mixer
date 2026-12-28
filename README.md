@@ -34,6 +34,7 @@ Your ears, your mix.
 
 ## Audio-first by design
 
+- **Headphones or the car switch off? Your choice** — the rooms go on playing from the phone, or go quiet. Monitoring itself never stops because a Bluetooth device left (Android).
 - **Audio-only by default** — video decoding is turned off (`vid=no`) to save CPU and battery, which is what matters for an all-night monitor.
 - Optional **per-camera video preview** toggle for when you want to peek — it stays off unless you ask for it.
 - **Zoom and position are remembered per camera** — pinch, double-tap or use the buttons under the picture, drag to move. The next session opens on the same spot.

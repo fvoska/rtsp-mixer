@@ -5,7 +5,10 @@ import 'package:flutter/foundation.dart' show kIsWeb, listEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/logging/app_logger.dart';
+import '../../../core/providers/settings_provider.dart';
 import '../providers/audio_player_provider.dart';
+import 'audio_outputs.dart';
+import 'output_guard.dart';
 
 /// Minimal AudioHandler that provides MediaSession integration for
 /// lock screen play/pause/stop controls (per D-04).
@@ -16,6 +19,49 @@ class MonitoringAudioHandler extends BaseAudioHandler {
   final Ref _ref;
 
   MonitoringAudioHandler(this._ref);
+
+  /// The notification's own Stop. A custom action, because a plain "stop" is
+  /// also what a car sends as it switches off, and the two must not be mixed
+  /// up (see [OutputGuard]).
+  static const stopAction = 'stop_monitoring';
+  static final _stopControl = MediaControl.custom(
+    androidIcon: 'drawable/audio_service_stop',
+    label: 'Stop',
+    name: stopAction,
+  );
+
+  /// Decides about pause and stop keys that come from a device.
+  late final OutputGuard guard = OutputGuard(
+    policy: () => _ref.read(settingsProvider).outputLoss,
+    mute: _muteSounding,
+    unmute: _unmuteRooms,
+    stop: _stopMonitoring,
+  );
+
+  /// Mutes every sounding room and returns the ones it muted.
+  Set<String> _muteSounding() {
+    final muted = <String>{};
+    final cameras = _ref.read(audioPlayerProvider).value?.cameras ?? const [];
+    final notifier = _ref.read(audioPlayerProvider.notifier);
+    for (final (i, camera) in cameras.indexed) {
+      if (camera.isMuted) continue;
+      notifier.toggleMute(i);
+      muted.add(camera.cameraId);
+    }
+    _showPaused();
+    return muted;
+  }
+
+  void _unmuteRooms(Set<String> rooms) {
+    final cameras = _ref.read(audioPlayerProvider).value?.cameras ?? const [];
+    final notifier = _ref.read(audioPlayerProvider.notifier);
+    for (final (i, camera) in cameras.indexed) {
+      if (camera.isMuted && rooms.contains(camera.cameraId)) {
+        notifier.toggleMute(i);
+      }
+    }
+    setPlaying();
+  }
 
   /// Cameras in the mix and the current status title, kept so either can be
   /// refreshed without losing the other.
@@ -60,13 +106,14 @@ class MonitoringAudioHandler extends BaseAudioHandler {
   void setPlaying() {
     playbackState.add(playbackState.value.copyWith(
       playing: true,
-      controls: [MediaControl.pause, MediaControl.stop],
+      controls: [MediaControl.pause, _stopControl],
       processingState: AudioProcessingState.ready,
     ));
   }
 
   /// Mark playback as idle -- hides media notification.
   void setIdle() {
+    guard.reset();
     playbackState.add(playbackState.value.copyWith(
       playing: false,
       processingState: AudioProcessingState.idle,
@@ -77,6 +124,7 @@ class MonitoringAudioHandler extends BaseAudioHandler {
   @override
   Future<void> play() async {
     appLog('AUDIO_SERVICE', 'MediaSession play');
+    guard.personActed();
     // Resume: unmute all cameras
     try {
       final notifier = _ref.read(audioPlayerProvider.notifier);
@@ -94,32 +142,57 @@ class MonitoringAudioHandler extends BaseAudioHandler {
     setPlaying();
   }
 
+  /// Pause from the notification or the lock screen: someone meant it.
   @override
   Future<void> pause() async {
     appLog('AUDIO_SERVICE', 'MediaSession pause');
+    guard.personActed();
     // Pause: mute all cameras (don't stop streams -- per D-04 play/pause toggle)
     try {
-      final notifier = _ref.read(audioPlayerProvider.notifier);
-      final state = _ref.read(audioPlayerProvider).value;
-      if (state != null) {
-        for (int i = 0; i < state.cameras.length; i++) {
-          if (!state.cameras[i].isMuted) {
-            notifier.toggleMute(i);
-          }
-        }
-      }
+      _muteSounding();
     } catch (e) {
       appLog('AUDIO_SERVICE', 'Error in pause: $e');
     }
+    _showPaused();
+  }
+
+  void _showPaused() {
     playbackState.add(playbackState.value.copyWith(
       playing: false,
-      controls: [MediaControl.play, MediaControl.stop],
+      controls: [MediaControl.play, _stopControl],
     ));
   }
 
+  /// The play/pause key of a device: headphones, a car, a speaker. Android
+  /// reports a separate pause key as the same press.
+  @override
+  Future<void> click([MediaButton button = MediaButton.media]) async {
+    if (button != MediaButton.media) return super.click(button);
+    final playing = playbackState.value.playing;
+    appLog('AUDIO_SERVICE', 'Media key while ${playing ? 'playing' : 'paused'}');
+    // After a device left, a late pause key must not read as "play".
+    if (playing || guard.hasJustLost) {
+      guard.remotePause();
+    } else {
+      await play();
+    }
+  }
+
+  @override
+  Future<dynamic> customAction(String name, [Map<String, dynamic>? extras]) {
+    if (name == stopAction) return _stopMonitoring();
+    return super.customAction(name, extras);
+  }
+
+  /// Stop from outside the app: a device, a watch, the system.
   @override
   Future<void> stop() async {
     appLog('AUDIO_SERVICE', 'MediaSession stop');
+    guard.remoteStop();
+  }
+
+  Future<void> _stopMonitoring() async {
+    appLog('AUDIO_SERVICE', 'Stopping monitoring');
     // Full cleanup so the user's expectation matches the label: Stop ends
     // monitoring everywhere — deletes was_monitoring, clears the resume
     // flag, tears down players, and stops the foreground service. Without
@@ -133,6 +206,20 @@ class MonitoringAudioHandler extends BaseAudioHandler {
     setIdle();
     await super.stop();
   }
+
+  /// Lets [guard] know about headphones, cars and speakers. Android only;
+  /// without it a key is simply taken at its word.
+  Future<void> watchOutputs() async {
+    final watch = await AudioOutputs.watch(
+      onConnected: guard.connected,
+      onDisconnected: (gone) =>
+          _isListening ? guard.disconnected(gone) : guard.forgetOutputs(gone),
+    );
+    if (watch != null) _ref.onDispose(watch.cancel);
+  }
+
+  bool get _isListening =>
+      _ref.read(audioPlayerProvider).value?.cameras.isNotEmpty ?? false;
 }
 
 /// Riverpod provider for the AudioHandler. Initialized once.
@@ -159,5 +246,6 @@ final audioHandlerProvider = FutureProvider<MonitoringAudioHandler>((ref) async 
       androidStopForegroundOnPause: true,
     ),
   );
+  await handler.watchOutputs();
   return handler;
 });

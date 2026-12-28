@@ -41,6 +41,15 @@ class ForegroundServiceManager {
     NotificationButton(id: 'stop', text: 'Stop'),
   ];
 
+  /// Buttons for a running session. "Resume" while every room is muted.
+  static List<NotificationButton> monitorButtons({required bool paused}) =>
+      paused
+          ? const [
+              NotificationButton(id: 'pause', text: 'Resume'),
+              NotificationButton(id: 'stop', text: 'Stop'),
+            ]
+          : _monitorButtons;
+
   /// Buttons for the host-only notification.
   static const _hostButtons = [
     NotificationButton(id: 'stop_host', text: 'Stop sharing'),

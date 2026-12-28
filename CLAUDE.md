@@ -171,6 +171,10 @@ Always build the picture with `cameraVideo()`: media_kit's `Video` pauses its pl
 
 Two looks over one app: `AppLook.toy` ("Playful", a toy mixing desk) and `AppLook.plain`. Design: `docs/superpowers/specs/2026-12-28-toy-mixer-design.md`. States and wording come from `ChannelMood`, layouts from `MonitorLayout`, both shared by the looks; a channel only gets state and `RoomActions` and never touches a provider or player. Grey plastic means lost, masking tape means muted, a yellow display means attention: use them for nothing else. Idle motion stays at or below 10 frames a second and stops with reduced motion, battery saver and a hidden screen.
 
+### Media keys and lost audio devices
+
+A car or a pair of headphones sends "pause" or "stop" as it switches off, and audio_service delivers it like a key someone pressed. `OutputGuard` (`lib/features/monitoring/services/output_guard.dart`) tells the two apart by the device leaving within 10 s of the key, before or after; `AppSettings.outputLoss` then decides. A lost device must never end monitoring. The notification's own Stop is a custom action (`MonitoringAudioHandler.stopAction`) so that it is never mistaken for a device's stop key.
+
 ### Authentication
 
 Uses the official Protect integration API with `X-API-Key` header (not cookie/CSRF login). The bootstrap API (`/proxy/protect/api/bootstrap`) does NOT accept API key auth — returns 500.

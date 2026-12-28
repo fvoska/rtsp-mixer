@@ -105,6 +105,7 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
   bool _polling = false;
   String _lastNotificationText = '';
   String _lastNotificationTitle = '';
+  bool _lastNotificationPaused = false;
 
   /// Level side-channel for paired phone cameras. The PCM tap is the
   /// primary meter for them as for every camera; when it is not delivering
@@ -1338,10 +1339,14 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
       final cameras = state.value?.cameras ?? const <CameraAudioState>[];
       if (cameras.isEmpty) return;
       final text = sessionNotificationText(cameras);
-      final title = sessionNotificationTitle(sessionStatusOf(cameras));
-      if (text == _lastNotificationText && title == _lastNotificationTitle) {
+      final title = monitorTitle(cameras);
+      final paused = cameras.every((c) => c.isMuted);
+      if (text == _lastNotificationText &&
+          title == _lastNotificationTitle &&
+          paused == _lastNotificationPaused) {
         return;
       }
+      _lastNotificationPaused = paused;
       _lastNotificationText = text;
       _lastNotificationTitle = title;
       // The lock-screen media item carries the same title and camera names.
@@ -1359,6 +1364,8 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
       await ForegroundServiceManager.updateNotification(
         text: text,
         title: title,
+        notificationButtons:
+            ForegroundServiceManager.monitorButtons(paused: paused),
       );
     } catch (e) {
       appLog('FGS', 'Failed to update notification: $e');
