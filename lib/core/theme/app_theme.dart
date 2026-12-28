@@ -149,6 +149,10 @@ abstract final class AppTheme {
         scrim: Color(0xFF000000),
       );
 
+  static const _button = Size(64, 48);
+  static final _corners =
+      RoundedRectangleBorder(borderRadius: BorderRadius.circular(10));
+
   /// [oled] only ever applies to [Brightness.dark] — there is no low-luminance
   /// variant of a light theme, so it is ignored for light and the light build
   /// stays byte-identical.
@@ -174,6 +178,11 @@ abstract final class AppTheme {
             ? _Roomtone.darkHairline
             : _Roomtone.lightHairline;
 
+    final text = AppTypography.textTheme(brightness);
+    OutlineInputBorder field(Color color, double width) => OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: BorderSide(color: color, width: width),
+        );
     return ThemeData(
       brightness: brightness,
       colorScheme: colorScheme,
@@ -181,7 +190,7 @@ abstract final class AppTheme {
       scaffoldBackgroundColor: ground,
       canvasColor: ground,
       dividerColor: hairline,
-      textTheme: AppTypography.textTheme(brightness),
+      textTheme: text,
       // Anything that bypasses the TextTheme still inherits the UI face
       // instead of falling back to the platform default.
       fontFamily: AppTypography.ui,
@@ -199,6 +208,40 @@ abstract final class AppTheme {
         centerTitle: false,
       ),
       dividerTheme: DividerThemeData(color: hairline, space: 1, thickness: 1),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(minimumSize: _button, shape: _corners),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(minimumSize: _button, shape: _corners),
+      ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: SegmentedButton.styleFrom(
+          selectedBackgroundColor: colorScheme.primaryContainer,
+          selectedForegroundColor: colorScheme.onPrimaryContainer,
+          minimumSize: const Size(48, 48),
+          shape: _corners,
+        ),
+      ),
+      listTileTheme: ListTileThemeData(
+        titleTextStyle: text.titleMedium
+            ?.copyWith(fontSize: 16, height: 1.3, color: colorScheme.onSurface),
+        subtitleTextStyle: text.bodyMedium?.copyWith(
+            fontSize: 14, height: 1.4, color: colorScheme.onSurfaceVariant),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+        minVerticalPadding: 12,
+      ),
+      inputDecorationTheme: InputDecorationThemeData(
+        filled: true,
+        fillColor: colorScheme.surfaceContainerHigh,
+        contentPadding: const EdgeInsets.all(16),
+        border: field(colorScheme.outline, 1),
+        enabledBorder: field(colorScheme.outline, 1),
+        focusedBorder: field(colorScheme.primary, 2),
+        errorBorder: field(colorScheme.error, 2),
+        focusedErrorBorder: field(colorScheme.error, 2),
+        helperMaxLines: 6,
+        errorMaxLines: 6,
+      ),
       // Cards sit on `surface`, one step off the ground, so a card reads as a
       // raised object in dark and as white paper in light. Without this,
       // Card.filled would default to surfaceContainerHighest (the inset well).

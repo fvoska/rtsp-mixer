@@ -2,476 +2,277 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_typography.dart';
-import '../../../core/theme/spacing.dart';
 import '../../../core/theme/status_colors.dart';
-import '../helpers/uptime_format.dart';
+import '../../../core/theme/toy_theme.dart';
+import '../../../core/widgets/look_page.dart';
+import '../../sessions/models/session_summary.dart';
+import '../../sessions/widgets/night_tape.dart';
+import '../../sessions/widgets/plain_sessions.dart';
+import '../../sessions/widgets/running_session.dart';
+import '../../sessions/widgets/session_tap.dart';
+import '../../sessions/widgets/tape_colors.dart';
+import '../../toy/providers/channel_dress_provider.dart';
+import '../helpers/session_status.dart';
 import '../models/health_event.dart';
 import '../models/session.dart';
+import '../providers/audio_player_provider.dart';
 
-/// MNTR-01 / 260514-siv: per-session health summary.
-///
-/// Reads events directly from the [Session] passed in (no longer watches
-/// healthEventsProvider). Used both for in-flight sessions (via /sessions/:id
-/// when current.id matches) and for finalized sessions from history.
+/// One session in full (MNTR-01): the same picture of the night as in the
+/// Sessions tab, and under it everything that was written down.
 class HealthSummaryScreen extends ConsumerWidget {
-  const HealthSummaryScreen({super.key, required this.session});
+  const HealthSummaryScreen({
+    super.key,
+    required this.session,
+    this.running = false,
+  });
 
   final Session session;
 
+  /// The session that is going on now. One that was never closed has no end
+  /// either, so its missing end does not tell.
+  final bool running;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final events = session.events;
-
-    final cameras = session.cameras;
-
-    final startedEvent = events
-        .where((e) => e.type == HealthEventType.monitoringStarted)
-        .fold<HealthEvent?>(null, (_, e) => e);
-    final isStoppedSession = session.endedAt != null ||
-        (events.isNotEmpty &&
-            events.last.type == HealthEventType.monitoringStopped);
-
-    // Non-trivial events = everything except the implicit monitoringStarted row.
-    final nonTrivial = events.where(
-      (e) => e.type != HealthEventType.monitoringStarted,
-    );
-    final isEmpty = nonTrivial.isEmpty;
-
-    final reconnectCountByCamera = <String, int>{};
-    for (final e in events) {
-      if (e.type == HealthEventType.reconnectAttempt && e.cameraId != null) {
-        reconnectCountByCamera[e.cameraId!] =
-            (reconnectCountByCamera[e.cameraId!] ?? 0) + 1;
-      }
-    }
-
-    final downtimeByCamera = _computeDowntimeByCamera(events);
-
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(_formatRange(session)),
-      ),
-      body: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: Spacing.lg,
-          vertical: Spacing.md,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _SessionUptimeCard(
-              startedAt: startedEvent?.timestamp ?? session.startedAt,
-              endedAt: session.endedAt,
-            ),
-            const SizedBox(height: Spacing.lg),
-            if (cameras.isNotEmpty) ...[
-              Text('Cameras', style: theme.textTheme.titleMedium),
-              const SizedBox(height: Spacing.sm),
-              _CamerasRow(
-                cameras: cameras,
-                reconnectCount: reconnectCountByCamera,
-                downtime: downtimeByCamera,
-              ),
-              const SizedBox(height: Spacing.lg),
-            ],
-            Text('Events', style: theme.textTheme.titleMedium),
-            const SizedBox(height: Spacing.sm),
-            if (isStoppedSession) ...[
-              const _StoppedSessionBanner(),
-              const SizedBox(height: Spacing.sm),
-            ],
-            if (isEmpty)
-              const Expanded(child: _EmptyEvents())
-            else
-              Expanded(
-                child: Builder(
-                  builder: (_) {
-                    final reversed = events.reversed.toList();
-                    return ListView.builder(
-                      itemCount: reversed.length,
-                      itemBuilder: (_, i) => _EventRow(event: reversed[i]),
-                    );
-                  },
+    final now = DateTime.now();
+    final summary = summarizeSession(session, running: running, now: now);
+    final events = session.events.reversed.toList();
+    return LookPage.filled(
+      title: context.isToy ? 'Night tape' : 'Session',
+      maxWidth: 640,
+      body: CustomScrollView(
+        slivers: [
+          SliverToBoxAdapter(
+            child: context.isToy
+                ? _toyNight(ref, summary, now)
+                : _plainNight(ref, summary, now),
+          ),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 24, 20, 4),
+              child: Semantics(
+                header: true,
+                child: Text(
+                  'What happened',
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      fontSize: 20,
+                      fontWeight: context.isToy ? FontWeight.w900 : null),
                 ),
               ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  /// Computes per-camera downtime by summing (streamError/zombieDetected → reconnectSuccess/streamStarted) windows.
-  /// A window opens on streamError / zombieDetected; closes on the next reconnectSuccess
-  /// or streamStarted for the same cameraId.
-  Map<String, Duration> _computeDowntimeByCamera(List<HealthEvent> events) {
-    final openFrom = <String, DateTime>{};
-    final total = <String, Duration>{};
-    for (final e in events) {
-      final id = e.cameraId;
-      if (id == null) continue;
-      final opens = e.type == HealthEventType.streamError ||
-          e.type == HealthEventType.zombieDetected;
-      final closes = e.type == HealthEventType.reconnectSuccess ||
-          e.type == HealthEventType.streamStarted;
-      if (opens && openFrom[id] == null) {
-        openFrom[id] = e.timestamp;
-      } else if (closes && openFrom[id] != null) {
-        final d = e.timestamp.difference(openFrom[id]!);
-        total[id] = (total[id] ?? Duration.zero) + d;
-        openFrom.remove(id);
-      }
-    }
-    return total;
-  }
-}
-
-String _formatRange(Session s) {
-  String hm(DateTime t) =>
-      '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
-  String ymd(DateTime t) =>
-      '${t.year}-${t.month.toString().padLeft(2, '0')}-${t.day.toString().padLeft(2, '0')}';
-  final end = s.endedAt;
-  if (end == null) {
-    return '${ymd(s.startedAt)} · ${hm(s.startedAt)} → live';
-  }
-  final sameDay = s.startedAt.year == end.year &&
-      s.startedAt.month == end.month &&
-      s.startedAt.day == end.day;
-  if (sameDay) {
-    return '${ymd(s.startedAt)} · ${hm(s.startedAt)} → ${hm(end)}';
-  }
-  return '${ymd(s.startedAt)} → ${ymd(end)}';
-}
-
-class _SessionUptimeCard extends StatelessWidget {
-  const _SessionUptimeCard({required this.startedAt, required this.endedAt});
-  final DateTime? startedAt;
-  final DateTime? endedAt;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final end = endedAt ?? DateTime.now();
-    final uptime = startedAt != null
-        ? end.difference(startedAt!)
-        : Duration.zero;
-    return Card.filled(
-      child: Padding(
-        padding: const EdgeInsets.all(Spacing.md),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              endedAt == null ? 'Session uptime' : 'Session duration',
-              style: theme.textTheme.bodySmall
-                  ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-            ),
-            const SizedBox(height: Spacing.xs),
-            Text(
-              formatUptime(uptime),
-              // Tabular figures: this value ticks while a session is live.
-              style: AppTypography.tabular(theme.textTheme.titleLarge),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _CamerasRow extends StatelessWidget {
-  const _CamerasRow({
-    required this.cameras,
-    required this.reconnectCount,
-    required this.downtime,
-  });
-  final List<({String id, String name})> cameras;
-  final Map<String, int> reconnectCount;
-  final Map<String, Duration> downtime;
-
-  @override
-  Widget build(BuildContext context) {
-    final children = <Widget>[];
-    for (var i = 0; i < cameras.length; i++) {
-      final cam = cameras[i];
-      children.add(Expanded(
-        child: _CameraTile(
-          name: cam.name,
-          reconnects: reconnectCount[cam.id] ?? 0,
-          downtime: downtime[cam.id] ?? Duration.zero,
-        ),
-      ));
-      if (i < cameras.length - 1) {
-        children.add(const SizedBox(width: Spacing.md));
-      }
-    }
-    return Row(children: children);
-  }
-}
-
-class _CameraTile extends StatelessWidget {
-  const _CameraTile({
-    required this.name,
-    required this.reconnects,
-    required this.downtime,
-  });
-  final String name;
-  final int reconnects;
-  final Duration downtime;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Card.filled(
-      child: Padding(
-        padding: const EdgeInsets.all(Spacing.md),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(name, style: theme.textTheme.titleMedium),
-            const SizedBox(height: Spacing.sm),
-            _MetricRow(
-              label: 'Reconnects',
-              value: '$reconnects',
-            ),
-            const SizedBox(height: Spacing.xs),
-            _MetricRow(
-              label: 'Downtime',
-              value: _formatDowntime(downtime),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  String _formatDowntime(Duration d) {
-    if (d == Duration.zero) return '—';
-    if (d.inMinutes < 1) return '${d.inSeconds}s';
-    final m = d.inMinutes;
-    final s = d.inSeconds - m * 60;
-    return '${m}m ${s}s';
-  }
-}
-
-class _MetricRow extends StatelessWidget {
-  const _MetricRow({required this.label, required this.value});
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Row(
-      children: [
-        Text(
-          label,
-          style: theme.textTheme.bodySmall
-              ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-        ),
-        const Spacer(),
-        Text(value, style: AppTypography.tabular(theme.textTheme.titleMedium)),
-      ],
-    );
-  }
-}
-
-class _StoppedSessionBanner extends StatelessWidget {
-  const _StoppedSessionBanner();
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Container(
-      padding: const EdgeInsets.all(Spacing.sm),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Text(
-        'Session finalized.',
-        style: theme.textTheme.bodySmall
-            ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-      ),
-    );
-  }
-}
-
-class _EmptyEvents extends StatelessWidget {
-  const _EmptyEvents();
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            Icons.health_and_safety_outlined,
-            size: 48,
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-          const SizedBox(height: Spacing.md),
-          Text(
-            'No events recorded',
-            style: theme.textTheme.titleMedium,
-          ),
-          const SizedBox(height: Spacing.sm),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: Spacing.lg),
-            child: Text(
-              'This session ran without any reconnects, WiFi changes, or alerts.',
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium
-                  ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
             ),
           ),
+          if (events.isEmpty)
+            const SliverToBoxAdapter(
+              child: LookText('Nothing was written down, so nobody can tell '
+                  'how this session went.'),
+            )
+          else
+            SliverList.separated(
+              itemCount: events.length,
+              itemBuilder: (_, i) => _EventRow(event: events[i]),
+              separatorBuilder: (_, _) =>
+                  const Divider(height: 1, indent: 20, endIndent: 20),
+            ),
+          const SliverToBoxAdapter(child: SizedBox(height: 24)),
         ],
       ),
     );
   }
+
+  SessionStatus _status(WidgetRef ref) =>
+      ref.watch(audioPlayerProvider.select(resolveSessionStatus));
+
+  Widget _toyNight(WidgetRef ref, SessionSummary summary, DateTime now) =>
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        child: running
+            ? Column(
+                spacing: 10,
+                children: [
+                  ToyRunningSession(
+                    summary: summary,
+                    status: _status(ref),
+                    now: now,
+                    onTap: null,
+                  ),
+                  TapeRooms(summary: summary, now: now),
+                ],
+              )
+            : NightTape(
+                summary: summary,
+                plastics: TapePlastics.of(session, ref.watchDresses()),
+                now: now,
+                onTap: null,
+              ),
+      );
+
+  Widget _plainNight(WidgetRef ref, SessionSummary summary, DateTime now) =>
+      Column(
+        children: [
+          if (running)
+            PlainRunningSession(
+              summary: summary,
+              status: _status(ref),
+              now: now,
+              onTap: null,
+            ),
+          // The running session has said since when and for how long.
+          PlainNight(
+            summary: summary,
+            now: now,
+            onTap: null,
+            headed: !running,
+          ),
+        ],
+      );
 }
 
+/// `02:14:00  Nursery: connection lost`, and the technical detail below it.
 class _EventRow extends StatelessWidget {
   const _EventRow({required this.event});
+
   final HealthEvent event;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final iconData = _iconForType(event.type);
-    final color = _colorForType(event.type, theme);
-    final label = _labelForType(event.type);
-    final timestamp = _formatHms(event.timestamp);
-    final camera = event.cameraName ?? 'Session';
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: Spacing.sm),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              SizedBox(
-                width: 24,
-                // UI-SPEC §Accessibility Contract: wrap icon in Semantics(label: labelForType)
-                // so screen readers announce the event type (icon is purely visual).
-                child: Semantics(
-                  label: label,
-                  child: Icon(iconData, size: 20, color: color),
-                ),
-              ),
-              const SizedBox(width: Spacing.sm),
+    final toy = context.isToy;
+    final words = eventWords(event.type);
+    final room = event.cameraName?.trim() ?? '';
+    final detail = event.detail?.trim() ?? '';
+    final strong = theme.textTheme.titleSmall?.copyWith(
+        fontSize: 16,
+        height: 1.3,
+        color: toy ? context.toy.ink : theme.colorScheme.onSurface);
+    final soft = lookSoft(context)?.copyWith(fontSize: 14);
+    final time = Text(
+      _clock(event.timestamp),
+      style: toy
+          ? soft?.copyWith(
+              fontSize: 15, fontFeatures: const [FontFeature.tabularFigures()])
+          : AppTypography.tabular(soft),
+    );
+    final text = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(room.isEmpty ? words.text : '$room: ${words.inline}',
+            style: strong),
+        if (detail.isNotEmpty) Text(detail, style: soft),
+      ],
+    );
+    final icon = Icon(
+      words.icon,
+      size: 22,
+      color: switch (words.kind) {
+        EventKind.good => context.statusColors.live,
+        EventKind.bad => context.statusColors.offline,
+        EventKind.busy => context.statusColors.warning,
+        EventKind.neutral => soft?.color,
+      },
+    );
+    return MergeSemantics(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 11),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            icon,
+            const SizedBox(width: 12),
+            if (hasBigText(context))
               Expanded(
-                child: Text(
-                  '$timestamp · $camera · $label',
-                  style: theme.textTheme.bodySmall
-                      ?.copyWith(color: theme.colorScheme.onSurface),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [time, text],
                 ),
+              )
+            else ...[
+              SizedBox(
+                width: MediaQuery.textScalerOf(context).scale(82),
+                child: time,
               ),
+              Expanded(child: text),
             ],
-          ),
-          if (event.detail != null && event.detail!.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(
-                left: Spacing.lg,
-                top: Spacing.xs,
-              ),
-              child: Text(
-                event.detail!,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
 
-  String _formatHms(DateTime ts) {
+  static String _clock(DateTime t) {
     String two(int n) => n.toString().padLeft(2, '0');
-    return '${two(ts.hour)}:${two(ts.minute)}:${two(ts.second)}';
+    return '${two(t.hour)}:${two(t.minute)}:${two(t.second)}';
   }
+}
 
-  IconData _iconForType(HealthEventType t) {
-    switch (t) {
-      case HealthEventType.monitoringStarted:
-        return Icons.play_circle_outline;
-      case HealthEventType.monitoringStopped:
-        return Icons.stop_circle_outlined;
-      case HealthEventType.streamStarted:
-        return Icons.play_arrow;
-      case HealthEventType.streamError:
-        return Icons.error_outline;
-      case HealthEventType.reconnectAttempt:
-        return Icons.refresh;
-      case HealthEventType.reconnectSuccess:
-        return Icons.check_circle_outline;
-      case HealthEventType.zombieDetected:
-        return Icons.warning_amber_outlined;
-      case HealthEventType.wifiDropped:
-        return Icons.wifi_off;
-      case HealthEventType.wifiReconnected:
-        return Icons.wifi;
-      case HealthEventType.alertFired:
-        return Icons.notifications_active_outlined;
-      case HealthEventType.driftResync:
-        return Icons.fast_forward_outlined;
-    }
-  }
+enum EventKind { good, bad, busy, neutral }
 
-  Color _colorForType(HealthEventType t, ThemeData theme) {
-    switch (t) {
-      case HealthEventType.monitoringStarted:
-      case HealthEventType.streamStarted:
-      case HealthEventType.reconnectSuccess:
-        return theme.statusColors.live;
-      case HealthEventType.streamError:
-      case HealthEventType.zombieDetected:
-        return theme.statusColors.offline;
-      case HealthEventType.reconnectAttempt:
-      case HealthEventType.wifiDropped:
-      case HealthEventType.alertFired:
-        return theme.colorScheme.tertiary;
-      case HealthEventType.wifiReconnected:
-        return theme.colorScheme.primary;
-      case HealthEventType.monitoringStopped:
-        return theme.colorScheme.onSurfaceVariant;
-      case HealthEventType.driftResync:
-        return theme.colorScheme.tertiary;
-    }
-  }
-
-  String _labelForType(HealthEventType t) {
-    switch (t) {
-      case HealthEventType.monitoringStarted:
-        return 'Monitoring started';
-      case HealthEventType.monitoringStopped:
-        return 'Monitoring stopped';
-      case HealthEventType.streamStarted:
-        return 'Stream started';
-      case HealthEventType.streamError:
-        return 'Stream error';
-      case HealthEventType.reconnectAttempt:
-        return 'Reconnect attempt';
-      case HealthEventType.reconnectSuccess:
-        return 'Reconnected';
-      case HealthEventType.zombieDetected:
-        return 'Zombie stream detected';
-      case HealthEventType.wifiDropped:
-        return 'WiFi lost';
-      case HealthEventType.wifiReconnected:
-        return 'WiFi reconnected';
-      case HealthEventType.alertFired:
-        return '5-minute alert sent';
-      case HealthEventType.driftResync:
-        return 'Drift resync';
-    }
-  }
+/// What an event means to someone who was asleep. [text] stands alone,
+/// [inline] follows the name of a room.
+({String text, String inline, IconData icon, EventKind kind}) eventWords(
+    HealthEventType type) {
+  final (text, icon, kind) = switch (type) {
+    HealthEventType.monitoringStarted => (
+        'Started listening',
+        Icons.play_circle_outline_rounded,
+        EventKind.good
+      ),
+    HealthEventType.monitoringStopped => (
+        'Stopped',
+        Icons.stop_circle_outlined,
+        EventKind.neutral
+      ),
+    HealthEventType.streamStarted => (
+        'Connected',
+        Icons.check_circle_outline_rounded,
+        EventKind.good
+      ),
+    HealthEventType.streamError => (
+        'Connection lost',
+        Icons.error_outline_rounded,
+        EventKind.bad
+      ),
+    HealthEventType.reconnectAttempt => (
+        'Trying again',
+        Icons.refresh_rounded,
+        EventKind.busy
+      ),
+    HealthEventType.reconnectSuccess => (
+        'Back again',
+        Icons.check_circle_outline_rounded,
+        EventKind.good
+      ),
+    HealthEventType.zombieDetected => (
+        'Connected, but no sound came',
+        Icons.warning_amber_rounded,
+        EventKind.bad
+      ),
+    HealthEventType.wifiDropped => (
+        'WiFi lost',
+        Icons.wifi_off_rounded,
+        EventKind.busy
+      ),
+    HealthEventType.wifiReconnected => (
+        'WiFi back',
+        Icons.wifi_rounded,
+        EventKind.good
+      ),
+    HealthEventType.alertFired => (
+        'Alert sent after 5 minutes without sound',
+        Icons.notifications_active_outlined,
+        EventKind.busy
+      ),
+    HealthEventType.driftResync => (
+        'Fell behind, caught up with live',
+        Icons.fast_forward_rounded,
+        EventKind.busy
+      ),
+  };
+  return (
+    text: text,
+    inline: text.startsWith('WiFi')
+        ? text
+        : text[0].toLowerCase() + text.substring(1),
+    icon: icon,
+    kind: kind,
+  );
 }

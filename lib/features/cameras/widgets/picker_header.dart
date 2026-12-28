@@ -4,7 +4,7 @@ import '../../../core/look/app_look.dart';
 import '../../../core/theme/toy_theme.dart';
 import 'add_camera_menu.dart';
 import 'camera_sort_sheet.dart';
-import 'toy_plate.dart';
+import '../../../core/theme/toy_plate.dart';
 
 /// The black display of the desk while nothing runs, with the key that adds a
 /// room next to it.

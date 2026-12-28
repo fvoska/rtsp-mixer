@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/widgets/look_page.dart';
+
 /// Asks before a camera leaves the mix. Pops true when confirmed. Shared by
 /// both looks, so they never promise different things.
 class RemoveCameraDialog extends StatelessWidget {
@@ -9,6 +11,7 @@ class RemoveCameraDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
+        scrollable: true,
         title: Text('Remove $cameraName?'),
         content: const Text(
           'Stops just this camera. Other cameras keep monitoring. '
@@ -19,10 +22,8 @@ class RemoveCameraDialog extends StatelessWidget {
             onPressed: () => Navigator.of(context).pop(false),
             child: const Text('Cancel'),
           ),
-          TextButton(
-            style: TextButton.styleFrom(
-              foregroundColor: Theme.of(context).colorScheme.error,
-            ),
+          FilledButton(
+            style: lookDangerStyle(context),
             onPressed: () => Navigator.of(context).pop(true),
             child: const Text('Remove'),
           ),

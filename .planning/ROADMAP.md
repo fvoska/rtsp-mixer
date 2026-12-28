@@ -87,13 +87,14 @@ Plans:
 **Goal**: Two looks over one app. Playful turns the live monitor into a toy mixing desk; Plain keeps the same controls without the toy.
 **Depends on**: Phase 4
 **Design**: `docs/superpowers/specs/2026-12-28-toy-mixer-design.md`
-**Plans:** 4 plans
+**Plans:** 5 plans
 
 Plans:
 - [x] 05-01-PLAN.md -- Look setting, toy theme, channels, monitor layouts, pictures, full screen, dress-up
 - [x] 05-02 -- Plain channels and monitor
 - [x] 05-03 -- Onboarding, camera picker, sessions, navigation
 - [x] 05-04 -- App icon and splash per look
+- [x] 05-05 -- The remaining screens in both looks
 
 ## Progress
 
@@ -106,4 +107,4 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4
 | 2. RTSP Audio Streaming | 2/2 | Complete | 2026-04-03 |
 | 3. Android Background Operation | 0/2 | Not started | - |
 | 4. Reliability + Overnight Monitoring | 0/5 | Not started | - |
-| 5. Toy mixer redesign | 4/4 | Built, phone check open | 2026-12-28 |
+| 5. Toy mixer redesign | 5/5 | Built, phone check open | 2026-12-28 |

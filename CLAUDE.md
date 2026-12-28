@@ -171,6 +171,8 @@ Always build the picture with `cameraVideo()`: media_kit's `Video` pauses its pl
 
 Two looks over one app: `AppLook.toy` ("Playful", a toy mixing desk) and `AppLook.plain`. Design: `docs/superpowers/specs/2026-12-28-toy-mixer-design.md`. States and wording come from `ChannelMood`, layouts from `MonitorLayout`, both shared by the looks; a channel only gets state and `RoomActions` and never touches a provider or player. Grey plastic means lost, masking tape means muted, a yellow display means attention: use them for nothing else. Idle motion stays at or below 10 frames a second and stops with reduced motion, battery saver and a hidden screen.
 
+Pages around the monitor (settings, help, logs, session details, phones) are built from `lib/core/widgets/look_page.dart`: `LookPage` instead of `Scaffold` + `AppBar`, `LookGroup` instead of `Card`, `LookNotice` for errors, `lookDangerStyle` for buttons that take something away. These read the look from the theme. Buttons, switches, segments, list tiles and text fields are styled in `ToyTheme`/`AppTheme`, so leave their `style` and `border` alone. `test/features/look/pages_test.dart` sweeps every page in both looks; add new pages there.
+
 ### Starting, stopping, restarting
 
 Everything that opens or closes players goes through `AudioPlayerNotifier._runLifecycle`. Code outside it uses `SessionStarter` to start and stop, never `startMonitoring` or `stopMonitoringAndCleanup` directly. Two of these steps at once leave a player nobody owns, which keeps sounding after Stop. Every surface that names the state of a session uses `sessionStatusOf`/`monitorTitle`; a connected room that sends no sound is `SessionStatus.silent`, not healthy.

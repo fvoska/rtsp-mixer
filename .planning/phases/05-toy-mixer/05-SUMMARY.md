@@ -1,6 +1,6 @@
 ---
 phase: 05-toy-mixer
-plans: [01, 02, 03, 04]
+plans: [01, 02, 03, 04, 05]
 status: built
 completed: 2026-12-28
 ---
@@ -13,6 +13,7 @@ completed: 2026-12-28
 - **05-02 Plain**: the same layouts, pictures and full screen as charts and faders. Replaces the old cards.
 - **05-03 First run, room picker, sessions**: six steps with permissions and a sound check; existing users skip it.
 - **05-04 Icon and splash per look** (Android), changed only while the app is in the background and idle.
+- **05-05 Remaining screens**: settings, session details, logs, help, about, phones, scanner, update strip, sheets and dialogs.
 - **Added on request**: what happens when headphones or the car disconnect (`OutputGuard`).
 
 ## Independent review
@@ -31,4 +32,3 @@ Two reviewers who wrote none of the code reported 20 findings. All were checked 
 ## Known and left
 
 - The default colour of a room nobody has dressed up depends on its place among all cameras, so adding a camera can change it.
-- `health_summary_screen.dart` still has the old styling.

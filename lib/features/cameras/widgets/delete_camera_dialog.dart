@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/widgets/look_page.dart';
 import '../helpers/camera_subtitle.dart';
 import '../models/protect_camera.dart';
 
@@ -10,7 +11,6 @@ Future<bool> confirmDeleteCamera(
   final sure = await showDialog<bool>(
     context: context,
     builder: (dialog) {
-      final scheme = Theme.of(dialog).colorScheme;
       return AlertDialog(
         scrollable: true,
         title: Text('Remove ${cameraName(camera)}?'),
@@ -25,10 +25,7 @@ Future<bool> confirmDeleteCamera(
             child: const Text('Keep'),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: scheme.error,
-              foregroundColor: scheme.onError,
-            ),
+            style: lookDangerStyle(dialog),
             onPressed: () => Navigator.of(dialog).pop(true),
             child: const Text('Remove'),
           ),

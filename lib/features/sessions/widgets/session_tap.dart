@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-/// Makes [child] one button that opens a session. Screen readers hear [label]
-/// instead of the drawing.
+/// Makes [child] one button that opens a session, or with no [onTap] just a
+/// picture of one. Screen readers hear [label] instead of the drawing.
 class SessionTap extends StatelessWidget {
   const SessionTap({
     super.key,
@@ -12,14 +12,14 @@ class SessionTap extends StatelessWidget {
   });
 
   final String label;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
   final double radius;
   final Widget child;
 
   @override
   Widget build(BuildContext context) => Semantics(
         container: true,
-        button: true,
+        button: onTap == null ? null : true,
         label: label,
         onTap: onTap,
         excludeSemantics: true,
@@ -27,7 +27,7 @@ class SessionTap extends StatelessWidget {
           children: [
             child,
             // On top, so that the answer to a touch shows over the painting.
-            Positioned.fill(
+            if (onTap != null) Positioned.fill(
               child: Material(
                 type: MaterialType.transparency,
                 child: InkWell(

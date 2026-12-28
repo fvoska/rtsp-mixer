@@ -39,7 +39,7 @@ class ToyRunningSession extends StatelessWidget {
   final SessionSummary summary;
   final SessionStatus status;
   final DateTime now;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -96,7 +96,7 @@ class PlainRunningSession extends StatelessWidget {
   final SessionSummary summary;
   final SessionStatus status;
   final DateTime now;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
   final double padding;
 
   @override

@@ -7,7 +7,7 @@ import '../../toy/models/channel_palette.dart';
 import '../helpers/camera_subtitle.dart';
 import '../models/protect_camera.dart';
 import 'camera_source_badge.dart';
-import 'toy_plate.dart';
+import '../../../core/theme/toy_plate.dart';
 
 /// The colours of one room in the picker.
 @immutable

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'status_colors.dart';
+import 'toy_plate.dart';
 
 /// Colours of the toy mixing desk that a [ColorScheme] has no slot for.
 /// Night, day and OLED each author their own; plastics live with the channel.
@@ -124,8 +125,9 @@ extension ToyColorsX on BuildContext {
   ToyColors get toy => ToyColors.of(this);
 }
 
-/// The Playful look as ordinary Material themes, so every screen without its
-/// own toy widgets (settings, logs, help, dialogs) still belongs to it.
+/// The Playful look as Material themes: buttons, switches, segments and fields
+/// are toy parts, so that dialogs and sheets belong to it without code of
+/// their own.
 abstract final class ToyTheme {
   static const family = 'M PLUS Rounded 1c';
 
@@ -228,7 +230,26 @@ abstract final class ToyTheme {
     final text = _text(brightness, c.ink);
     RoundedRectangleBorder round(double r) =>
         RoundedRectangleBorder(borderRadius: BorderRadius.circular(r));
-    const buttonSize = Size(64, 48);
+    final dark = brightness == Brightness.dark;
+    OutlineInputBorder field(Color color, double width) => OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: width == 0
+              ? BorderSide.none
+              : BorderSide(color: color, width: width),
+        );
+    const keySize = Size(64, 52);
+    // Complete in itself, like Material's own default: when the look changes
+    // the two are blended, and styles that inherit do not mix with styles that
+    // do not.
+    const keyText = TextStyle(
+      inherit: false,
+      fontFamily: family,
+      fontWeight: FontWeight.w800,
+      fontSize: 17,
+      height: 1.25,
+      textBaseline: TextBaseline.alphabetic,
+      leadingDistribution: TextLeadingDistribution.even,
+    );
     return ThemeData(
       brightness: brightness,
       colorScheme: scheme,
@@ -272,48 +293,87 @@ abstract final class ToyTheme {
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(
-          minimumSize: buttonSize,
-          shape: round(16),
-          // Complete in itself, like Material's own default: when the look
-          // changes the two are blended, and styles that inherit do not mix
-          // with styles that do not.
-          textStyle: const TextStyle(
-            inherit: false,
-            fontFamily: family,
-            fontWeight: FontWeight.w800,
-            fontSize: 16,
-            height: 1.25,
-            textBaseline: TextBaseline.alphabetic,
-            leadingDistribution: TextLeadingDistribution.even,
-          ),
+        style: toyKeyStyle(
+          face: ToyColors.yellow,
+          edge: ToyColors.yellowEdge,
+          ink: ToyColors.black,
+          // Not a key: cream would look like one by day.
+          offFace: Color.lerp(c.panel, c.ink, 0.14),
+          offInk: scheme.onSurfaceVariant,
+          lip: 5,
+          radius: 16,
+          minimumSize: keySize,
+          textStyle: keyText,
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(
-          minimumSize: buttonSize,
-          shape: round(16),
-          side: BorderSide(color: scheme.outline, width: 2),
+        style: toyKeyStyle(
+          face: c.key,
+          edge: c.keyEdge,
+          ink: c.keyInk,
+          offFace: Color.lerp(c.panel, c.ink, 0.14),
+          offInk: scheme.onSurfaceVariant,
+          lip: 5,
+          radius: 16,
+          minimumSize: keySize,
+          textStyle: keyText,
         ),
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(shape: round(14)),
       ),
+      // A black slot with a yellow key in it, like the switches.
       segmentedButtonTheme: SegmentedButtonThemeData(
         style: SegmentedButton.styleFrom(
+          backgroundColor: ToyColors.black,
+          foregroundColor: ToyColors.cream,
           selectedBackgroundColor: ToyColors.yellow,
           selectedForegroundColor: ToyColors.black,
+          side: const BorderSide(color: ToyColors.black, width: 3),
+          shape: round(14),
+          minimumSize: const Size(48, 48),
         ),
       ),
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith((s) =>
             s.contains(WidgetState.selected)
-                ? ToyColors.black
-                : scheme.onSurfaceVariant),
+                ? ToyColors.yellow
+                : ToyColors.cream),
         trackColor: WidgetStateProperty.resolveWith((s) =>
             s.contains(WidgetState.selected)
-                ? ToyColors.yellow
-                : scheme.surfaceContainerHighest),
+                ? ToyColors.black
+                : dark
+                    ? c.panelEdge
+                    : const Color(0xFF8A7A62)),
+        trackOutlineColor: WidgetStateProperty.resolveWith((s) =>
+            s.contains(WidgetState.selected)
+                ? ToyColors.black
+                : scheme.outline),
+      ),
+      listTileTheme: ListTileThemeData(
+        iconColor: c.keyInk,
+        titleTextStyle:
+            text.titleMedium?.copyWith(fontSize: 17, height: 1.25),
+        subtitleTextStyle: text.bodyMedium?.copyWith(
+            fontSize: 15, height: 1.35, color: scheme.onSurfaceVariant),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+        minVerticalPadding: 12,
+      ),
+      inputDecorationTheme: InputDecorationThemeData(
+        filled: true,
+        fillColor: dark ? c.panelEdge : const Color(0xFFFFFDF8),
+        hoverColor: Colors.transparent,
+        contentPadding: const EdgeInsets.all(16),
+        border: field(scheme.outline, dark ? 0 : 2),
+        enabledBorder: field(scheme.outline, dark ? 0 : 2),
+        focusedBorder: field(scheme.primary, 3),
+        errorBorder: field(scheme.error, 2),
+        focusedErrorBorder: field(scheme.error, 3),
+        hintStyle: text.bodyLarge?.copyWith(color: scheme.onSurfaceVariant),
+        helperStyle: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+        errorStyle: text.bodyMedium?.copyWith(color: scheme.error),
+        helperMaxLines: 6,
+        errorMaxLines: 6,
       ),
       sliderTheme: SliderThemeData(
         trackHeight: 8,

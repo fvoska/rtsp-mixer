@@ -31,11 +31,14 @@ class PlainNight extends StatelessWidget {
     required this.now,
     required this.onTap,
     this.padding = 20,
+    this.headed = true,
   });
 
+  /// With the day and the length above the chart.
+  final bool headed;
   final SessionSummary summary;
   final DateTime now;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
   final double padding;
 
   @override
@@ -56,7 +59,7 @@ class PlainNight extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: 14,
           children: [
-            Wrap(
+            if (headed) Wrap(
               alignment: WrapAlignment.spaceBetween,
               crossAxisAlignment: WrapCrossAlignment.end,
               spacing: 12,
@@ -80,7 +83,8 @@ class PlainNight extends StatelessWidget {
             if (!charted)
               Text(sessionNote(summary).text, style: soft)
             else ...[
-              for (final room in summary.rooms) _Room(room),
+              for (final room in summary.rooms)
+                _Room(room, running: summary.running),
               _Hours(summary, soft),
               if (summary.reopenedAt != null) Text(closedLegend, style: soft),
             ],
@@ -92,7 +96,9 @@ class PlainNight extends StatelessWidget {
 }
 
 class _Room extends StatelessWidget {
-  const _Room(this.room);
+  const _Room(this.room, {required this.running});
+
+  final bool running;
 
   final RoomSummary room;
 
@@ -101,7 +107,7 @@ class _Room extends StatelessWidget {
     final theme = Theme.of(context);
     final status = context.statusColors;
     final quiet = theme.colorScheme.onSurfaceVariant;
-    final note = roomNote(room, running: false);
+    final note = roomNote(room, running: running);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 6,

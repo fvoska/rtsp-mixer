@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/logging/app_logger.dart';
 import '../../../core/look/app_look.dart';
 import '../../../core/theme/toy_theme.dart';
-import 'toy_plate.dart';
+import '../../../core/theme/toy_plate.dart';
 
 /// The wide buttons of the idle Monitor tab. Words wrap instead of shrinking.
 class PickerButton extends StatelessWidget {

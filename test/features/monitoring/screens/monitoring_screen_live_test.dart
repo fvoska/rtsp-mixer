@@ -210,7 +210,7 @@ void main() {
     const ProtectCamera(id: 'porch', name: 'Porch', state: 'CONNECTED'),
     const ProtectCamera(id: 'backyard', name: 'Backyard', state: 'CONNECTED'),
   ];
-  final warning = find.textContaining('More than 2 cameras');
+  final warning = find.textContaining('More than two rooms');
 
   Future<void> openPicker(WidgetTester tester) async {
     await tester.tap(find.bySemanticsLabel('Add a room'));

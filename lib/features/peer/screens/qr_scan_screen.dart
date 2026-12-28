@@ -3,7 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../../../core/logging/app_logger.dart';
-import '../../../core/theme/spacing.dart';
+import '../../../core/widgets/look_page.dart';
 import '../models/pairing_payload.dart';
 
 /// Full-screen QR scanner. Pops with a [PairingPayload] on the first valid
@@ -59,18 +59,7 @@ class _QrScanScreenState extends State<QrScanScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Scan pairing code'),
-        actions: [
-          IconButton(
-            icon: Icon(_torch ? Icons.flashlight_off : Icons.flashlight_on),
-            tooltip: _torch ? 'Torch off' : 'Torch on',
-            onPressed: _toggleTorch,
-          ),
-        ],
-      ),
       body: Stack(
         fit: StackFit.expand,
         children: [
@@ -88,22 +77,32 @@ class _QrScanScreenState extends State<QrScanScreen> {
               },
             ),
           ),
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.all(Spacing.lg),
-                child: Text(
-                  'Point at the QR code on the host phone\'s "Phone as '
-                  'camera" screen.',
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: Colors.white,
-                    shadows: const [Shadow(blurRadius: 6, color: Colors.black)],
+          SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      _KeyOnPicture(
+                        icon: Icons.arrow_back_rounded,
+                        tooltip: MaterialLocalizations.of(context)
+                            .backButtonTooltip,
+                        onPressed: () => Navigator.maybePop(context),
+                      ),
+                      _KeyOnPicture(
+                        icon: _torch
+                            ? Icons.flashlight_off_rounded
+                            : Icons.flashlight_on_rounded,
+                        tooltip: _torch ? 'Torch off' : 'Torch on',
+                        onPressed: _toggleTorch,
+                      ),
+                    ],
                   ),
-                ),
+                  const Spacer(),
+                  const _Hint('Point at the QR code on the other phone.'),
+                ],
               ),
             ),
           ),
@@ -113,32 +112,84 @@ class _QrScanScreenState extends State<QrScanScreen> {
   }
 }
 
+/// Readable over whatever the camera sees.
+class _KeyOnPicture extends StatelessWidget {
+  const _KeyOnPicture({
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+        icon: Icon(icon),
+        tooltip: tooltip,
+        onPressed: onPressed,
+        style: lookIconKeyStyle(context) ??
+            IconButton.styleFrom(
+              backgroundColor: Colors.black.withValues(alpha: 0.7),
+              foregroundColor: Colors.white,
+              minimumSize: const Size(48, 48),
+            ),
+      );
+}
+
+class _Hint extends StatelessWidget {
+  const _Hint(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: double.infinity,
+        constraints: const BoxConstraints(maxWidth: 480),
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+        decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: 0.85),
+          borderRadius: BorderRadius.circular(context.isToy ? 18 : 10),
+        ),
+        child: Text(
+          text,
+          textAlign: TextAlign.center,
+          style: Theme.of(context)
+              .textTheme
+              .titleSmall
+              ?.copyWith(fontSize: 16, color: Colors.white),
+        ),
+      );
+}
+
 class _ScanError extends StatelessWidget {
   const _ScanError({required this.message});
   final String message;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Container(
-      color: theme.colorScheme.surface,
-      padding: const EdgeInsets.all(Spacing.xl),
-      child: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.no_photography_outlined,
-                size: 56, color: theme.colorScheme.onSurfaceVariant),
-            const SizedBox(height: Spacing.md),
-            Text(message, textAlign: TextAlign.center),
-            const SizedBox(height: Spacing.lg),
-            FilledButton.tonal(
-              onPressed: () => context.pop(),
-              child: const Text('Type the code instead'),
-            ),
-          ],
+  Widget build(BuildContext context) => Container(
+        color: context.pageGround,
+        alignment: Alignment.center,
+        padding: const EdgeInsets.fromLTRB(24, 84, 24, 84),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.no_photography_outlined, size: 56),
+              const SizedBox(height: 16),
+              Text(
+                message,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodyLarge,
+              ),
+              const SizedBox(height: 24),
+              FilledButton(
+                onPressed: () => context.pop(),
+                child: const Text('Type the code instead'),
+              ),
+            ],
+          ),
         ),
-      ),
-    );
-  }
+      );
 }

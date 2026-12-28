@@ -5,15 +5,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/logging/app_logger.dart';
 import '../../../core/look/app_look.dart';
 import '../../../core/providers/settings_provider.dart';
-import '../../../core/theme/spacing.dart';
-import '../../../core/theme/status_colors.dart';
 import '../../auth/providers/auth_provider.dart';
-import '../../cameras/helpers/camera_subtitle.dart';
-import '../../cameras/models/protect_camera.dart';
 import '../../cameras/providers/camera_provider.dart';
 import '../../cameras/providers/ordered_cameras_provider.dart';
+import '../../cameras/widgets/add_camera_sheet.dart';
 import '../../cameras/widgets/camera_picker.dart';
-import '../../cameras/widgets/camera_source_badge.dart';
 import '../../onboarding/services/setup_permissions.dart';
 import '../../plain/widgets/plain_monitor.dart';
 import '../../toy/models/channel_contract.dart';
@@ -245,7 +241,7 @@ class _MonitoringScreenState extends ConsumerState<MonitoringScreen>
     final addable = addableCameras(ref.read(orderedCamerasProvider), _cameras);
     showModalBottomSheet<void>(
       context: context,
-      builder: (sheetContext) => _AddCameraSheet(
+      builder: (sheetContext) => AddCameraSheet(
         cameras: addable,
         showSource: cameraState?.hasMixedSources ?? false,
         isThird: _cameras.length >= 2,
@@ -327,128 +323,6 @@ class _DeskScaffold extends StatelessWidget {
       child: Scaffold(
         backgroundColor: ground,
         body: SafeArea(child: child),
-      ),
-    );
-  }
-}
-
-/// Modal bottom sheet listing cameras that exist but aren't in the live mix
-/// yet. Tapping a row adds that camera to the running session. Rows mirror the
-/// idle picker's styling (name + optional source badge + Unifi connection dot).
-/// When [cameras] is empty, shows a disabled "all already added" message.
-class _AddCameraSheet extends StatelessWidget {
-  const _AddCameraSheet({
-    required this.cameras,
-    required this.showSource,
-    required this.isThird,
-    required this.onPick,
-  });
-
-  final List<ProtectCamera> cameras;
-  final bool showSource;
-
-  /// Two rooms play already.
-  final bool isThird;
-  final void Function(String cameraId) onPick;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return SafeArea(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-                Spacing.lg, Spacing.lg, Spacing.lg, Spacing.sm),
-            child: Text(
-              'Add camera to session',
-              style: theme.textTheme.titleMedium,
-            ),
-          ),
-          if (isThird && cameras.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                  Spacing.lg, 0, Spacing.lg, Spacing.sm),
-              child: Row(
-                children: [
-                  Icon(Icons.warning_amber_outlined,
-                      size: 20, color: context.statusColors.warning),
-                  const SizedBox(width: Spacing.sm),
-                  Expanded(
-                    child: Text(
-                      'More than 2 cameras may degrade performance and '
-                      'battery life.',
-                      style: theme.textTheme.bodyMedium,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          if (cameras.isEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                  Spacing.lg, 0, Spacing.lg, Spacing.lg),
-              child: Text(
-                'All cameras are already in this session.',
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            )
-          else
-            Flexible(
-              child: ListView.builder(
-                shrinkWrap: true,
-                itemCount: cameras.length,
-                itemBuilder: (_, i) {
-                  final cam = cameras[i];
-                  // The same verdict as in the picker.
-                  final trouble = cameraTrouble(cam);
-                  final subtitle = trouble == null
-                      ? cameraSubtitle(cam)
-                      : cameraTroubleReason(trouble);
-                  return ListTile(
-                    enabled: trouble == null,
-                    leading: cam.isLocallyManaged
-                        ? null
-                        : Container(
-                            width: 8,
-                            height: 8,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: trouble == null && cam.isConnected
-                                  ? context.statusColors.live
-                                  : context.statusColors.offline,
-                            ),
-                          ),
-                    title: Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            cam.name ?? 'Unnamed Camera',
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        if (showSource) ...[
-                          const SizedBox(width: Spacing.sm),
-                          CameraSourceBadge(source: cam.source),
-                        ],
-                      ],
-                    ),
-                    subtitle: Text(
-                      subtitle,
-                      maxLines: trouble == null ? 1 : 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    onTap: trouble == null ? () => onPick(cam.id) : null,
-                  );
-                },
-              ),
-            ),
-          const SizedBox(height: Spacing.sm),
-        ],
       ),
     );
   }

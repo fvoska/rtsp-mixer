@@ -44,13 +44,14 @@ Session _session({
 
 Future<void> _pumpSummary(
   WidgetTester tester,
-  Session session,
-) async {
+  Session session, {
+  bool running = false,
+}) async {
   await tester.pumpWidget(
     ProviderScope(
       child: MaterialApp(
         theme: AppTheme.dark,
-        home: HealthSummaryScreen(session: session),
+        home: HealthSummaryScreen(session: session, running: running),
       ),
     ),
   );
@@ -59,39 +60,37 @@ Future<void> _pumpSummary(
 
 void main() {
   group('HealthSummaryScreen (MNTR-01, 260514-siv)', () {
-    testWidgets('empty session renders empty-events state', (tester) async {
+    testWidgets('a session without a log says that nothing is known',
+        (tester) async {
       await _pumpSummary(tester, _session(events: const []));
-      expect(find.text('No events recorded'), findsOneWidget);
-      expect(find.byIcon(Icons.health_and_safety_outlined), findsOneWidget);
+      expect(find.textContaining('Nothing was written down'), findsOneWidget);
     });
 
-    testWidgets('in-flight session shows "Session uptime" label',
-        (tester) async {
-      await _pumpSummary(
-        tester,
-        _session(
-          events: [
-            _evt(type: HealthEventType.monitoringStarted, tsMs: 1000),
-          ],
-        ),
+    testWidgets('only the running session shows its uptime', (tester) async {
+      final session = _session(
+        events: [_evt(type: HealthEventType.monitoringStarted, tsMs: 1000)],
       );
-      expect(find.text('Session uptime'), findsOneWidget);
+      await _pumpSummary(tester, session, running: true);
+      expect(find.text('Uptime'), findsOneWidget);
+      // Never closed is not the same as still running.
+      await _pumpSummary(tester, session);
+      expect(find.text('Uptime'), findsNothing);
     });
 
-    testWidgets('finalized session shows "Session duration" label',
-        (tester) async {
+    testWidgets('a finished session shows how long it was', (tester) async {
       await _pumpSummary(
         tester,
         _session(
           events: [
             _evt(type: HealthEventType.monitoringStarted, tsMs: 0),
-            _evt(type: HealthEventType.monitoringStopped, tsMs: 1000),
+            _evt(type: HealthEventType.monitoringStopped, tsMs: 2580000),
           ],
           startedAt: DateTime.fromMillisecondsSinceEpoch(0),
-          endedAt: DateTime.fromMillisecondsSinceEpoch(1000),
+          endedAt: DateTime.fromMillisecondsSinceEpoch(2580000),
         ),
       );
-      expect(find.text('Session duration'), findsOneWidget);
+      expect(find.text('43m'), findsOneWidget);
+      expect(find.text('Stopped'), findsOneWidget);
     });
 
     testWidgets('events list renders newest-on-top', (tester) async {
@@ -124,36 +123,17 @@ void main() {
           reason: 'newer must render above older (reversed data)');
     });
 
-    testWidgets(
-        'finalized banner appears when session.endedAt is set',
-        (tester) async {
-      await _pumpSummary(
-        tester,
-        _session(
-          events: [
-            _evt(type: HealthEventType.monitoringStarted, tsMs: 1000),
-            _evt(type: HealthEventType.monitoringStopped, tsMs: 2000),
-          ],
-          endedAt: DateTime.fromMillisecondsSinceEpoch(2000),
-        ),
-      );
-      expect(find.text('Session finalized.'), findsOneWidget);
-    });
-
-    testWidgets('event with null cameraName renders as "Session"',
-        (tester) async {
+    testWidgets('an event of no room stands alone', (tester) async {
       await _pumpSummary(
         tester,
         _session(events: [
           _evt(type: HealthEventType.wifiDropped, tsMs: 1000),
         ]),
       );
-      // Row text is "HH:mm:ss · Session · WiFi lost"
-      expect(find.textContaining('Session'), findsWidgets);
-      expect(find.textContaining('WiFi lost'), findsOneWidget);
+      expect(find.text('WiFi lost'), findsOneWidget);
     });
 
-    testWidgets('event row shows correct label copy for each event type',
+    testWidgets('events are told in words for people',
         (tester) async {
       await _pumpSummary(
         tester,
@@ -177,10 +157,12 @@ void main() {
               detail: 'PTS stall + buffering stuck'),
         ]),
       );
-      expect(find.textContaining('Reconnect attempt'), findsOneWidget);
-      expect(find.textContaining('Reconnected'), findsOneWidget);
-      expect(find.textContaining('5-minute alert sent'), findsOneWidget);
-      expect(find.textContaining('Zombie stream detected'), findsOneWidget);
+      expect(find.text('Nursery: trying again'), findsOneWidget);
+      expect(find.text('Nursery: back again'), findsOneWidget);
+      expect(find.text('Nursery: alert sent after 5 minutes without sound'),
+          findsOneWidget);
+      expect(
+          find.text('Nursery: connected, but no sound came'), findsOneWidget);
       // detail rendered on its own line
       expect(find.text('PTS stall + buffering stuck'), findsOneWidget);
     });

@@ -4,9 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/providers/settings_provider.dart';
-import '../../../core/theme/spacing.dart';
+import '../../../core/widgets/look_page.dart';
 import '../../auth/models/auth_state.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../cameras/helpers/camera_subtitle.dart';
 import '../../cameras/models/protect_camera.dart';
 import '../../cameras/providers/camera_provider.dart';
 import '../../monitoring/models/output_loss.dart';
@@ -40,384 +41,267 @@ class SettingsScreen extends ConsumerWidget {
     final showConnectionSection = isUnifiMode || manualCameras.isNotEmpty;
     final hostState = ref.watch(peerHostProvider);
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Settings')),
-      body: ListView(
-        padding: const EdgeInsets.symmetric(vertical: Spacing.sm),
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              Spacing.lg,
-              Spacing.md,
-              Spacing.lg,
-              0,
-            ),
-            child: Text(
-              'Appearance',
-              style: theme.textTheme.labelLarge?.copyWith(
-                color: theme.colorScheme.primary,
+    return LookPage(
+      title: 'Settings',
+      children: [
+        LookGroup(
+          title: 'Appearance',
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 14,
+                children: [
+                  LookPicker(look: settings.look, onPick: notifier.setLook),
+                  // Labels only: with icons the three segments overflow on a
+                  // ~320dp phone.
+                  SegmentedButton<ThemeMode>(
+                    showSelectedIcon: false,
+                    segments: const [
+                      ButtonSegment(
+                          value: ThemeMode.system, label: Text('System')),
+                      ButtonSegment(
+                          value: ThemeMode.light, label: Text('Light')),
+                      ButtonSegment(
+                          value: ThemeMode.dark, label: Text('Dark')),
+                    ],
+                    selected: {settings.themeMode},
+                    onSelectionChanged: (selection) {
+                      if (selection.isEmpty) return;
+                      notifier.setThemeMode(selection.first);
+                    },
+                  ),
+                ],
               ),
             ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              Spacing.md,
-              Spacing.sm,
-              Spacing.md,
-              Spacing.sm,
-            ),
-            child: LookPicker(look: settings.look, onPick: notifier.setLook),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              Spacing.lg,
-              Spacing.sm,
-              Spacing.lg,
-              Spacing.md,
-            ),
-            child: SegmentedButton<ThemeMode>(
-              // Labels only: with icons the three segments overflow on a
-              // ~320dp phone, and this control has to survive the narrowest
-              // screen the app supports.
-              showSelectedIcon: false,
-              segments: const [
-                ButtonSegment(value: ThemeMode.system, label: Text('System')),
-                ButtonSegment(value: ThemeMode.light, label: Text('Light')),
-                ButtonSegment(value: ThemeMode.dark, label: Text('Dark')),
-              ],
-              selected: {settings.themeMode},
-              onSelectionChanged: (selection) {
-                if (selection.isEmpty) return;
-                notifier.setThemeMode(selection.first);
-              },
-            ),
-          ),
-          SwitchListTile(
-            title: const Text('OLED black'),
-            subtitle: Text(
-              _oledSubtitle(theme.brightness, settings.oledDark),
-              style: theme.textTheme.bodySmall,
-            ),
-            value: settings.oledDark,
-            onChanged: notifier.setOledDark,
-            secondary: const Icon(Icons.contrast),
-          ),
-          if (_onAndroid)
             SwitchListTile(
-              title: const Text('App icon and splash match'),
-              subtitle: Text(
-                settings.matchLauncher
+              title: const Text('OLED black'),
+              subtitle:
+                  Text(_oledSubtitle(theme.brightness, settings.oledDark)),
+              value: settings.oledDark,
+              onChanged: notifier.setOledDark,
+            ),
+            if (_onAndroid)
+              SwitchListTile(
+                title: const Text('App icon and splash match'),
+                subtitle: Text(settings.matchLauncher
                     ? 'Both follow the look. The icon changes after you leave '
                         'the app, not while it is listening, and may move on '
                         'your home screen.'
-                    : 'Always the Playful icon and splash.',
-                style: theme.textTheme.bodySmall,
+                    : 'Always the Playful icon and splash.'),
+                value: settings.matchLauncher,
+                onChanged: notifier.setMatchLauncher,
               ),
-              value: settings.matchLauncher,
-              onChanged: notifier.setMatchLauncher,
-              secondary: const Icon(Icons.apps_outlined),
-            ),
-          const Divider(height: 1),
-          if (_onAndroid) ...[
-            _OutputLossTile(
-              value: settings.outputLoss,
-              onChanged: notifier.setOutputLoss,
-            ),
-            const Divider(height: 1),
           ],
-          SwitchListTile(
-            title: const Text('Use plain RTSP'),
-            subtitle: Text(
-              settings.useRtsp
-                  ? 'Unencrypted (port 7447) — lower CPU, may reduce crackling'
-                  : 'Encrypted RTSPS + SRTP (port 7441)',
-              style: theme.textTheme.bodySmall,
+        ),
+        LookGroup(
+          title: 'Listening',
+          note: 'Changing the stream mode, a buffer or RTSP reconnects the '
+              'rooms that are playing.',
+          children: [
+            if (_onAndroid)
+              _Choice<OutputLoss>(
+                title: 'When headphones or the car disconnect',
+                explanation: switch (settings.outputLoss) {
+                  OutputLoss.keepPlaying =>
+                    'The rooms go on playing from the phone, at the volume '
+                        'the phone itself is set to.',
+                  OutputLoss.goQuiet =>
+                    'Every room is muted until you press play. Roomtone keeps '
+                        'listening and still tells you when a room drops.',
+                },
+                options: const {
+                  OutputLoss.keepPlaying: 'Keep playing',
+                  OutputLoss.goQuiet: 'Go quiet',
+                },
+                value: settings.outputLoss,
+                onChanged: notifier.setOutputLoss,
+              ),
+            SwitchListTile(
+              title: const Text('Battery saver'),
+              subtitle: Text(settings.batterySaverMode
+                  ? 'Meters and stream details are off. The audio streaming and auto-reconnect keep running.'
+                  : 'Turns the meters off, so the phone wakes up less at '
+                      'night.'),
+              value: settings.batterySaverMode,
+              onChanged: notifier.setBatterySaverMode,
             ),
-            value: settings.useRtsp,
-            onChanged: notifier.setUseRtsp,
-          ),
-          const Divider(height: 1),
-          SwitchListTile(
-            title: const Text('Battery saver'),
-            subtitle: Text(
-              settings.batterySaverMode
-                  ? 'Level meter, activity highlight, and stream-info detail off — audio streaming and auto-reconnect keep running'
-                  : 'Skip loudness/activity analysis to cut CPU wake-ups overnight',
-              style: theme.textTheme.bodySmall,
-            ),
-            value: settings.batterySaverMode,
-            onChanged: notifier.setBatterySaverMode,
-            secondary: const Icon(Icons.battery_saver_outlined),
-          ),
-          const Divider(height: 1),
-          ListTile(
-            title: const Text('Stream mode'),
-            subtitle: Text(
-              settings.streamMode == StreamMode.realtime
+            _Choice<StreamMode>(
+              title: 'Stream mode',
+              explanation: settings.streamMode == StreamMode.realtime
                   ? 'Realtime — lowest delay. Plays straight through WiFi '
                       'jitter and quietly speeds up to stay at the live edge.'
-                  : 'Buffered — holds ${_delayLabel(settings.bufferedDelaySeconds)} '
-                      'of audio so a flaky WiFi never interrupts; always that '
-                      'far behind live.',
-              style: theme.textTheme.bodySmall,
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              Spacing.lg,
-              0,
-              Spacing.lg,
-              Spacing.md,
-            ),
-            child: SegmentedButton<StreamMode>(
-              showSelectedIcon: false,
-              segments: const [
-                ButtonSegment(
-                  value: StreamMode.realtime,
-                  label: Text('Realtime'),
-                ),
-                ButtonSegment(
-                  value: StreamMode.buffered,
-                  label: Text('Buffered'),
-                ),
-              ],
-              selected: {settings.streamMode},
-              onSelectionChanged: (selection) {
-                if (selection.isEmpty) return;
-                notifier.setStreamMode(selection.first);
+                  : 'Buffered — holds '
+                      '${_delayLabel(settings.bufferedDelaySeconds)} of audio '
+                      'so a flaky WiFi never interrupts; always that far '
+                      'behind live.',
+              options: const {
+                StreamMode.realtime: 'Realtime',
+                StreamMode.buffered: 'Buffered',
               },
+              value: settings.streamMode,
+              onChanged: notifier.setStreamMode,
             ),
-          ),
-          if (settings.streamMode == StreamMode.buffered) ...[
-            ListTile(
-              title: const Text('Buffer delay'),
-              subtitle: Text(
-                '${_delayLabel(settings.bufferedDelaySeconds)} behind live — '
-                'the stream pauses to refill this much after a dropout',
-                style: theme.textTheme.bodySmall,
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: Spacing.lg),
-              child: Slider(
+            if (settings.streamMode == StreamMode.buffered)
+              _Amount(
+                title: 'Buffer delay',
+                reading: _delayLabel(settings.bufferedDelaySeconds),
+                explanation: 'How far behind live the rooms play, and how '
+                    'much is refilled after a dropout.',
                 value: settings.bufferedDelaySeconds,
                 min: kMinBufferedDelaySeconds,
                 max: kMaxBufferedDelaySeconds,
                 // 0.5 s steps from 0.5 s to 5 s.
                 divisions: 9,
-                label: _delayLabel(settings.bufferedDelaySeconds),
-                onChanged: (v) => notifier.setBufferedDelaySeconds(
-                  (v * 2).round() / 2.0,
-                ),
+                onChanged: (v) =>
+                    notifier.setBufferedDelaySeconds((v * 2).round() / 2.0),
               ),
-            ),
-          ],
-          const Divider(height: 1),
-          ListTile(
-            title: const Text('Audio buffer'),
-            subtitle: Text(
-              '${(settings.audioBufferSeconds * 1000).round()} ms — '
-              '${settings.audioBufferSeconds <= 0.2 ? 'low latency' : settings.audioBufferSeconds <= 0.5 ? 'balanced' : 'smooth'}',
-              style: theme.textTheme.bodySmall,
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: Spacing.lg),
-            child: Slider(
+            _Amount(
+              title: 'Audio buffer',
+              reading: '${(settings.audioBufferSeconds * 1000).round()} ms',
+              explanation: settings.audioBufferSeconds <= 0.2
+                  ? 'Low latency. Choose more if the sound crackles.'
+                  : settings.audioBufferSeconds <= 0.5
+                      ? 'Balanced. Choose more if the sound crackles.'
+                      : 'Smooth, and a little later than live.',
               value: settings.audioBufferSeconds,
               min: 0.1,
               max: 1.0,
               divisions: 9,
-              label: '${(settings.audioBufferSeconds * 1000).round()} ms',
-              onChanged: (v) => notifier.setAudioBufferSeconds(
-                (v * 100).round() / 100.0,
-              ),
+              onChanged: (v) =>
+                  notifier.setAudioBufferSeconds((v * 100).round() / 100.0),
             ),
-          ),
-          const Divider(height: 1),
-          ListTile(
-            title: const Text('Activity trigger'),
-            subtitle: Text(
-              _levelLabel(settings.levelThreshold),
-              style: theme.textTheme.bodySmall,
+            SwitchListTile(
+              title: const Text('Use plain RTSP'),
+              subtitle: Text(settings.useRtsp
+                  ? 'Not encrypted (port 7447). Less work for the phone, may '
+                      'reduce crackling.'
+                  : 'Encrypted RTSPS with SRTP (port 7441).'),
+              value: settings.useRtsp,
+              onChanged: notifier.setUseRtsp,
             ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: Spacing.lg),
-            child: Slider(
+          ],
+        ),
+        LookGroup(
+          title: 'Sound in a room',
+          children: [
+            _Amount(
+              title: 'Activity trigger',
+              reading: '${(settings.levelThreshold * 100).round()}%',
+              explanation: _levelLabel(settings.levelThreshold),
               value: settings.levelThreshold.clamp(0.05, 0.6),
               min: 0.05,
               max: 0.6,
               divisions: 11,
-              label: '${(settings.levelThreshold * 100).round()}%',
               onChanged: notifier.setLevelThreshold,
             ),
-          ),
-          const Padding(
-            padding: EdgeInsets.fromLTRB(
-              Spacing.lg,
-              Spacing.md,
-              Spacing.lg,
-              Spacing.lg,
-            ),
-            child: Text(
-              'RTSP and audio-buffer changes take effect on next stream start.',
-              style: TextStyle(fontSize: 12),
-            ),
-          ),
-          if (showConnectionSection) ...[
-            const Divider(height: 1),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                Spacing.lg,
-                Spacing.md,
-                Spacing.lg,
-                0,
-              ),
-              child: Text(
-                'Connection',
-                style: theme.textTheme.labelLarge?.copyWith(
-                  color: theme.colorScheme.primary,
+          ],
+        ),
+        if (showConnectionSection)
+          LookGroup(
+            title: 'Connection',
+            children: [
+              if (isUnifiMode)
+                LookLink(
+                  icon: Icons.lan_outlined,
+                  title: 'Console local address',
+                  subtitle: authState.host ?? 'Not set',
+                  trailing: Icons.edit_outlined,
+                  onTap: () => _editLocalHost(context, ref, authState.host),
                 ),
-              ),
-            ),
-            if (isUnifiMode)
-              ListTile(
-                leading: const Icon(Icons.lan_outlined),
-                title: const Text('Console local address'),
-                subtitle: Text(
-                  authState.host ?? 'Not set',
-                  style: theme.textTheme.bodySmall,
-                ),
-                onTap: () => _editLocalHost(context, ref, authState.host),
-              ),
-            // Global remote address — in Unifi mode it's the console's
-            // remote URL; in manual mode it rehosts every camera's stream
-            // URL as a fallback candidate (NVR-style setups).
-            ListTile(
-              leading: const Icon(Icons.vpn_lock_outlined),
-              title: Text(
-                isUnifiMode ? 'Console remote URL' : 'Remote address',
-              ),
-              subtitle: Text(
-                authState?.remoteHost ?? 'Not set',
-                style: theme.textTheme.bodySmall,
-              ),
-              onTap: () => _editRemoteHost(
-                context,
-                ref,
-                authState?.remoteHost,
-                isUnifiMode: isUnifiMode,
-              ),
-            ),
-            if (manualCameras.isNotEmpty) ...[
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  Spacing.lg,
-                  Spacing.md,
-                  Spacing.lg,
-                  0,
-                ),
-                child: Text(
-                  'Camera remote URLs',
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
+              // Global remote address: in Unifi mode it's the console's
+              // remote URL; in manual mode it rehosts every camera's stream
+              // URL as a fallback candidate (NVR-style setups).
+              LookLink(
+                icon: Icons.vpn_lock_outlined,
+                title: isUnifiMode ? 'Console remote URL' : 'Remote address',
+                subtitle: authState?.remoteHost ?? 'Not set',
+                trailing: Icons.edit_outlined,
+                onTap: () => _editRemoteHost(
+                  context,
+                  ref,
+                  authState?.remoteHost,
+                  isUnifiMode: isUnifiMode,
                 ),
               ),
               for (final camera in manualCameras)
-                ListTile(
-                  leading: const Icon(Icons.videocam_outlined),
-                  title: Text(camera.name ?? 'Unnamed Camera'),
-                  subtitle: Text(
-                    camera.remoteUrl ?? 'Not set',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodySmall,
-                  ),
+                LookLink(
+                  icon: Icons.videocam_outlined,
+                  title: '${cameraName(camera)} remote URL',
+                  subtitle: _withoutLogin(camera.remoteUrl) ?? 'Not set',
+                  trailing: Icons.edit_outlined,
                   onTap: () => _editCameraRemoteUrl(context, ref, camera),
                 ),
             ],
-          ],
-          const Divider(height: 1),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              Spacing.lg,
-              Spacing.md,
-              Spacing.lg,
-              0,
-            ),
-            child: Text(
-              'Phone cameras',
-              style: theme.textTheme.labelLarge?.copyWith(
-                color: theme.colorScheme.primary,
-              ),
-            ),
           ),
-          ListTile(
-            leading: const Icon(Icons.phone_android),
-            title: const Text('Use this phone as a camera'),
-            subtitle: Text(
-              hostState.isRunning
+        LookGroup(
+          title: 'Phones',
+          children: [
+            LookLink(
+              icon: Icons.mic_none_rounded,
+              title: 'Use this phone as a camera',
+              subtitle: hostState.isRunning
                   ? 'Sharing microphone as "${hostState.name}"'
                   : 'Share this phone\'s microphone with another phone.',
-              style: theme.textTheme.bodySmall,
+              onTap: () => context.push('/host'),
             ),
-            onTap: () => context.push('/host'),
-          ),
-          ListTile(
-            leading: const Icon(Icons.qr_code_scanner),
-            title: const Text('Pair a spare phone'),
-            subtitle: Text(
-              'Find a phone sharing its microphone and add it as a camera.',
-              style: theme.textTheme.bodySmall,
+            LookLink(
+              icon: Icons.phone_android_rounded,
+              title: 'Pair a spare phone',
+              subtitle:
+                  'Find a phone sharing its microphone and add it as a camera.',
+              onTap: () => context.push('/pair'),
             ),
-            onTap: () => context.push('/pair'),
-          ),
-          const Divider(height: 1),
-          ListTile(
-            leading: const Icon(Icons.replay),
-            title: const Text('Run setup again'),
-            subtitle: Text(
-              'Look, rooms, permissions and a sound check. Nothing is signed '
-              'out.',
-              style: theme.textTheme.bodySmall,
+          ],
+        ),
+        LookGroup(
+          title: 'Roomtone',
+          children: [
+            LookLink(
+              icon: Icons.replay_rounded,
+              title: 'Run setup again',
+              subtitle: 'Look, rooms, permissions and a sound check. Nothing '
+                  'is signed out.',
+              onTap: () => showSetupAgain(context),
             ),
-            onTap: () => showSetupAgain(context),
-          ),
-          const Divider(height: 1),
-          ListTile(
-            leading: const Icon(Icons.help_outline),
-            title: const Text('Help & setup guides'),
-            subtitle: const Text(
-              'UniFi API keys, RTSP for Reolink, Tapo, phone cameras, and more.',
+            LookLink(
+              icon: Icons.help_outline_rounded,
+              title: 'Help & setup guides',
+              subtitle: 'UniFi API keys, RTSP for Reolink, Tapo, phone '
+                  'cameras, and more.',
+              onTap: () => context.push('/help'),
             ),
-            onTap: () => context.push('/help'),
-          ),
-          const Divider(height: 1),
-          ListTile(
-            leading: const Icon(Icons.info_outline),
-            title: const Text('About'),
-            subtitle: const Text('Version, changelog, licenses, and credits.'),
-            onTap: () => context.push('/about'),
-          ),
-          const Divider(height: 1),
-          ListTile(
-            leading: Icon(Icons.logout, color: theme.colorScheme.error),
-            title: Text(
-              isManualMode ? 'Reset setup' : 'Sign out',
-              style: TextStyle(color: theme.colorScheme.error),
+            LookLink(
+              icon: Icons.info_outline_rounded,
+              title: 'About',
+              subtitle: 'Version, changelog, licenses, and credits.',
+              onTap: () => context.push('/about'),
             ),
-            subtitle: Text(
-              isManualMode
+            ListTile(
+              leading: Icon(Icons.logout_rounded, color: theme.colorScheme.error),
+              title: Text(
+                isManualMode ? 'Reset setup' : 'Sign out',
+                style: TextStyle(color: theme.colorScheme.error),
+              ),
+              subtitle: Text(isManualMode
                   ? 'Remove manual cameras and return to setup.'
-                  : 'Forget the saved Protect API key.',
+                  : 'Forget the saved Protect API key.'),
+              onTap: () => _confirmSignOut(context, ref, isManualMode),
             ),
-            onTap: () => _confirmSignOut(context, ref, isManualMode),
-          ),
-        ],
-      ),
+          ],
+        ),
+      ],
     );
+  }
+
+  /// A camera's address without the login many cameras want in it.
+  static String? _withoutLogin(String? url) {
+    if (url == null || url.isEmpty) return null;
+    final uri = Uri.tryParse(url);
+    if (uri == null || !url.contains('@')) return url;
+    // A login that breaks the address cannot be cut out of it for certain.
+    return uri.userInfo.isEmpty ? 'Set' : uri.replace(userInfo: '').toString();
   }
 
   /// Copy for the OLED switch.
@@ -435,23 +319,21 @@ class SettingsScreen extends ConsumerWidget {
     return '$base. Applies once dark mode is active.';
   }
 
-  // The threshold gates the card-border highlight on recent VARIATION in
-  // sound level (how much the level swung over the last few seconds), not
-  // on absolute loudness.
-  /// The threshold is a fraction of the level meter, which measures sound
-  /// relative to the room's own quiet level — so the copy talks about how
-  /// far above quiet a card lights, not about absolute loudness.
   String _delayLabel(double seconds) => '${seconds.toStringAsFixed(1)} s';
 
+  /// The threshold is a fraction of the level meter, which measures sound
+  /// relative to the room's own quiet level, so the copy talks about how far
+  /// above quiet a room lights up, not about absolute loudness.
   String _levelLabel(double v) {
-    final pct = (v * 100).round();
     if (v < 0.2) {
-      return 'High sensitivity ($pct%) — lights up on small sounds above the room\'s quiet level';
+      return 'High sensitivity: a room lights up on small sounds above its '
+          'quiet level.';
     }
     if (v < 0.4) {
-      return 'Medium sensitivity ($pct%) — lights up on clear sounds like fussing or talking';
+      return 'Medium sensitivity: a room lights up on clear sounds like '
+          'fussing or talking.';
     }
-    return 'Low sensitivity ($pct%) — lights up only on loud sounds like crying';
+    return 'Low sensitivity: a room lights up only on loud sounds like crying.';
   }
 
   Future<void> _editLocalHost(
@@ -547,6 +429,7 @@ class SettingsScreen extends ConsumerWidget {
           }
 
           return AlertDialog(
+            scrollable: true,
             title: Text(title),
             content: Form(
               key: formKey,
@@ -556,8 +439,6 @@ class SettingsScreen extends ConsumerWidget {
                 decoration: InputDecoration(
                   hintText: hint,
                   helperText: helperText,
-                  helperMaxLines: 3,
-                  border: const OutlineInputBorder(),
                 ),
                 autocorrect: false,
                 validator:
@@ -606,10 +487,8 @@ class SettingsScreen extends ConsumerWidget {
             onPressed: () => Navigator.of(ctx).pop(false),
             child: const Text('Cancel'),
           ),
-          TextButton(
-            style: TextButton.styleFrom(
-              foregroundColor: Theme.of(ctx).colorScheme.error,
-            ),
+          FilledButton(
+            style: lookDangerStyle(ctx),
             onPressed: () => Navigator.of(ctx).pop(true),
             child: Text(isManualMode ? 'Reset' : 'Sign out'),
           ),
@@ -624,51 +503,117 @@ class SettingsScreen extends ConsumerWidget {
   }
 }
 
-/// "When headphones or the car disconnect": play on, or go quiet.
-class _OutputLossTile extends StatelessWidget {
-  const _OutputLossTile({required this.value, required this.onChanged});
+/// A setting with a few answers side by side, and what the chosen one means.
+class _Choice<T extends Object> extends StatelessWidget {
+  const _Choice({
+    required this.title,
+    required this.explanation,
+    required this.options,
+    required this.value,
+    required this.onChanged,
+  });
 
-  final OutputLoss value;
-  final ValueChanged<OutputLoss> onChanged;
+  final String title;
+  final String explanation;
+  final Map<T, String> options;
+  final T value;
+  final ValueChanged<T> onChanged;
 
   @override
-  Widget build(BuildContext context) => ListTile(
-        leading: const Icon(Icons.bluetooth_disabled),
-        title: const Text('When headphones or the car disconnect'),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              switch (value) {
-                OutputLoss.keepPlaying =>
-                  'The rooms go on playing from the phone, at the volume the '
-                      'phone itself is set to.',
-                OutputLoss.goQuiet =>
-                  'Every room is muted until you press play. Roomtone keeps '
-                      'listening and still tells you when a room drops.',
-              },
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            const SizedBox(height: Spacing.sm),
-            SegmentedButton<OutputLoss>(
-              showSelectedIcon: false,
-              segments: const [
-                ButtonSegment(
-                  value: OutputLoss.keepPlaying,
-                  label: Text('Keep playing'),
-                ),
-                ButtonSegment(
-                  value: OutputLoss.goQuiet,
-                  label: Text('Go quiet'),
-                ),
-              ],
-              selected: {value},
-              onSelectionChanged: (s) {
-                if (s.isNotEmpty) onChanged(s.first);
-              },
-            ),
-            const SizedBox(height: Spacing.xs),
+  Widget build(BuildContext context) => _Setting(
+        title: title,
+        explanation: explanation,
+        control: SegmentedButton<T>(
+          showSelectedIcon: false,
+          expandedInsets: EdgeInsets.zero,
+          segments: [
+            for (final MapEntry(:key, :value) in options.entries)
+              ButtonSegment(value: key, label: Text(value)),
           ],
+          selected: {value},
+          onSelectionChanged: (s) {
+            if (s.isNotEmpty) onChanged(s.first);
+          },
         ),
       );
+}
+
+/// A setting on a slider, with its [reading] beside the title.
+class _Amount extends StatelessWidget {
+  const _Amount({
+    required this.title,
+    required this.reading,
+    required this.explanation,
+    required this.value,
+    required this.min,
+    required this.max,
+    required this.divisions,
+    required this.onChanged,
+  });
+
+  final String title;
+  final String reading;
+  final String explanation;
+  final double value;
+  final double min;
+  final double max;
+  final int divisions;
+  final ValueChanged<double> onChanged;
+
+  @override
+  Widget build(BuildContext context) => _Setting(
+        title: title,
+        reading: reading,
+        explanation: explanation,
+        control: Slider(
+          value: value,
+          min: min,
+          max: max,
+          divisions: divisions,
+          label: reading,
+          semanticFormatterCallback: (_) => reading,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+          onChanged: onChanged,
+        ),
+      );
+}
+
+class _Setting extends StatelessWidget {
+  const _Setting({
+    required this.title,
+    required this.explanation,
+    required this.control,
+    this.reading,
+  });
+
+  final String title;
+  final String? reading;
+  final String explanation;
+  final Widget control;
+
+  @override
+  Widget build(BuildContext context) {
+    final tile = ListTileTheme.of(context);
+    return Padding(
+      padding: (tile.contentPadding ?? EdgeInsets.zero)
+          .add(const EdgeInsets.symmetric(vertical: 12)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 12,
+            children: [
+              Expanded(child: Text(title, style: tile.titleTextStyle)),
+              if (reading case final reading?)
+                Text(reading, style: tile.titleTextStyle),
+            ],
+          ),
+          Text(explanation, style: tile.subtitleTextStyle),
+          const SizedBox(height: 10),
+          control,
+        ],
+      ),
+    );
+  }
 }

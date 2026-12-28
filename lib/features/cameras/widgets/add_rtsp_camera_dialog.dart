@@ -80,7 +80,6 @@ class _AddRtspCameraDialogState extends State<_AddRtspCameraDialog> {
                 decoration: const InputDecoration(
                   labelText: 'Room (optional)',
                   hintText: 'Kitchen',
-                  border: OutlineInputBorder(),
                 ),
                 textCapitalization: TextCapitalization.sentences,
                 textInputAction: TextInputAction.next,
@@ -92,7 +91,6 @@ class _AddRtspCameraDialogState extends State<_AddRtspCameraDialog> {
                   labelText: 'RTSP address',
                   hintText: 'rtsp://192.168.1.50:554/stream',
                   errorMaxLines: 3,
-                  border: OutlineInputBorder(),
                 ),
                 keyboardType: TextInputType.url,
                 autocorrect: false,
@@ -108,7 +106,6 @@ class _AddRtspCameraDialogState extends State<_AddRtspCameraDialog> {
                       'first one does not answer.',
                   helperMaxLines: 4,
                   errorMaxLines: 3,
-                  border: OutlineInputBorder(),
                 ),
                 keyboardType: TextInputType.url,
                 autocorrect: false,

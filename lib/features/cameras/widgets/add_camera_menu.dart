@@ -5,7 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/look/app_look.dart';
 import '../../../core/theme/toy_theme.dart';
 import 'add_rtsp_camera_dialog.dart';
-import 'toy_plate.dart';
+import '../../../core/theme/toy_plate.dart';
 
 enum _Kind { address, phone }
 

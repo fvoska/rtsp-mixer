@@ -31,7 +31,7 @@ class NightTape extends StatelessWidget {
   final SessionSummary summary;
   final TapePlastics plastics;
   final DateTime now;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) => SessionTap(
@@ -43,7 +43,7 @@ class NightTape extends StatelessWidget {
           children: [
             _Cassette(summary, TapeColors.of(context, plastics), now),
             const SizedBox(height: 10),
-            _Rooms(summary, now),
+            TapeRooms(summary: summary, now: now),
           ],
         ),
       );
@@ -68,7 +68,7 @@ class _Cassette extends StatelessWidget {
                 child: CustomPaint(painter: CassettePainter(colors)),
               ),
               // The label has room for one size of text; larger settings are
-              // served by _Rooms.
+              // served by [TapeRooms].
               Positioned(
                 left: 40 * s,
                 right: 40 * s,
@@ -117,8 +117,9 @@ class _Cassette extends StatelessWidget {
       );
 }
 
-class _Rooms extends StatelessWidget {
-  const _Rooms(this.summary, this.now);
+/// The tape of every room, on the display.
+class TapeRooms extends StatelessWidget {
+  const TapeRooms({super.key, required this.summary, required this.now});
 
   final SessionSummary summary;
   final DateTime now;
@@ -150,7 +151,8 @@ class _Rooms extends StatelessWidget {
           if (!summary.recorded || summary.rooms.isEmpty)
             Text(sessionNote(summary).text, style: soft)
           else ...[
-            for (final room in summary.rooms) _Room(room, soft),
+            for (final room in summary.rooms)
+              _Room(room, soft, running: summary.running),
             if (summary.reopenedAt != null)
               Text(closedLegend, style: soft.copyWith(fontSize: 13)),
           ],
@@ -161,14 +163,16 @@ class _Rooms extends StatelessWidget {
 }
 
 class _Room extends StatelessWidget {
-  const _Room(this.room, this.style);
+  const _Room(this.room, this.style, {required this.running});
+
+  final bool running;
 
   final RoomSummary room;
   final TextStyle style;
 
   @override
   Widget build(BuildContext context) {
-    final note = roomNote(room, running: false);
+    final note = roomNote(room, running: running);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 3,

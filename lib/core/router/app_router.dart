@@ -16,6 +16,7 @@ import '../../features/peer/screens/host_screen.dart';
 import '../../features/peer/screens/pair_screen.dart';
 import '../../features/peer/screens/qr_scan_screen.dart';
 import '../../features/settings/screens/settings_screen.dart';
+import '../widgets/look_page.dart';
 import '../widgets/main_shell.dart';
 
 /// Where [uri] leads instead, or null when it may be shown.
@@ -172,12 +173,15 @@ class _SessionDetailRoute extends ConsumerWidget {
             ? history.current
             : history.past.where((s) => s.id == id).firstOrNull);
     if (session == null) {
-      return Scaffold(
-        appBar: AppBar(title: const Text('Session')),
-        body: const Center(child: Text('Session not found')),
+      return const LookPage(
+        title: 'Session',
+        children: [LookText('This session is no longer stored.')],
       );
     }
-    return HealthSummaryScreen(session: session);
+    return HealthSummaryScreen(
+      session: session,
+      running: history?.current?.id == id,
+    );
   }
 }
 
