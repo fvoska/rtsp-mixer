@@ -7,7 +7,7 @@ import 'dart:math' as math;
 /// Two signals feed it:
 ///
 /// * **PCM tap (preferred).** A second, silent mpv player per camera writes
-///   decoded 8 kHz mono PCM into a named pipe and `PcmLevelMeter` turns each
+///   decoded mono PCM into a named pipe and `PcmLevelMeter` turns each
 ///   tick's bytes into a real dBFS reading. See `pcm_level_tap.dart`.
 /// * **Encoded bitrate (fallback).** On platforms without FIFOs, or while the
 ///   tap is still connecting, the mpv `audio-bitrate` property stands in.
@@ -53,7 +53,8 @@ const kCalibrationStrideSeconds = 1.0;
 
 /// mpv's first bitrate readings after `open` are unreliable (it reports the
 /// first packet or two before it has a real timestamp distance). Nothing in
-/// the first two seconds of flow feeds the calibration ring.
+/// the first two seconds of flow feeds the calibration ring. The PCM tap's
+/// readings are true from the first byte and skip this.
 const kWarmupSeconds = 2.0;
 
 /// Smallest range the meter will spread over 0..1 for the PCM tap. A quiet
@@ -135,6 +136,7 @@ class AudioLevelTracker {
   factory AudioLevelTracker.pcm() => AudioLevelTracker(
         minSpanDb: kPcmMinSpanDb,
         maxSpanDb: kPcmMaxSpanDb,
+        warmupSeconds: 0,
       );
 
   /// Preset for the encoded-bitrate fallback.

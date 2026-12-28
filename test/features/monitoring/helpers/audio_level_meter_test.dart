@@ -138,6 +138,17 @@ void main() {
       expect(t.level, 0.0);
     });
 
+    test('PCM needs no warm-up: a sound in the first second shows', () {
+      final t = AudioLevelTracker.pcm();
+      t.update(db: -55, flowing: true, dtSeconds: _dt);
+      expect(t.floorDb, isNotNull);
+      var level = 0.0;
+      for (var i = 0; i < 3; i++) {
+        level = t.update(db: -25, flowing: true, dtSeconds: _dt);
+      }
+      expect(level, greaterThan(0.25));
+    });
+
     test('a steady quiet room reads as silence once calibrated', () {
       final t = AudioLevelTracker();
       final level = _feed(t, _quietBps, 30);
