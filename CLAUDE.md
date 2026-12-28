@@ -161,6 +161,10 @@ A live stream's demuxer packet cache can only grow: mpv reads as fast as the net
 - `StreamMode.realtime`: `cache-pause=no` (a dropout beats a pause), lavf `fflags=+nobuffer`, trim to ~0.2 s. `StreamMode.buffered`: mpv's native jitter buffer, `cache-pause=yes` + `cache-pause-initial=yes` + `cache-pause-wait=<bufferedDelaySeconds>`, trim back to that depth.
 - `audio-buffer` (the "Audio buffer" slider) is the decoded-sample buffer in front of the device. It is unrelated to the packet cache; never compare the two.
 
+### Video preview gestures
+
+`ZoomablePicture` (`lib/features/monitoring/widgets/zoomable_picture.dart`) replaces `InteractiveViewer`, which loses to the page around it: `Scrollable` claims a vertical drag after 18 px (a scale needs 36), and while it moves it ignores new pointers on its content, so the second finger of a pinch never arrives. Hence the pinch follows raw touches through a global pointer route and holds the page; one finger pans only while the picture is zoomed and not at that edge. The view is stored as a scale plus a centre in fractions of the picture (`VideoView`), per camera id, under the storage key `video_views`. Never store pixels: the frame size differs between phone, tablet and orientation.
+
 ### Authentication
 
 Uses the official Protect integration API with `X-API-Key` header (not cookie/CSRF login). The bootstrap API (`/proxy/protect/api/bootstrap`) does NOT accept API key auth — returns 500.

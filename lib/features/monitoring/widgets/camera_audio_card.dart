@@ -15,6 +15,7 @@ import '../../peer/widgets/battery_icon.dart';
 import '../helpers/audio_level_meter.dart';
 import '../models/player_state.dart';
 import '../providers/audio_player_provider.dart';
+import 'zoomable_picture.dart';
 
 /// How strongly the card should glow for a sound [level] against the user's
 /// [threshold]: a sanitised intensity in `[0.15, 1.0]`, or null when the card
@@ -94,43 +95,9 @@ class CameraAudioCard extends ConsumerStatefulWidget {
 }
 
 class _CameraAudioCardState extends ConsumerState<CameraAudioCard> {
-  final TransformationController _transformController =
-      TransformationController();
-
   VideoController? get _videoController => ref
       .read(audioPlayerProvider.notifier)
       .getVideoController(widget.cameraState.cameraId);
-
-  void _zoomIn() {
-    final scale = _transformController.value.getMaxScaleOnAxis();
-    if (scale < 5.0) {
-      _transformController.value = _transformController.value.clone()
-        ..multiply(Matrix4.diagonal3Values(1.5, 1.5, 1.0));
-    }
-  }
-
-  void _zoomOut() {
-    final scale = _transformController.value.getMaxScaleOnAxis();
-    if (scale > 1.1) {
-      final f = 1.0 / 1.5;
-      _transformController.value = _transformController.value.clone()
-        ..multiply(Matrix4.diagonal3Values(f, f, 1.0));
-    } else {
-      _transformController.value = Matrix4.identity();
-    }
-  }
-
-  void _panBy(double dx, double dy) {
-    final current = _transformController.value.clone();
-    // Directly modify the translation entries in the 4x4 matrix.
-    current[12] += dx; // x translation
-    current[13] += dy; // y translation
-    _transformController.value = current;
-  }
-
-  void _resetView() {
-    _transformController.value = Matrix4.identity();
-  }
 
   Future<void> _confirmRemove(BuildContext context) async {
     final onRemove = widget.onRemove;
@@ -161,12 +128,6 @@ class _CameraAudioCardState extends ConsumerState<CameraAudioCard> {
     if (confirmed == true) {
       onRemove();
     }
-  }
-
-  @override
-  void dispose() {
-    _transformController.dispose();
-    super.dispose();
   }
 
   @override
@@ -456,90 +417,14 @@ class _CameraAudioCardState extends ConsumerState<CameraAudioCard> {
               ),
             ],
 
-            // Video preview with pinch-to-zoom and pan
+            // Video preview. Zoom and position are remembered per camera.
             if (videoCtrl != null) ...[
               const SizedBox(height: Spacing.md),
-              ClipRRect(
-                // Nested inside a 20px card, so this rounds less.
-                borderRadius: BorderRadius.circular(Radii.inner),
-                child: Stack(
-                  children: [
-                    AspectRatio(
-                      aspectRatio: 16 / 9,
-                      child: InteractiveViewer(
-                        transformationController: _transformController,
-                        minScale: 1.0,
-                        maxScale: 5.0,
-                        panEnabled: true,
-                        scaleEnabled: true,
-                        child: Video(
-                          controller: videoCtrl,
-                          controls: NoVideoControls,
-                        ),
-                      ),
-                    ),
-                    // Zoom + pan buttons overlay
-                    Positioned(
-                      right: Spacing.xs,
-                      bottom: Spacing.xs,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          // Pan up
-                          _OverlayButton(
-                            icon: Icons.keyboard_arrow_up,
-                            tooltip: 'Pan up',
-                            onPressed: () => _panBy(0, 30),
-                          ),
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              _OverlayButton(
-                                icon: Icons.keyboard_arrow_left,
-                                tooltip: 'Pan left',
-                                onPressed: () => _panBy(30, 0),
-                              ),
-                              const SizedBox(width: 2),
-                              _OverlayButton(
-                                icon: Icons.fit_screen,
-                                tooltip: 'Reset view',
-                                onPressed: _resetView,
-                              ),
-                              const SizedBox(width: 2),
-                              _OverlayButton(
-                                icon: Icons.keyboard_arrow_right,
-                                tooltip: 'Pan right',
-                                onPressed: () => _panBy(-30, 0),
-                              ),
-                            ],
-                          ),
-                          // Pan down + zoom
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              _OverlayButton(
-                                icon: Icons.zoom_out,
-                                tooltip: 'Zoom out',
-                                onPressed: _zoomOut,
-                              ),
-                              const SizedBox(width: 2),
-                              _OverlayButton(
-                                icon: Icons.keyboard_arrow_down,
-                                tooltip: 'Pan down',
-                                onPressed: () => _panBy(0, -30),
-                              ),
-                              const SizedBox(width: 2),
-                              _OverlayButton(
-                                icon: Icons.zoom_in,
-                                tooltip: 'Zoom in',
-                                onPressed: _zoomIn,
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
+              CameraPicture(
+                cameraId: cs.cameraId,
+                child: Video(
+                  controller: videoCtrl,
+                  controls: NoVideoControls,
                 ),
               ),
             ],
@@ -1284,40 +1169,6 @@ class _HostBatteryWarning extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _OverlayButton extends StatelessWidget {
-  final IconData icon;
-  final String tooltip;
-  final VoidCallback onPressed;
-
-  const _OverlayButton({
-    required this.icon,
-    required this.tooltip,
-    required this.onPressed,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    // Full 48dp target: these sit over a live video preview and were a 26dp
-    // square, which is not hittable one-handed in the dark.
-    return SizedBox(
-      width: Touch.target,
-      height: Touch.target,
-      child: Material(
-        color: Colors.black54,
-        borderRadius: BorderRadius.circular(Radii.control),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(Radii.control),
-          onTap: onPressed,
-          child: Tooltip(
-            message: tooltip,
-            child: Icon(icon, size: 20, color: Colors.white),
-          ),
-        ),
-      ),
     );
   }
 }
