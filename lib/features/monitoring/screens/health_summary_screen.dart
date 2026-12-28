@@ -38,7 +38,7 @@ class HealthSummaryScreen extends ConsumerWidget {
     final summary = summarizeSession(session, running: running, now: now);
     final events = session.events.reversed.toList();
     return LookPage.filled(
-      title: context.isToy ? 'Night tape' : 'Session',
+      title: 'Session',
       maxWidth: 640,
       body: CustomScrollView(
         slivers: [

@@ -249,7 +249,7 @@ void main() {
       testWidgets('nothing recorded yet', (tester) async {
         await _pumpList(tester,
             look: look, cameras: const [], withCurrent: false);
-        expect(find.text(toy ? 'No tapes yet' : 'No sessions yet'),
+        expect(find.text('No sessions yet'),
             findsOneWidget);
         expect(find.byType(SessionTap), findsNothing);
       });
@@ -278,7 +278,7 @@ void main() {
           withCurrent: false,
           past: _nights(7),
         );
-        expect(find.text(toy ? 'Night tapes' : 'Sessions'), findsOneWidget);
+        expect(find.text('Sessions'), findsOneWidget);
         expect(find.text('7 in December'), findsOneWidget);
         expect(rows, findsNWidgets(6));
 

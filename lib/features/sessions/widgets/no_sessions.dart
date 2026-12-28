@@ -32,7 +32,7 @@ class NoSessions extends StatelessWidget {
               child: LookIcon(LookGlyph.sessions, look: look),
             ),
           Text(
-            toy ? 'No tapes yet' : 'No sessions yet',
+            'No sessions yet',
             textAlign: TextAlign.center,
             style: toy
                 ? theme.textTheme.headlineSmall
@@ -42,7 +42,7 @@ class NoSessions extends StatelessWidget {
           Text(
             toy
                 ? 'Start listening on the Monitor tab. '
-                    'Every session ends up here as a tape.'
+                    'Your sessions will appear here.'
                 : 'Start monitoring on the Monitor tab. '
                     'Your sessions will appear here.',
             textAlign: TextAlign.center,

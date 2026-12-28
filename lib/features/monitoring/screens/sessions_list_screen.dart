@@ -116,7 +116,7 @@ class _ToyPieces extends _Pieces {
 
   @override
   Widget header(String? count) => _Header(
-        title: 'Night tapes',
+        title: 'Sessions',
         count: count,
         titleStyle: tapeText(34, context.toy.ink,
             weight: FontWeight.w900, height: 1.05),
