@@ -1,7 +1,7 @@
 import 'dart:io' show Platform;
 
 import 'package:audio_service/audio_service.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb, listEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/logging/app_logger.dart';
@@ -34,6 +34,16 @@ class MonitoringAudioHandler extends BaseAudioHandler {
   void setStatusTitle(String title) {
     if (title == _statusTitle) return;
     _statusTitle = title;
+    _publishMediaItem();
+  }
+
+  /// Title and camera names together, published once. Called on every status or
+  /// camera-list change of a live session, so the lock screen never lists a
+  /// camera that was removed or misses one that was added.
+  void setSession({required String title, required List<String> cameraNames}) {
+    if (title == _statusTitle && listEquals(cameraNames, _cameraNames)) return;
+    _statusTitle = title;
+    _cameraNames = List.unmodifiable(cameraNames);
     _publishMediaItem();
   }
 

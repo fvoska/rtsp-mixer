@@ -222,6 +222,10 @@ class ForegroundServiceManager {
     String title = 'Listening',
     List<NotificationButton>? notificationButtons,
   }) async {
+    // Remembered for a later restart of the service (host mode joining), which
+    // would otherwise bring back the camera list from when monitoring started.
+    _monitorTitle = title;
+    _monitorText = text;
     // Silent no-op on non-Android — this is a high-frequency caller and
     // logging every skip would spam.
     if (kIsWeb || !Platform.isAndroid) return;

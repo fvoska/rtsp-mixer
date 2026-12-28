@@ -63,6 +63,19 @@ class Session {
         cameras: cameras,
       );
 
+  /// Return a copy that includes [camera], or this when it already does. Keyed
+  /// by id: a camera removed and added again was in the session once.
+  Session withCameraAdded(({String id, String name}) camera) =>
+      cameras.any((c) => c.id == camera.id)
+          ? this
+          : Session(
+              id: id,
+              startedAt: startedAt,
+              endedAt: endedAt,
+              events: events,
+              cameras: List.unmodifiable([...cameras, camera]),
+            );
+
   Map<String, dynamic> toJson() => {
         'id': id,
         'startedAt': startedAt.toIso8601String(),

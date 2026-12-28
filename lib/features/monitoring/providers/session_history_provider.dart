@@ -137,6 +137,22 @@ class SessionHistoryNotifier extends AsyncNotifier<SessionHistory> {
     }
   }
 
+  /// Note that [camera] joined the current session, so the summary lists it and
+  /// it counts as used. No-op if no session is running.
+  void addCamera(({String id, String name}) camera) {
+    try {
+      final cur = _latest;
+      final session = cur?.current;
+      if (session == null) return;
+      final updated = session.withCameraAdded(camera);
+      if (identical(updated, session)) return;
+      _setState(cur!.copyWith(current: updated));
+      _scheduleFlush();
+    } catch (e, st) {
+      appLog('SESSION', 'addCamera failed: $e; stack=$st');
+    }
+  }
+
   /// Append [e] to the current session. No-op if no session is running.
   void recordEvent(HealthEvent e) {
     try {
