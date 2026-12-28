@@ -1,6 +1,8 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rtsp_mixer/core/look/app_look.dart';
+import 'package:rtsp_mixer/core/providers/settings_provider.dart';
 import 'package:rtsp_mixer/features/auth/providers/auth_provider.dart';
 import 'package:rtsp_mixer/features/onboarding/models/setup_gate_state.dart';
 import 'package:rtsp_mixer/features/onboarding/providers/setup_gate.dart';
@@ -33,29 +35,64 @@ void main() {
     expect(await app.flag, 'false');
   });
 
-  group('never sees the flow:', () {
-    for (final (who, stored) in [
-      ('someone with a console', SetupHarness.consoleUser),
-      ('someone with RTSP cameras only', SetupHarness.rtspUser),
-      ('someone with a paired phone only', SetupHarness.pairedPhone),
-      (
-        'someone who did without a console and has no cameras left',
-        {'auth_mode': 'manual'}
-      ),
-      (
-        'someone who finished it',
-        {...SetupHarness.consoleUser, 'onboarding_done': 'true'}
-      ),
-    ]) {
+  const done = {'onboarding_done': 'true'};
+  final people = [
+    ('a console', SetupHarness.consoleUser),
+    ('RTSP cameras only', SetupHarness.rtspUser),
+    ('a paired phone only', SetupHarness.pairedPhone),
+    ('no console and no cameras left', {'auth_mode': 'manual'}),
+  ];
+
+  group('set up in this version, never sees the flow:', () {
+    for (final (who, stored) in people) {
       test(who, () async {
-        final (gate, app) = await start(stored);
+        final (gate, app) = await start({...stored, ...done});
         expect(gate.phase, SetupPhase.done);
         expect(await app.flag, 'true');
+      });
+    }
+  });
+
+  group('after an update from before the looks,', () {
+    for (final (who, stored) in people) {
+      test('someone with $who is only asked for the look', () async {
+        final (gate, app) = await start(stored);
+        expect(gate.phase, SetupPhase.open);
+        expect(gate.entry.step, SetupStep.look);
+        expect(gate.entry.onlyLook, isTrue);
+        expect(await app.flag, 'look', reason: 'asked again if closed here');
         expect(
             app.container.read(authNotifierProvider).value!.isAuthenticated,
             isTrue);
+
+        app.container.read(setupGateProvider.notifier).finish();
+        await Future<void>.delayed(Duration.zero);
+        expect(app.container.read(setupGateProvider).phase, SetupPhase.done);
+        expect(await app.flag, 'true');
       });
     }
+
+    test('a running session goes first, the question waits', () async {
+      const before = {
+        ...SetupHarness.consoleUser,
+        ...chosen,
+      };
+      final (gate, app) = await start({...before, ...listening});
+      expect(gate.phase, SetupPhase.done);
+      expect(await app.flag, 'look');
+
+      final (next, _) = await start({...before, 'onboarding_done': 'look'});
+      expect(next.phase, SetupPhase.open);
+      expect(next.entry.onlyLook, isTrue);
+    });
+
+    test('a look chosen in Settings meanwhile answers the question', () async {
+      final (_, app) = await start(
+          {...SetupHarness.consoleUser, ...chosen, ...listening});
+      app.container.read(settingsProvider.notifier).setLook(AppLook.plain);
+      await Future<void>.delayed(Duration.zero);
+      expect(await app.flag, 'true');
+    });
   });
 
   group('left half-way:', () {
@@ -126,7 +163,7 @@ void main() {
 
   group('signing in from inside', () {
     test('a refusal leaves the sign-in that was there', () async {
-      final (_, app) = await start(SetupHarness.consoleUser);
+      final (_, app) = await start({...SetupHarness.consoleUser, ...done});
       final gate = app.container.read(setupGateProvider.notifier);
       final refused = await gate.signIn(FakeConsole.goodHost, 'wrong');
       expect(refused!.errorType!.name, 'invalidCredentials');

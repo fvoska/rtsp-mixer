@@ -20,6 +20,12 @@ class SetupGate extends Notifier<SetupGateState> {
   static const _begun = 'false';
   static const _microphone = 'microphone';
 
+  /// Set up before there were looks, and not asked for one yet.
+  static const _look = 'look';
+
+  /// The question for the look waits for a start without a session.
+  bool _lookWaits = false;
+
   bool _signedIn = false;
 
   /// A sign-in is being tried; what the auth state says meanwhile is not news.
@@ -28,6 +34,12 @@ class SetupGate extends Notifier<SetupGateState> {
   @override
   SetupGateState build() {
     ref.listen(authNotifierProvider, (_, next) => _onAuth(next));
+    ref.listen(settingsProvider.select((s) => s.look), (_, _) {
+      // Chosen in Settings or copied from another phone: nothing to ask.
+      if (!_lookWaits || state.phase != SetupPhase.done) return;
+      _lookWaits = false;
+      unawaited(_remember(_finished));
+    });
     unawaited(_decide());
     return const SetupGateState(SetupPhase.deciding);
   }
@@ -85,7 +97,20 @@ class SetupGate extends Notifier<SetupGateState> {
           entry: SetupEntry(SetupStep.rooms),
         );
       }
-      if (flag != _finished) await _remember(_finished);
+      if (flag == null || flag == _look) {
+        // An update. The app looks different now, so that is asked once, but
+        // never in the way of a session that picks up again.
+        _lookWaits = true;
+        if (flag == null) await _remember(_look);
+        if (!listening) {
+          return const SetupGateState(
+            SetupPhase.open,
+            entry: SetupEntry(SetupStep.look, onlyLook: true),
+          );
+        }
+      } else if (flag != _finished) {
+        await _remember(_finished);
+      }
       return const SetupGateState(SetupPhase.done);
     }
     if (flag == _microphone || (flag == null && await _wasMicrophone())) {
@@ -137,6 +162,7 @@ class SetupGate extends Notifier<SetupGateState> {
 
   void _onSignedOut() {
     appLog('SETUP', 'Signed out');
+    _lookWaits = false;
     state = const SetupGateState(
       SetupPhase.open,
       entry: SetupEntry(SetupStep.source),
@@ -149,7 +175,8 @@ class SetupGate extends Notifier<SetupGateState> {
 
   /// The console no longer takes the stored key.
   Future<void> _onRefused(AuthState refused) async {
-    final returning = state.phase == SetupPhase.done;
+    final onlyLook = state.entry.onlyLook || _lookWaits;
+    final returning = state.phase == SetupPhase.done || onlyLook;
     String? address;
     try {
       address = await ref.read(storageProvider).read('host');
@@ -165,6 +192,7 @@ class SetupGate extends Notifier<SetupGateState> {
         message: refused.errorMessage,
         errorType: refused.errorType,
         returning: returning,
+        onlyLook: onlyLook,
       ),
     );
   }
@@ -172,7 +200,12 @@ class SetupGate extends Notifier<SetupGateState> {
   void _onSharing() {
     if (state.phase != SetupPhase.open) return;
     if (_signedIn) {
-      finish();
+      if (_lookWaits) {
+        // Sound goes first; the question comes at another start.
+        state = const SetupGateState(SetupPhase.done);
+      } else {
+        finish();
+      }
       return;
     }
     appLog('SETUP', 'Finished: this phone is a microphone');
@@ -193,6 +226,7 @@ class SetupGate extends Notifier<SetupGateState> {
   }
 
   void finish() {
+    _lookWaits = false;
     if (state.phase != SetupPhase.done) {
       appLog('SETUP', 'Finished');
       state = const SetupGateState(SetupPhase.done);

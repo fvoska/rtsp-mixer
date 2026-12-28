@@ -9,12 +9,20 @@ import 'setup_frame.dart' show SetupBackButton;
 /// Step 1: which of the two looks. Drawn in the same colours whatever the
 /// theme, because nothing is chosen yet.
 class LookStep extends StatelessWidget {
-  const LookStep({super.key, required this.onPick, this.onBack});
+  const LookStep({
+    super.key,
+    required this.onPick,
+    this.onBack,
+    this.updated = false,
+  });
 
   final ValueChanged<AppLook> onPick;
 
   /// Null where there is nothing to go back to.
   final VoidCallback? onBack;
+
+  /// For someone whose rooms are set up already.
+  final bool updated;
 
   static const _ground = Color(0xFF10181A);
   static const _ink = Color(0xFFE8F0EF);
@@ -106,7 +114,9 @@ class LookStep extends StatelessWidget {
                                 Semantics(
                                   header: true,
                                   child: Text(
-                                    'Hear every room from this phone',
+                                    updated
+                                        ? 'Roomtone has two new looks'
+                                        : 'Hear every room from this phone',
                                     style: _plain(
                                             31, FontWeight.w600, _ink, 1.12)
                                         .copyWith(
@@ -115,8 +125,12 @@ class LookStep extends StatelessWidget {
                                 ),
                                 const SizedBox(height: 10),
                                 Text(
-                                  'Pick a look to start. You can change it '
-                                  'later in Settings.',
+                                  updated
+                                      ? 'Pick one. Your rooms and settings '
+                                          'stay as they are, and you can '
+                                          'change it later in Settings.'
+                                      : 'Pick a look to start. You can change '
+                                          'it later in Settings.',
                                   style: _plain(
                                       17, FontWeight.w400, _soft, 1.45),
                                 ),

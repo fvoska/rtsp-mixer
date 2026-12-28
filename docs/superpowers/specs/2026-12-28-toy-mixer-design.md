@@ -56,6 +56,8 @@ Anti-goals
   scroll. From five on a picture never gets lower than 80 dp and scrolls too.
 - The sticker can be any emoji of the system, or a photo cropped to a circle. There are
   no drawn stickers.
+- Someone who updates from before the looks is asked for one once, and nothing
+  else. A session that picks up again goes first; the question waits.
 - Seven plastics and any colour of one's own. The picker leaves out the greys,
   and a typed grey becomes the nearest colour.
 - Eight speakers, eight faders and eight things to stuff into a muted speaker.

@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/logging/app_logger.dart';
 import '../../../core/look/app_look.dart';
 import '../../../core/providers/settings_provider.dart';
+import '../../auth/providers/auth_provider.dart';
 import '../../cameras/providers/camera_provider.dart';
 import '../../transfer/models/settings_bundle.dart';
 import '../../transfer/widgets/take_over_dialog.dart';
@@ -45,6 +46,9 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
   /// Not null while someone is asked to sign in once more.
   SetupEntry? _refused;
   SetupSnapshot? _before;
+
+  /// Only the look is left to choose; see [SetupEntry.onlyLook].
+  bool _onlyLook = false;
   bool _pairing = false;
 
   @override
@@ -71,6 +75,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
 
   void _enter(SetupEntry entry) {
     _step = entry.step;
+    _onlyLook = entry.onlyLook;
     _refused = null;
     if (entry.step == SetupStep.connect) {
       _source = SoundSource.unifi;
@@ -150,6 +155,9 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
 
   void _pickLook(AppLook look) {
     ref.read(settingsProvider.notifier).setLook(look);
+    final signedIn =
+        ref.read(authNotifierProvider).value?.isAuthenticated ?? false;
+    if (_onlyLook && signedIn) return _finish();
     _go(SetupStep.source);
   }
 
@@ -209,7 +217,9 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
   }
 
   void _onConnected() {
-    if (_refused?.returning ?? false) return _finish();
+    if (_refused?.returning ?? false) {
+      return _onlyLook ? _go(SetupStep.look) : _finish();
+    }
     if (_source == SoundSource.unifi) {
       _connected = true;
     } else {
@@ -252,6 +262,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
   Widget _content() => switch (_step) {
         SetupStep.look => LookStep(
             onPick: _pickLook,
+            updated: _onlyLook,
             onBack: _before == null ? null : _close,
           ),
         SetupStep.source => SourceStep(

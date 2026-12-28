@@ -18,6 +18,7 @@ class SetupEntry {
     this.message,
     this.errorType,
     this.returning = false,
+    this.onlyLook = false,
   });
 
   final SetupStep step;
@@ -30,6 +31,10 @@ class SetupEntry {
 
   /// Someone who already uses the app: signing in again leads straight back.
   final bool returning;
+
+  /// Someone who used the app before it had looks. All there is to ask is
+  /// which one; after that the app opens.
+  final bool onlyLook;
 }
 
 enum SetupPhase {

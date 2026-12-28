@@ -19,6 +19,8 @@ import 'package:rtsp_mixer/features/toy/widgets/toy_channel.dart';
 import 'setup_harness.dart';
 
 const _look = 'Hear every room from this phone';
+const _newLooks = 'Roomtone has two new looks';
+const _done = {'onboarding_done': 'true'};
 const _source = 'Where is the sound?';
 const _console = 'Connect your console';
 const _rooms = 'Which rooms?';
@@ -103,7 +105,7 @@ void main() {
       SetupHarness.rtspUser,
       SetupHarness.pairedPhone,
     ]) {
-      final app = SetupHarness(stored: stored);
+      final app = SetupHarness(stored: {...stored, ..._done});
       await app.open(tester);
       expect(app.location, '/monitoring');
       expect(monitor, findsOneWidget);
@@ -111,9 +113,68 @@ void main() {
     }
   });
 
+  testWidgets('after an update only the look is asked, and only once',
+      (tester) async {
+    const stored = {
+      ...SetupHarness.consoleUser,
+      'selected_cameras': '["a"]',
+      'app_settings': '{"batterySaverMode":true}',
+    };
+    for (final (name, look) in [
+      ('Playful', AppLook.toy),
+      ('Plain', AppLook.plain),
+    ]) {
+      final app = await open(tester, stored: stored);
+      expect(find.text(_newLooks), findsOneWidget);
+      expect(monitor, findsNothing);
+      await tester.tapOn(name);
+      expect(app.location, '/monitoring');
+      expect(monitor, findsOneWidget);
+      expect(await app.flag, 'true');
+      final settings = app.container.read(settingsProvider);
+      expect((settings.look, settings.batterySaverMode), (look, true));
+      expect(await app.storage.read('selected_cameras'), '["a"]');
+      expect(app.container.read(authNotifierProvider).value!.isAuthenticated,
+          isTrue);
+      await app.close(tester);
+    }
+  });
+
+  testWidgets('after an update a session that was running just goes on',
+      (tester) async {
+    final app = await open(tester, stored: const {
+      ...SetupHarness.consoleUser,
+      'selected_cameras': '["a"]',
+      'was_monitoring': 'true',
+    });
+    expect(app.location, '/monitoring');
+    expect(app.player.calls, ['start']);
+    expect(await app.flag, 'look');
+    await app.close(tester);
+  });
+
+  testWidgets('after an update with a refused key: the key, then the look',
+      (tester) async {
+    final console = FakeConsole()..revoked = true;
+    final app =
+        await open(tester, stored: SetupHarness.consoleUser, console: console);
+    await tester.pump(const Duration(seconds: 3));
+    await settle(tester);
+    expect(find.text(_console), findsOneWidget);
+    expect(find.text('10.0.0.1'), findsOneWidget);
+    console.revoked = false;
+    await tester.enterText(tester.field('API key'), FakeConsole.goodKey);
+    await tester.tapOn('Connect');
+    expect(find.text(_newLooks), findsOneWidget);
+    await tester.tapOn('Plain');
+    expect(app.location, '/monitoring');
+    expect(await app.flag, 'true');
+    await app.close(tester);
+  });
+
   testWidgets('no other screen shows before storage has answered',
       (tester) async {
-    final app = SetupHarness(stored: SetupHarness.consoleUser);
+    final app = SetupHarness(stored: {...SetupHarness.consoleUser, ..._done});
     await tester.pumpWidget(const SizedBox());
     final seen = <String>{};
     app.router.routerDelegate.addListener(() => seen.add(app.location));
@@ -454,6 +515,7 @@ void main() {
       (tester) async {
     final app = await open(tester, stored: {
       ...SetupHarness.consoleUser,
+      ..._done,
       'app_settings': '{"look":"plain"}',
     });
     expect(app.location, '/monitoring');
@@ -471,7 +533,10 @@ void main() {
       (tester) async {
     final console = FakeConsole()..revoked = true;
     final app =
-        await open(tester, stored: SetupHarness.consoleUser, console: console);
+        await open(
+            tester,
+            stored: {...SetupHarness.consoleUser, ..._done},
+            console: console);
     expect(app.location, '/monitoring');
     await tester.pump(const Duration(seconds: 3));
     await settle(tester);
@@ -521,6 +586,7 @@ void main() {
   group('run setup again', () {
     const running = {
       ...SetupHarness.consoleUser,
+      ..._done,
       'selected_cameras': '["a"]',
       'was_monitoring': 'true',
     };

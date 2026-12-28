@@ -165,7 +165,11 @@ void main() {
       final app = SetupHarness(
         stored: fresh
             ? const {}
-            : {...SetupHarness.consoleUser, 'selected_cameras': '["a","b"]'},
+            : {
+                ...SetupHarness.consoleUser,
+                'onboarding_done': 'true',
+                'selected_cameras': '["a","b"]',
+              },
         console: FakeConsole(cameras: [
           camera('a', 'Nursery'),
           camera('b', 'Big kid room'),

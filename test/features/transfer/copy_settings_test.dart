@@ -56,7 +56,7 @@ void main() {
       (tester) async {
     final one = SetupHarness(
       console: console(),
-      stored: {...SetupHarness.consoleUser, 'selected_cameras': '["b"]'},
+      stored: {...SetupHarness.consoleUser, 'onboarding_done': 'true', 'selected_cameras': '["b"]'},
     );
     await one.open(tester, look: AppLook.plain);
     one.container
@@ -86,7 +86,7 @@ void main() {
   testWidgets('cameras left out stay secret, phones are never given',
       (tester) async {
     final app = SetupHarness(console: console(), stored: {
-      ...SetupHarness.consoleUser,
+      ...SetupHarness.consoleUser, 'onboarding_done': 'true',
       ...SetupHarness.pairedPhone,
       'selected_cameras': '["a","p1"]',
     });
@@ -150,7 +150,7 @@ void main() {
   testWidgets('nothing changes while listening', (tester) async {
     final app = SetupHarness(
       console: console(),
-      stored: {...SetupHarness.consoleUser, 'selected_cameras': '["a"]'},
+      stored: {...SetupHarness.consoleUser, 'onboarding_done': 'true', 'selected_cameras': '["a"]'},
     );
     await app.open(tester);
     app.player.state = const AsyncData(MonitoringState(cameras: [
@@ -178,7 +178,7 @@ void main() {
       (tester) async {
     final app = SetupHarness(
       console: console(),
-      stored: {...SetupHarness.consoleUser, 'selected_cameras': '["a"]'},
+      stored: {...SetupHarness.consoleUser, 'onboarding_done': 'true', 'selected_cameras': '["a"]'},
     );
     await app.open(tester);
     app.router.go('/settings');

@@ -88,6 +88,25 @@ void main() {
     }
   }
 
+  testWidgets('the look after an update can be picked at every size',
+      (tester) async {
+    for (final size in const [
+      Size(320, 480), Size(390, 844), Size(568, 320), Size(844, 390), //
+      Size(1280, 800),
+    ]) {
+      for (final scale in [1.0, 2.0]) {
+        final app = SetupHarness(stored: SetupHarness.consoleUser);
+        await app.open(tester, size: size, textScale: scale);
+        expect(find.text('Roomtone has two new looks'), findsOneWidget);
+        expect(tester.takeException(), isNull, reason: '$size x$scale');
+        await tester.tapOn('Plain');
+        expect(app.location, '/monitoring', reason: '$size x$scale');
+        tester.takeException();
+        await app.close(tester);
+      }
+    }
+  });
+
   group('the keyboard on step 3', () {
     Future<SetupHarness> typing(WidgetTester tester, Size size, double keys)
         async {
