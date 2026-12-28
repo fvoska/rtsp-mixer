@@ -366,12 +366,7 @@ class _Planner {
       return _desk(wall, wallHeight, [for (var i = 0; i < n; i++) spot(i)],
           left, Axis.horizontal);
     }
-    final fourRows = space.lieTop +
-        4 * kRowChannelHeight +
-        3 * space.rowGap +
-        space.bottom;
-    final tall = n == 4 && wallHeight == 0 && left >= fourRows;
-    return _lying(wall, wallHeight, columns: 1, tall: tall);
+    return _lying(wall, wallHeight, columns: 1);
   }
 
   // Wide -------------------------------------------------------------------
@@ -482,20 +477,26 @@ class _Planner {
 
   // Shared -----------------------------------------------------------------
 
+  /// Channels lying down, all of them high where that fits without scrolling
+  /// and slim otherwise.
   MonitorLayout _lying(
     List<PictureSpot> wall,
     double wallHeight, {
     required int columns,
-    bool tall = false,
   }) {
     final cols = math.min(columns, n);
     final w =
         columns == 1 ? inner : _atMost(560, _share(cols, space.columnGap));
-    final gap = tall ? space.rowGap : space.lieGap;
     final lines = (n / cols).ceil();
+    final left = height - (wallHeight > 0 ? space.tileTop + wallHeight : 0);
+    final tall = left >=
+        space.lieTop +
+            lines * kRowChannelHeight +
+            (lines - 1) * space.rowGap +
+            space.bottom;
+    final gap = tall ? space.rowGap : space.lieGap;
     var h = tall ? kRowChannelHeight : kSlimChannelHeight;
     if (space.isFlush) {
-      final left = height - (wallHeight > 0 ? space.tileTop + wallHeight : 0);
       h = math.max(h, (left / lines).floorToDouble());
     }
     RoomSpot spot(int i) {

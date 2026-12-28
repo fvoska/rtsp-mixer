@@ -341,6 +341,7 @@ class _ToyChannelState extends State<ToyChannel>
               color: mute.color,
               edge: mute.edge,
               ink: mute.ink,
+              gap: g.muteGap,
               child: ToyKeyIconView(
                 mood.muted ? ToyKeyIcon.muted : ToyKeyIcon.sound,
                 color: mute.ink,
@@ -357,6 +358,7 @@ class _ToyChannelState extends State<ToyChannel>
               expanded: _open,
               color: palette.dark,
               ink: palette.keyInk,
+              gap: g.moreGap,
               child: ToyKeyIconView(ToyKeyIcon.more, color: palette.keyInk),
             ),
           ),

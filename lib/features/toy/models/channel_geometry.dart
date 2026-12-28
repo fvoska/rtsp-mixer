@@ -107,6 +107,15 @@ class ChannelGeometry {
         batteryAt.dy + 20 * batteryScale,
       );
 
+  /// What lies between the keys as drawn and [mute] and [more], where they can
+  /// be tapped. Only a slim channel is too low to have both in one.
+  EdgeInsets get muteGap => form == ChannelForm.slim
+      ? const EdgeInsets.fromLTRB(2, 3, 10, 7)
+      : EdgeInsets.zero;
+  EdgeInsets get moreGap => form == ChannelForm.slim
+      ? const EdgeInsets.fromLTRB(2, 5, 10, 3)
+      : EdgeInsets.zero;
+
   double get menuPadding => form == ChannelForm.slim ? 2 : 4;
 
   double get capWidth => tight || !standing ? 66 : 82;
@@ -367,8 +376,8 @@ class ChannelGeometry {
       barCount: 24,
       slot: _box(78, fader - 8, w - 78, fader + 8),
       grip: _box(72, fader - 25, w - 72, fader + 25),
-      mute: const Rect.fromLTWH(12, 99, 54, 48),
-      more: menuKey ? Rect.fromLTWH(w - 66, 99, 54, 48) : null,
+      mute: const Rect.fromLTWH(12, 100, 54, 44),
+      more: menuKey ? Rect.fromLTWH(w - 66, 100, 54, 44) : null,
       menu: _box(8, 6, w - 74, h - 12),
       menuColumns: 3,
       hasBattery: battery,
@@ -392,8 +401,8 @@ class ChannelGeometry {
       barCount: 0,
       slot: _box(98, fader - 8, w - 62, fader + 8),
       grip: _box(92, fader - 24, w - 56, fader + 26),
-      mute: Rect.fromLTWH(w - 54, 51, 48, 48),
-      more: menuKey ? Rect.fromLTWH(w - 54, 3, 48, 46) : null,
+      mute: Rect.fromLTWH(w - 56, 51, 56, 50),
+      more: menuKey ? Rect.fromLTWH(w - 56, 3, 56, 48) : null,
       menu: _box(6, 3, w - 60, h - 6),
       menuColumns: 3,
       hasBattery: battery,

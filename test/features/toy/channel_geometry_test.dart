@@ -111,6 +111,22 @@ void main() {
       }
     });
 
+    test('the keys of a low channel keep off its edge and off each other', () {
+      for (final w in [250.0, 300.0, 366.0, 460.0]) {
+        final g = ChannelGeometry.of(
+            ChannelForm.slim, Size(w, kSlimChannelHeight));
+        final more = g.moreGap.deflateRect(g.more!);
+        final mute = g.muteGap.deflateRect(g.mute);
+        expect(mute.top - more.bottom, greaterThanOrEqualTo(6));
+        for (final key in [more, mute]) {
+          expect(key.top, greaterThanOrEqualTo(8));
+          expect(g.size.height - key.bottom, greaterThanOrEqualTo(8));
+          expect(w - key.right, greaterThanOrEqualTo(10));
+          expect(key.shortestSide, greaterThanOrEqualTo(40));
+        }
+      }
+    });
+
     test('the menu fits inside, leaves its key free and has room for five', () {
       for (final (why, g) in _all()) {
         final face = g.body.inflate(0.01);

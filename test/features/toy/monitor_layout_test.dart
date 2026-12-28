@@ -95,7 +95,7 @@ void main() {
       expect(_forms(_layout(const Size(390, 610), 2, pictures: {0})),
           everyElement(ChannelForm.strip));
       expect(_forms(_layout(const Size(390, 609), 2, pictures: {0})),
-          everyElement(ChannelForm.slim));
+          everyElement(ChannelForm.row));
     });
 
     test('two pictures of two rooms each stand on their own slim row', () {
@@ -172,7 +172,7 @@ void main() {
   group('short phones', () {
     test('a radio or strips below 330 dp lie down', () {
       expect(_forms(_layout(const Size(390, 352), 1)), [ChannelForm.radio]);
-      expect(_forms(_layout(const Size(390, 351), 1)), [ChannelForm.slim]);
+      expect(_forms(_layout(const Size(390, 351), 1)), [ChannelForm.row]);
       expect(_forms(_layout(const Size(390, 352), 3)),
           everyElement(ChannelForm.strip));
       expect(_forms(_layout(const Size(390, 351), 3)),
@@ -211,17 +211,26 @@ void main() {
       expect(seven.rooms.first.rect.width, greaterThanOrEqualTo(140));
     });
 
-    test('two columns of slim rows when strips do not fit', () {
-      for (final l in [
-        _layout(_sideways, 4),
-        _layout(const Size(640, 700), 6),
+    test('two columns when strips do not fit, as high as there is room', () {
+      for (final (l, form) in [
+        (_layout(_sideways, 4), ChannelForm.row),
+        (_layout(_sideways, 5), ChannelForm.slim),
+        (_layout(const Size(640, 700), 6), ChannelForm.row),
+        (_layout(const Size(640, 700), 9), ChannelForm.slim),
       ]) {
-        expect(_forms(l), everyElement(ChannelForm.slim));
+        expect(_forms(l), everyElement(form));
         expect(l.rooms[0].rect.top, l.rooms[1].rect.top);
         expect(l.rooms[2].rect.top, greaterThan(l.rooms[0].rect.top));
         expect(l.rooms[1].rect.left - l.rooms[0].rect.right,
             greaterThanOrEqualTo(22));
       }
+    });
+
+    test('two rooms on a phone held sideways are not squeezed', () {
+      final l = _layout(const Size(718, 300), 2);
+      expect(_forms(l), everyElement(ChannelForm.row));
+      expect(l.rooms[1].rect.top, l.rooms[0].rect.top);
+      expect(l.scrolls, isFalse);
     });
 
     test('every room has its picture above a strip', () {
