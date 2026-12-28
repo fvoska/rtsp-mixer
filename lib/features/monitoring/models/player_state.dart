@@ -125,6 +125,10 @@ class CameraAudioState {
   /// capacity `kLevelHistoryCapacity` (60 s) — feeds the waveform chart.
   final List<double> levelHistory;
 
+  /// Samples ever added to [levelHistory], those that dropped out included;
+  /// see `levelBars`.
+  final int levelSamples;
+
   // Camera device info from Unifi API.
   final String? mac;
   final String? modelKey;
@@ -159,6 +163,7 @@ class CameraAudioState {
     this.levelDb,
     this.silenceDuration = 0.0,
     this.levelHistory = const [],
+    this.levelSamples = 0,
     this.mac,
     this.modelKey,
     this.micVolume,
@@ -167,6 +172,18 @@ class CameraAudioState {
     CameraSource? source,
   }) : source = source ??
             (isManual ? CameraSource.manual : CameraSource.unifi);
+
+  /// A room whose stream has not been opened yet.
+  CameraAudioState.joining(ProtectCamera camera)
+      : this(
+          cameraId: camera.id,
+          cameraName: camera.name ?? 'Camera',
+          connectionStatus: CameraConnectionStatus.connecting,
+          mac: camera.mac,
+          modelKey: camera.modelKey,
+          micVolume: camera.micVolume,
+          source: camera.source,
+        );
 
   CameraAudioState copyWith({
     double? volume,
@@ -186,6 +203,7 @@ class CameraAudioState {
     Object? levelDb = _keep,
     double? silenceDuration,
     List<double>? levelHistory,
+    int? levelSamples,
     Object? hostBattery = _keep,
   }) =>
       CameraAudioState(
@@ -211,6 +229,7 @@ class CameraAudioState {
         // Passing `const []` explicitly clears the history (the reconnect
         // path relies on this); passing null keeps the existing samples.
         levelHistory: levelHistory ?? this.levelHistory,
+        levelSamples: levelSamples ?? this.levelSamples,
         mac: mac,
         modelKey: modelKey,
         micVolume: micVolume,

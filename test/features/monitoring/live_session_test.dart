@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rtsp_mixer/core/providers/settings_provider.dart';
 import 'package:rtsp_mixer/core/storage/storage_service.dart';
 import 'package:rtsp_mixer/features/auth/providers/auth_provider.dart';
 import 'package:rtsp_mixer/features/cameras/models/protect_camera.dart';
@@ -131,6 +132,105 @@ void main() {
       await Future.wait(starts);
       expect(opened, ['a', 'b']);
       expect(ids(), ['a', 'b']);
+    });
+  });
+
+  group('starting shows every room at once', () {
+    late Future<void> start;
+
+    setUp(() async {
+      container.read(cameraNotifierProvider.notifier).toggleCamera('b');
+      await audio.stopMonitoringAndCleanup();
+      await storage.write('mix_state',
+          '{"a":{"volume":30,"muted":true},"b":{"volume":55,"muted":true}}');
+    });
+
+    Future<void> begin({bool audible = false}) async {
+      start = audio.startMonitoring(audible: audible);
+      await settle();
+    }
+
+    void done(String id) =>
+        audio.connects[id]!.complete(CameraConnectionStatus.playing);
+
+    test('connecting, with volume and mute of last time', () async {
+      await begin();
+      expect(ids(), ['a', 'b']);
+      expect(cameras().map((c) => c.connectionStatus),
+          everyElement(CameraConnectionStatus.connecting));
+      expect(cameras().map((c) => c.volume), [30, 55]);
+      expect(cameras().map((c) => c.isMuted), [true, true]);
+
+      done('a');
+      await settle();
+      expect(cameras().map((c) => c.isLive), [true, false]);
+      expect(cameras().first.volume, 30);
+      done('b');
+      await start;
+      expect(cameras().every((c) => c.isLive), isTrue);
+    });
+
+    test('in the order the user gave them', () async {
+      container.read(settingsProvider.notifier).setCameraOrder(['b', 'a']);
+      await begin();
+      expect(ids(), ['b', 'a']);
+      done('b');
+      await settle();
+      done('a');
+      await start;
+      expect(ids(), ['b', 'a']);
+    });
+
+    test('a room removed before its turn is never opened', () async {
+      await begin();
+      await audio.removeCamera('b');
+      done('a');
+      await start;
+      expect(ids(), ['a']);
+      expect(audio.connects.keys, ['a']);
+    });
+
+    test('a room removed while it connects stays gone', () async {
+      await begin();
+      await audio.removeCamera('a');
+      expect(ids(), ['b']);
+      done('a');
+      await settle();
+      done('b');
+      await start;
+      expect(ids(), ['b']);
+    });
+
+    test('a room added meanwhile joins after the others', () async {
+      await begin();
+      final add = audio.addCameraToSession('c');
+      expect(ids(), ['a', 'b', 'c']);
+      for (final id in ['a', 'b', 'c']) {
+        done(id);
+        await settle();
+      }
+      await Future.wait([start, add]);
+      expect(cameras().every((c) => c.isLive), isTrue);
+    });
+
+    test('all muted becomes audible, unless muted again meanwhile', () async {
+      await begin(audible: true);
+      expect(cameras().map((c) => c.isMuted), [false, false]);
+      audio.muteAll();
+      done('a');
+      await settle();
+      done('b');
+      await start;
+      expect(cameras().map((c) => c.isMuted), [true, true]);
+    });
+
+    test('a stop takes every card away', () async {
+      await begin();
+      final stop = audio.stopMonitoringAndCleanup();
+      done('a');
+      await Future.wait([start, stop]);
+      expect(ids(), isEmpty);
+      expect(audio.connects.keys, ['a']);
     });
   });
 

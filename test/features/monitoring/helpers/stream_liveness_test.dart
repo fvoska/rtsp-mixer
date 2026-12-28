@@ -87,4 +87,18 @@ void main() {
       expect(() => parseTrackCount(null), returnsNormally);
     });
   });
+
+  test('only errors from the log all rooms share may be about another', () {
+    expect(
+        mayConcernAnotherRoom(
+            'tcp: Connection to tcp://10.0.0.1:7441 failed: Connection refused'),
+        isTrue);
+    for (final own in [
+      'Failed to open http://10.0.0.8:1/s.',
+      'Failed to recognize file format.',
+      'Audio filter initialized failed!',
+    ]) {
+      expect(mayConcernAnotherRoom(own), isFalse);
+    }
+  });
 }

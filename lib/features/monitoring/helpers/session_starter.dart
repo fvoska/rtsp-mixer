@@ -52,16 +52,11 @@ class SessionStarter {
 
   Future<bool> _start(int stops, bool audible) async {
     if (stops != _stops) return false;
-    await _player.startMonitoring();
+    await _player.startMonitoring(audible: audible);
     if (await _overtaken(stops)) return false;
     if (_ref.read(audioPlayerProvider).value?.cameras.isEmpty ?? true) {
       await _forgetEmptySelection();
       return false;
-    }
-    if (audible) {
-      await _try('unmute', () async {
-        if (_player.isAllMuted) _player.unmuteAll();
-      });
     }
     final cameras = _ref.read(audioPlayerProvider).value?.cameras ?? const [];
     final names = [for (final c in cameras) c.cameraName];

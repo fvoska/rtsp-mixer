@@ -145,4 +145,16 @@ void main() {
       ['c', 'a', 'b', 'offline'],
     );
   });
+
+  test('what the order does not mention goes last, as it came', () {
+    expect(inOrderOf(['x', 'a', 'y', 'b'], ['b', 'a', 'b'], idOf: (s) => s),
+        ['b', 'a', 'x', 'y']);
+  });
+
+  test('rearranging a session leaves the other cameras where they are', () {
+    expect(rearrangedIds(['a', 'x', 'b', 'c'], ['c', 'a', 'b']),
+        ['c', 'x', 'a', 'b']);
+    expect(rearrangedIds(['x'], ['b', 'a']), ['x', 'b', 'a']);
+    expect(rearrangedIds(const [], ['b', 'a']), ['b', 'a']);
+  });
 }

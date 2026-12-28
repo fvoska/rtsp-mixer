@@ -11,6 +11,7 @@ import '../../../core/providers/settings_provider.dart';
 import '../../../core/services/foreground_service.dart';
 import '../../../core/services/local_notifications.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../cameras/helpers/camera_ordering.dart';
 import '../../cameras/models/protect_camera.dart';
 import '../../cameras/providers/camera_provider.dart';
 import '../../peer/helpers/peer_urls.dart';
@@ -133,9 +134,6 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
   /// camera while the others already play.
   final Set<String> _startingCameras = {};
   int _startedAtStop = 0;
-
-  /// Stored volume and mute, read before the first room opens.
-  Map<String, Map<String, dynamic>> _startMix = const {};
 
   /// The settings the running players were opened with. Anything else, like
   /// the stored settings arriving after the defaults, is no reason to restart.
@@ -400,6 +398,7 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
     _subscriptions.add(
       player.stream.error.listen((error) {
         appLog('STREAM', '$cameraName error=$error');
+        if (mayConcernAnotherRoom(error)) return;
         try {
           final msg = error.toString();
           // UI-SPEC §Event log row copy contract: streamError detail truncated
@@ -621,6 +620,7 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
     try {
       final completer = Completer<String?>();
       subs.add(player.stream.error.listen((e) {
+        if (mayConcernAnotherRoom(e)) return;
         if (!completer.isCompleted) completer.complete(e.toString());
       }, onDone: () {
         // The player was disposed under us (camera removed, session stopped):
@@ -981,17 +981,8 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
   Future<void> _applyStartVolume(String cameraId, Player player) async {
     try {
       final idx = _cameraIndex(cameraId);
-      final double volume;
-      if (idx >= 0) {
-        volume = state.value!.cameras[idx].effectiveVolume;
-      } else {
-        final mix = _startMix[cameraId];
-        if (mix == null) return;
-        volume = mix['muted'] == true
-            ? 0
-            : (mix['volume'] as num?)?.toDouble() ?? 100.0;
-      }
-      await player.setVolume(volume);
+      if (idx < 0) return;
+      await player.setVolume(state.value!.cameras[idx].effectiveVolume);
     } catch (e) {
       appLog('AUDIO', '$cameraId: start volume not set (continuing): $e');
     }
@@ -999,13 +990,19 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
 
   /// Waits its turn like every other lifecycle step: a restart in the middle
   /// of a start would open rooms twice, with one player nobody owns.
-  Future<void> startMonitoring({bool videoPreview = false}) {
+  ///
+  /// [audible]: when every room is still muted from last time, begin with all
+  /// of them unmuted. Decided before the first room opens, so that muting them
+  /// while they connect counts.
+  Future<void> startMonitoring(
+      {bool videoPreview = false, bool audible = false}) {
     final stops = _stops;
-    return _runLifecycle(
-        () => _startMonitoring(stops, videoPreview: videoPreview));
+    return _runLifecycle(() => _startMonitoring(stops,
+        videoPreview: videoPreview, audible: audible));
   }
 
-  Future<void> _startMonitoring(int stops, {bool videoPreview = false}) async {
+  Future<void> _startMonitoring(int stops,
+      {bool videoPreview = false, bool audible = false}) async {
     // Opening with the defaults would mean a restart as soon as the stored
     // settings arrive. Storage that hangs must not keep the rooms silent.
     try {
@@ -1017,8 +1014,10 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
       appLog('AUDIO', 'Starting without the stored settings: $e');
     }
     if (stops != _stops) return;
-    final cameraState = ref.read(cameraNotifierProvider).value;
-    final selectedCameras = cameraState?.selectedCameras ?? [];
+    final selectedCameras = inCustomOrder(
+      ref.read(cameraNotifierProvider).value?.selectedCameras ?? const [],
+      ref.read(settingsProvider).cameraOrder,
+    );
     if (selectedCameras.isEmpty) {
       appLog('AUDIO', 'Cannot start monitoring: no cameras selected');
       return;
@@ -1045,7 +1044,17 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
       // fall through — better to restart than to be stuck
     }
 
-    state = const AsyncLoading();
+    // Every room is there at once, connecting, before the first one opens.
+    final mix = await _loadMixState();
+    if (stops != _stops) return;
+    var cards = [
+      for (final camera in selectedCameras)
+        _withMix(CameraAudioState.joining(camera), mix[camera.id]),
+    ];
+    if (audible && cards.every((c) => c.isMuted)) {
+      cards = [for (final c in cards) c.copyWith(isMuted: false)];
+    }
+    state = AsyncData(MonitoringState(cameras: cards));
     final settings = ref.read(settingsProvider);
     _openedWith = _streamKey(settings);
     appLog('AUDIO',
@@ -1080,16 +1089,18 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
       appLog('HEALTH', 'Failed to clear/record monitoringStarted: $e');
     }
 
-    final cameraStates = <CameraAudioState>[];
+    // Runs beside the connecting, so the first room has its meter while the
+    // others are still on their way.
+    _startLevelPolling();
 
-    final savedMix = _startMix = await _loadMixState();
     _startedAtStop = stops;
     try {
       for (final camera in selectedCameras) {
         if (stops != _stops) break;
+        // Removed before its turn came.
+        if (_cameraIndex(camera.id) < 0) continue;
         _startingCameras.add(camera.id);
-        cameraStates
-            .add(await connectCamera(camera, videoPreview: videoPreview));
+        await _connectCard(camera, videoPreview: videoPreview);
         if (stops != _stops) {
           await _releaseCamera(camera.id, 'stopped while connecting');
         }
@@ -1102,36 +1113,11 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
       appLog('AUDIO', 'Start abandoned: stopped while connecting');
       return;
     }
-
-    // Restore saved volume/mute state
-    for (int i = 0; i < cameraStates.length; i++) {
-      final cam = cameraStates[i];
-      final mix = savedMix[cam.cameraId];
-      if (mix != null) {
-        final volume = (mix['volume'] as num?)?.toDouble() ?? 100.0;
-        final muted = mix['muted'] as bool? ?? false;
-        cameraStates[i] = cam.copyWith(
-          volume: volume,
-          preMuteVolume: volume,
-          isMuted: muted,
-        );
-        final player = _players[cam.cameraId];
-        if (player != null) {
-          player.setVolume(muted ? 0.0 : volume);
-        }
-        appLog('AUDIO', '${cam.cameraName} restored vol=${volume.toStringAsFixed(0)} muted=$muted');
-      }
-    }
-
-    state = AsyncData(MonitoringState(cameras: cameraStates));
-    appLog('AUDIO', 'Monitoring started for ${cameraStates.length} cameras');
+    appLog('AUDIO',
+        'Monitoring started for ${state.value?.cameras.length ?? 0} cameras');
 
     // Update foreground notification with camera status
     await _refreshNotification();
-
-    // Start polling audio-pts / audio-bitrate for the level meter, silence
-    // detection and the watchdogs.
-    _startLevelPolling();
 
     // RELY-01 D-03 trigger c: subscribe to connectivity events for WiFi reconnect.
     try {
@@ -1223,6 +1209,7 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
         LevelSource source = LevelSource.none;
         double? db;
         var newHistory = cam.levelHistory;
+        var newSamples = cam.levelSamples;
         var newInfo = cam.streamInfo;
 
         if (batterySaver) {
@@ -1301,6 +1288,7 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
           // The waveform history is the SAME series the border shows: one
           // sample of the display level per tick, 60 s deep.
           newHistory = appendLevel(cam.levelHistory, level);
+          newSamples++;
 
           // Stream metadata (track events are sparse for RTSP). Slow path:
           // only every Nth tick. The audio bitrate is refreshed every tick
@@ -1345,6 +1333,7 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
           silenceDuration: newSilence,
           streamInfo: newInfo,
           levelHistory: newHistory,
+          levelSamples: newSamples,
           // Courtesy readout from a paired phone's status poll; null for
           // every other source and whenever the poll has gone stale.
           hostBattery: cam.isPeer ? _peerLevels.batteryFor(cam.cameraId) : null,
@@ -2369,9 +2358,9 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
   ///
   /// Inverse of [removeCamera]. The card appears at once in the `connecting`
   /// state (see [_insertJoiningCamera]) and only the connect itself, through
-  /// the shared [connectCamera], waits its turn in [_runLifecycle] so it can
-  /// never interleave with a stop or a settings-driven restart. It never sets
-  /// `AsyncLoading` and never calls stopMonitoring, so every already-running
+  /// the shared [_connectCard], waits its turn in [_runLifecycle] so it can
+  /// never interleave with a stop or a settings-driven restart. It never calls
+  /// stopMonitoring, so every already-running
   /// player keeps playing untouched (T-oj0-01).
   ///
   /// No-ops (with a log) when there is no live session, the camera is already
@@ -2400,47 +2389,14 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
       // must not keep the stream from starting.
       try {
         final mix = (await _loadMixState())[cameraId];
-        if (mix != null) {
-          final volume = (mix['volume'] as num?)?.toDouble() ?? 100.0;
-          _updateCamera(
-            cameraId,
-            (c) => c.copyWith(
-              volume: volume,
-              preMuteVolume: volume,
-              isMuted: mix['muted'] as bool? ?? false,
-            ),
-          );
-        }
+        _updateCamera(cameraId, (c) => _withMix(c, mix));
       } catch (e) {
         appLog('AUDIO',
             'addCameraToSession: mix restore failed (continuing): $e');
       }
 
       appLog('AUDIO', 'Adding camera ${camera.name ?? cameraId} to live mix');
-      _joiningCameras.add(cameraId);
-      final CameraAudioState connected;
-      try {
-        connected = await connectCamera(camera, videoPreview: videoPreview);
-      } finally {
-        _joiningCameras.remove(cameraId);
-      }
-
-      if (_cameraIndex(cameraId) < 0) {
-        // Removed, or the whole session stopped, while it was connecting.
-        appLog('AUDIO', '$cameraId left the mix while connecting — releasing');
-        await _releaseCamera(cameraId, 'removed while connecting');
-        return;
-      }
-      // Volume and mute belong to the card the user has been looking at.
-      _updateCamera(cameraId, (c) {
-        _players[cameraId]?.setVolume(c.effectiveVolume);
-        return connected.copyWith(
-          errorMessage: connected.errorMessage,
-          volume: c.volume,
-          preMuteVolume: c.preMuteVolume,
-          isMuted: c.isMuted,
-        );
-      });
+      if (!await _connectCard(camera, videoPreview: videoPreview)) return;
 
       // Health event + notification refresh, mirroring startMonitoring.
       // Defensive: never let these tear down the running stream.
@@ -2449,7 +2405,7 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
               timestamp: DateTime.now(),
               type: HealthEventType.streamStarted,
               cameraId: cameraId,
-              cameraName: connected.cameraName,
+              cameraName: camera.name ?? 'Camera',
               detail: 'added to mix',
             ));
       } catch (e) {
@@ -2458,6 +2414,54 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
       }
       await _refreshNotification();
     });
+  }
+
+  /// Connects [camera], whose card is on screen already, and puts the result
+  /// on that card. False when it was removed or the session stopped meanwhile;
+  /// then its player is gone as well.
+  Future<bool> _connectCard(ProtectCamera camera,
+      {required bool videoPreview}) async {
+    final id = camera.id;
+    _joiningCameras.add(id);
+    final CameraAudioState connected;
+    try {
+      connected = await connectCamera(camera, videoPreview: videoPreview);
+    } finally {
+      _joiningCameras.remove(id);
+    }
+    if (_cameraIndex(id) < 0) {
+      appLog('AUDIO', '$id left the mix while connecting — releasing');
+      await _releaseCamera(id, 'removed while connecting');
+      return false;
+    }
+    // Volume and mute belong to the card the user has been looking at.
+    _updateCamera(id, (c) {
+      _players[id]?.setVolume(c.effectiveVolume);
+      return connected.copyWith(
+        errorMessage: connected.errorMessage,
+        volume: c.volume,
+        preMuteVolume: c.preMuteVolume,
+        isMuted: c.isMuted,
+      );
+    });
+    return true;
+  }
+
+  /// [cam] with the volume and mute it had last time, if any were stored.
+  static CameraAudioState _withMix(
+      CameraAudioState cam, Map<String, dynamic>? mix) {
+    if (mix == null) return cam;
+    try {
+      final volume = (mix['volume'] as num?)?.toDouble() ?? 100.0;
+      return cam.copyWith(
+        volume: volume,
+        preMuteVolume: volume,
+        isMuted: mix['muted'] as bool? ?? false,
+      );
+    } catch (e) {
+      appLog('AUDIO', '${cam.cameraName}: stored volume not used: $e');
+      return cam;
+    }
   }
 
   /// Show [cameraId] in the live mix as `connecting`, before anything has been
@@ -2496,15 +2500,7 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
     final name = camera.name ?? 'Camera';
     state = AsyncData(current.copyWith(cameras: [
       ...current.cameras,
-      CameraAudioState(
-        cameraId: cameraId,
-        cameraName: name,
-        connectionStatus: CameraConnectionStatus.connecting,
-        mac: camera.mac,
-        modelKey: camera.modelKey,
-        micVolume: camera.micVolume,
-        source: camera.source,
-      ),
+      CameraAudioState.joining(camera),
     ]));
     _setSelected(cameraId, true);
     try {
@@ -2588,6 +2584,7 @@ MonitoringState mergePolledLevels(
             silenceDuration: polled[cam.cameraId]!.silenceDuration,
             streamInfo: polled[cam.cameraId]!.streamInfo,
             levelHistory: polled[cam.cameraId]!.levelHistory,
+            levelSamples: polled[cam.cameraId]!.levelSamples,
             hostBattery: polled[cam.cameraId]!.hostBattery,
           )
         else

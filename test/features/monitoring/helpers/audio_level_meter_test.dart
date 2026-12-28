@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rtsp_mixer/features/monitoring/helpers/audio_level_meter.dart';
 
@@ -293,6 +295,37 @@ void main() {
       // The 2 s calibration smoothing keeps one -20 dB outlier from
       // dragging the floor down with it.
       expect(t.floorDb!, greaterThan(floorBefore - 3.0));
+    });
+  });
+
+  group('levelBars', () {
+    test('a bar keeps its height while it moves left', () {
+      final random = math.Random(3);
+      for (final count in [12, 20, 24, 30, 60]) {
+        final perBar = kLevelHistoryCapacity ~/ count;
+        var history = const <double>[];
+        List<double?>? before;
+        for (var total = 1; total <= 3 * kLevelHistoryCapacity; total++) {
+          history = appendLevel(history, random.nextDouble());
+          final bars = levelBars(history, count, total: total);
+          if (before != null) {
+            final moved = (total - 1) % perBar == 0;
+            // All but the newest, which is still being filled.
+            expect(
+              bars.sublist(0, count - 1),
+              moved ? before.sublist(1) : before.sublist(0, count - 1),
+              reason: '$count bars, sample $total',
+            );
+            if (!moved) expect(bars.last, greaterThanOrEqualTo(before.last!));
+          }
+          before = bars;
+        }
+      }
+    });
+
+    test('goes on after the history was cleared', () {
+      expect(levelBars(const [0.4], 12, total: 500).last, 0.4);
+      expect(levelBars(const [], 12, total: 500), everyElement(isNull));
     });
   });
 }

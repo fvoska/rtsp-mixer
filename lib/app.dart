@@ -167,7 +167,7 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
     // The state changes many times a second; only these matter here.
     ref.listen(
       audioPlayerProvider.select(
-          // A start keeps the empty session as its value while it connects.
+          // A start fills the session before it opens the first room.
           (s) =>
               s.isLoading || s.value == null || s.value!.cameras.isNotEmpty),
       (_, _) => _syncLauncher(),

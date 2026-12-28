@@ -100,10 +100,12 @@ class FakeAudio extends AudioPlayerNotifier {
       ref.read(cameraNotifierProvider).value?.selectedCameras ?? const [];
 
   @override
-  Future<void> startMonitoring({bool videoPreview = false}) async {
+  Future<void> startMonitoring(
+      {bool videoPreview = false, bool audible = false}) async {
     calls.add('start');
     if (state.value?.cameras.isNotEmpty ?? false) return;
     await connecting?.future;
+    if (audible) startMuted = false;
     state = AsyncData(MonitoringState(cameras: _selected.map(_live).toList()));
   }
 

@@ -75,6 +75,30 @@ List<ProtectCamera> orderCameras(
   return [for (final (_, camera) in indexed) camera];
 }
 
+/// [items] in the user's own order ([customOrder], camera ids). Those it does
+/// not mention go last and keep their places among themselves.
+List<T> inOrderOf<T>(
+  List<T> items,
+  List<String> customOrder, {
+  required String Function(T item) idOf,
+}) {
+  final rank = <String, int>{};
+  for (final id in customOrder) {
+    rank.putIfAbsent(id, () => rank.length);
+  }
+  final indexed = items.indexed.toList()
+    ..sort((a, b) {
+      final x = rank[idOf(a.$2)] ?? rank.length;
+      final y = rank[idOf(b.$2)] ?? rank.length;
+      return x != y ? x.compareTo(y) : a.$1.compareTo(b.$1);
+    });
+  return [for (final (_, item) in indexed) item];
+}
+
+List<ProtectCamera> inCustomOrder(
+        List<ProtectCamera> cameras, List<String> customOrder) =>
+    inOrderOf(cameras, customOrder, idOf: (c) => c.id);
+
 /// The order to save after the camera at [from] in [shown] was dropped at
 /// [to]. Ids in [saved] that are not on screen right now (console offline, for
 /// one) are kept at the end instead of being forgotten.
@@ -87,6 +111,18 @@ List<String> reorderedIds(
   final ids = [...shown];
   ids.insert(to, ids.removeAt(from));
   return [...ids, ...saved.where((id) => !shown.contains(id))];
+}
+
+/// The order to save after the rooms of a session were rearranged among
+/// themselves to [moved]. They share out the places they had in [saved]; the
+/// others stay where they are.
+List<String> rearrangedIds(List<String> saved, List<String> moved) {
+  final next = moved.iterator, among = moved.toSet();
+  return [
+    for (final id in saved)
+      if (!among.contains(id)) id else if (next.moveNext()) next.current,
+    ...moved.where((id) => !saved.contains(id)),
+  ];
 }
 
 final _chunks = RegExp(r'\d+|\D+');
