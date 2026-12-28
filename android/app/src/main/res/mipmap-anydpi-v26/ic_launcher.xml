@@ -1,14 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- The Playful icon. Keeps the default name: older code and the system look
+     for ic_launcher. The Plain icon is ic_launcher_plain. -->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-  <background android:drawable="@color/ic_launcher_background"/>
-  <foreground>
-      <inset
-          android:drawable="@drawable/ic_launcher_foreground"
-          android:inset="16%" />
-  </foreground>
-  <monochrome>
-      <inset
-          android:drawable="@drawable/ic_launcher_monochrome"
-          android:inset="16%" />
-  </monochrome>
+    <background android:drawable="@drawable/ic_launcher_playful_background" />
+    <foreground android:drawable="@drawable/ic_launcher_playful_foreground" />
+    <monochrome android:drawable="@drawable/ic_launcher_playful_monochrome" />
 </adaptive-icon>

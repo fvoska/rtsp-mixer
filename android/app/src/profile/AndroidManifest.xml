@@ -4,4 +4,17 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <application>
+        <!-- `flutter run` starts the first enabled component with a launcher
+             filter. Which alias that is depends on the look, so it gets the
+             activity itself. The price is a second icon in these builds. -->
+        <activity
+            android:name=".RoomtoneActivity"
+            android:label="Roomtone profile">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+    </application>
 </manifest>

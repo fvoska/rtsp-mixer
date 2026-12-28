@@ -1,4 +1,5 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <!-- Host mode ("use this phone as a camera") captures the microphone from
@@ -19,8 +20,11 @@
         android:label="Roomtone"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
+        <!-- The one real activity. It has no launcher filter: the two aliases
+             below carry it, one per look, and LookSwitch enables one of them.
+             The debug and profile manifests add a filter for `flutter run`. -->
         <activity
-            android:name=".MainActivity"
+            android:name=".RoomtoneActivity"
             android:exported="true"
             android:launchMode="singleTop"
             android:taskAffinity=""
@@ -36,6 +40,51 @@
               android:name="io.flutter.embedding.android.NormalTheme"
               android:resource="@style/NormalTheme"
               />
+        </activity>
+        <!-- The Playful icon, the default. It has the name the activity had
+             before the looks existed: home-screen shortcuts point at that name.
+             Never rename either alias, and leave exactly one enabled here:
+             notifications open the app through whichever launcher is enabled.
+             Flutter reads NormalTheme from the alias the app was started with,
+             an alias does not inherit it. -->
+        <activity-alias
+            android:name=".MainActivity"
+            android:targetActivity=".RoomtoneActivity"
+            android:enabled="true"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher">
+            <meta-data
+              android:name="io.flutter.embedding.android.NormalTheme"
+              android:resource="@style/NormalTheme"
+              />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+        <!-- The Plain icon. -->
+        <activity-alias
+            android:name=".PlainLauncher"
+            android:targetActivity=".RoomtoneActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_plain">
+            <meta-data
+              android:name="io.flutter.embedding.android.NormalTheme"
+              android:resource="@style/NormalTheme"
+              />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+        <!-- Never part of the app: tools:node="remove" drops it from the merged
+             manifest. Before the first build `flutter run` looks in this file for
+             an <activity> with a launcher filter, does not know aliases, and
+             stops with "No application found" without one. -->
+        <activity
+            android:name="io.flutter.embedding.android.FlutterActivity"
+            tools:node="remove">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>

@@ -1,3 +1,4 @@
+import 'dart:async' show unawaited;
 import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -7,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/logging/app_logger.dart';
 import 'core/look/app_look.dart';
+import 'core/look/look_launcher.dart';
 import 'core/providers/settings_provider.dart';
 import 'core/router/app_router.dart';
 import 'core/services/foreground_service.dart';
@@ -26,12 +28,14 @@ class App extends ConsumerStatefulWidget {
   ConsumerState<App> createState() => _AppState();
 }
 
-class _AppState extends ConsumerState<App> {
+class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
   ControlServer? _controlServer;
+  final _lookLauncher = LookLauncher();
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     if (!kIsWeb && Platform.isAndroid) {
       FlutterForegroundTask.addTaskDataCallback(_onTaskData);
     }
@@ -40,11 +44,38 @@ class _AppState extends ConsumerState<App> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     if (!kIsWeb && Platform.isAndroid) {
       FlutterForegroundTask.removeTaskDataCallback(_onTaskData);
     }
     _controlServer?.stop();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Sends nothing when nothing changed; repeats what got lost.
+    if (state == AppLifecycleState.resumed && mounted) _syncLauncher();
+  }
+
+  /// The launcher icon and the splash follow the look, but never while the app
+  /// listens or serves as a microphone: changing them can close its task.
+  void _syncLauncher() {
+    try {
+      final settings = ref.read(settingsProvider);
+      final session = ref.read(audioPlayerProvider).value;
+      final host = ref.read(peerHostProvider);
+      unawaited(_lookLauncher.update(
+        look: settings.look,
+        match: settings.matchLauncher,
+        busy: session == null ||
+            session.cameras.isNotEmpty ||
+            host.isRunning ||
+            host.isBusy,
+      ));
+    } catch (e) {
+      appLog('LOOK', 'Launcher not updated (continuing): $e');
+    }
   }
 
   /// Linux: answer the Omarchy bar widget (linux/omarchy-plugin) on a private
@@ -87,20 +118,16 @@ class _AppState extends ConsumerState<App> {
             // it does not promise "Listening".
             title: _currentNotificationTitle(),
             text: _currentNotificationText(),
-            notificationButtons: const [
-              NotificationButton(id: 'pause', text: 'Pause'),
-              NotificationButton(id: 'stop', text: 'Stop'),
-            ],
+            notificationButtons:
+                ForegroundServiceManager.monitorButtons(paused: false),
           );
         } else {
           notifier.muteAll();
           ForegroundServiceManager.updateNotification(
             title: 'Paused',
-            text: 'All cameras muted',
-            notificationButtons: const [
-              NotificationButton(id: 'pause', text: 'Resume'),
-              NotificationButton(id: 'stop', text: 'Stop'),
-            ],
+            text: 'All rooms muted',
+            notificationButtons:
+                ForegroundServiceManager.monitorButtons(paused: true),
           );
         }
       } catch (e) {
@@ -135,6 +162,20 @@ class _AppState extends ConsumerState<App> {
   Widget build(BuildContext context) {
     final router = ref.watch(appRouterProvider);
     final settings = ref.watch(settingsProvider);
+    // The state changes many times a second; only these matter here.
+    ref.listen(
+      audioPlayerProvider.select(
+          (s) => s.value == null || s.value!.cameras.isNotEmpty),
+      (_, _) => _syncLauncher(),
+    );
+    ref.listen(
+      peerHostProvider.select((s) => s.isRunning || s.isBusy),
+      (_, _) => _syncLauncher(),
+    );
+    ref.listen(
+      settingsProvider.select((s) => (s.look, s.matchLauncher)),
+      (_, _) => _syncLauncher(),
+    );
     final isToy = settings.look == AppLook.toy;
     final Widget app = MaterialApp.router(
       title: 'Roomtone',
