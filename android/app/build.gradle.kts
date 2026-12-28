@@ -68,6 +68,8 @@ kotlin {
 dependencies {
     // Required by flutter_local_notifications for core library desugaring.
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+    // Removes the background of a picture on the phone itself; see CutOut.kt.
+    implementation("com.google.android.gms:play-services-mlkit-subject-segmentation:16.0.0-beta1")
 }
 
 flutter {

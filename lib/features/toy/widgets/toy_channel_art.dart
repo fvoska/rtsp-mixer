@@ -209,30 +209,6 @@ abstract final class ToyArt {
           0xFFE0A21B),
       _box(-20, -46, 38, 13, 5, 0xFFE0A21B),
     ],
-    ToyMuffler.cork: [
-      _fill('M-30 -34 H38 L30 40 H-22 Z', 0xFFC99A62),
-      (
-        path: toyPath('M-30 -34 H38 L30 40 H-22 Z'),
-        color: const Color(0xFFC99A62),
-        stroke: 8,
-      ),
-      (
-        path: Path()..addOval(const Rect.fromLTRB(-32, -46, 40, -22)),
-        color: const Color(0xFFE2BC88),
-        stroke: 0,
-      ),
-      (
-        path: Path()
-          ..addOval(Rect.fromCircle(center: const Offset(-12, -6), radius: 3))
-          ..addOval(Rect.fromCircle(center: const Offset(14, 6), radius: 4))
-          ..addOval(
-              Rect.fromCircle(center: const Offset(22, -14), radius: 2.5))
-          ..addOval(Rect.fromCircle(center: const Offset(-6, 22), radius: 3.5))
-          ..addOval(Rect.fromCircle(center: const Offset(10, 28), radius: 2.5)),
-        color: const Color(0xFF96693A),
-        stroke: 0,
-      ),
-    ],
     ToyMuffler.mitten: [
       _fill(
           'M-22 34 V-14 Q-22 -46 4 -46 Q30 -46 30 -14 V34 Z '

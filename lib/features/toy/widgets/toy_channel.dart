@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/theme/toy_theme.dart';
 import '../../monitoring/models/player_state.dart';
+import '../helpers/cover_picture.dart' show openCover;
 import '../helpers/sticker_picture.dart';
 import '../models/channel_contract.dart';
 import '../models/channel_dress.dart';
@@ -81,6 +82,10 @@ class _ToyChannelState extends State<ToyChannel>
 
   /// The picture on the sticker, once it is open.
   ui.Image? _picture;
+
+  /// And the one in the speaker while it is muted.
+  ui.Image? _cover;
+  bool _coverFailed = false;
   bool _visible = true;
 
   /// Layout of the last build, kept while nothing it depends on changed:
@@ -95,6 +100,18 @@ class _ToyChannelState extends State<ToyChannel>
     _motion = ChannelMotion(this);
     WidgetsBinding.instance.addObserver(this);
     _openPicture();
+    _openCover();
+  }
+
+  Future<void> _openCover() async {
+    final data = widget.dress.cover;
+    final cover = data == null ? null : await openCover(data);
+    if (mounted && widget.dress.cover == data && data != null) {
+      setState(() {
+        _cover = cover;
+        _coverFailed = cover == null;
+      });
+    }
   }
 
   Future<void> _openPicture() async {
@@ -112,6 +129,11 @@ class _ToyChannelState extends State<ToyChannel>
     if (old.dress.picture != widget.dress.picture) {
       _picture = null;
       _openPicture();
+    }
+    if (old.dress.cover != widget.dress.cover) {
+      _cover = null;
+      _coverFailed = false;
+      _openCover();
     }
     if (old.camera.cameraId != widget.camera.cameraId || !widget.showMenu) {
       _open = false;
@@ -368,6 +390,8 @@ class _ToyChannelState extends State<ToyChannel>
               motion: _motion,
               covered: covered,
               picture: _picture,
+              cover: _cover,
+              coverFailed: _coverFailed,
               longCable: widget.longCable,
             ),
           )),

@@ -160,7 +160,7 @@ void main() {
       'Sun rays speaker': const ChannelDress(speaker: ToySpeaker.sun),
       'Toy car fader': const ChannelDress(knob: ToyKnob.car),
       'Sun fader': const ChannelDress(knob: ToyKnob.sun),
-      'Cork when muted': const ChannelDress(muffler: ToyMuffler.cork),
+      'Mitten when muted': const ChannelDress(muffler: ToyMuffler.mitten),
     };
     for (final MapEntry(key: label, value: expected) in picks.entries) {
       testWidgets('$label is worn at once', (tester) async {
@@ -310,7 +310,7 @@ void main() {
         'Ball fader', 'Toy car fader', 'Brick fader', 'Sun fader',
         'Flower fader', 'Star fader', 'Cloud fader',
         'Emoji sticker', 'Picture sticker',
-        'Cork when muted', 'Mitten when muted', 'Pillow when muted',
+        'Your own picture when muted', 'Mitten when muted', 'Pillow when muted',
         'Woolly hat when muted', 'Pacifier when muted', 'Teddy when muted',
         'Rubber duck when muted',
       };
@@ -535,7 +535,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 2900));
       expect(preview(tester).camera.isMuted, isTrue);
       // Another one starts the three seconds again.
-      await pick(tester, 'Cork when muted');
+      await pick(tester, 'Pillow when muted');
       await tester.pump(const Duration(milliseconds: 2900));
       expect(preview(tester).camera.isMuted, isTrue);
       await tester.pump(const Duration(milliseconds: 200));
@@ -548,7 +548,7 @@ void main() {
       await show(tester);
       preview(tester).actions.onToggleMute();
       await tester.pump();
-      await pick(tester, 'Cork when muted');
+      await pick(tester, 'Pillow when muted');
       await tester.pump(const Duration(seconds: 4));
       expect(preview(tester).camera.isMuted, isTrue);
     });
@@ -556,7 +556,7 @@ void main() {
     testWidgets('unmuting ends the muffler early', (tester) async {
       open();
       await show(tester);
-      await pick(tester, 'Cork when muted');
+      await pick(tester, 'Pillow when muted');
       preview(tester).actions.onToggleMute();
       await tester.pump();
       expect(preview(tester).camera.isMuted, isFalse);
@@ -570,7 +570,7 @@ void main() {
       expect(preview(tester).camera.isMuted, isTrue);
       await pick(tester, 'Sky plastic');
       expect(preview(tester).camera.isMuted, isFalse);
-      await pick(tester, 'Cork when muted');
+      await pick(tester, 'Pillow when muted');
       await pick(tester, 'Grid speaker');
       expect(preview(tester).camera.isMuted, isFalse);
     });

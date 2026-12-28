@@ -2,26 +2,36 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
+import '../helpers/cover_picture.dart';
 import '../helpers/sticker_picture.dart';
 
-/// The picture on a sticker, round, [size] across.
+/// A picture of one's own, [size] across: round as on a sticker, or as it lies
+/// on a muted speaker.
 class StickerPictureView extends StatefulWidget {
-  const StickerPictureView(this.data, {super.key, required this.size});
+  const StickerPictureView(this.data, {super.key, required this.size})
+      : isCover = false;
+
+  const StickerPictureView.cover(this.data, {super.key, required this.size})
+      : isCover = true;
 
   final String data;
   final double size;
+  final bool isCover;
 
   @override
   State<StickerPictureView> createState() => _StickerPictureViewState();
 }
 
 class _StickerPictureViewState extends State<StickerPictureView> {
-  late Future<ui.Image?> _picture = openSticker(widget.data);
+  late Future<ui.Image?> _picture = _open();
+
+  Future<ui.Image?> _open() =>
+      widget.isCover ? openCover(widget.data) : openSticker(widget.data);
 
   @override
   void didUpdateWidget(StickerPictureView old) {
     super.didUpdateWidget(old);
-    if (old.data != widget.data) _picture = openSticker(widget.data);
+    if (old.data != widget.data) _picture = _open();
   }
 
   @override
@@ -29,9 +39,10 @@ class _StickerPictureViewState extends State<StickerPictureView> {
         dimension: widget.size,
         child: FutureBuilder(
           future: _picture,
-          builder: (context, opened) => ClipOval(
-            child: RawImage(image: opened.data, fit: BoxFit.cover),
-          ),
+          builder: (context, opened) {
+            final picture = RawImage(image: opened.data, fit: BoxFit.cover);
+            return widget.isCover ? picture : ClipOval(child: picture);
+          },
         ),
       );
 }

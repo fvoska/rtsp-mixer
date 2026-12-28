@@ -179,6 +179,8 @@ Pages around the monitor (settings, help, logs, session details, phones) are bui
 
 A `ToyPlastic` is one of seven named colours or any colour (`ToyPlastic.own`), which is moved away from grey, as grey means lost; `ChannelPalette` works out its edges and inks. A `ChannelDress` has one place for a sticker, an `emoji` or a `picture`; `copyWith` with one clears the other. A picture is a 112 px JPEG as base64 inside the dress (`cutSticker`), so that it travels with copied settings; keep it small, every 480 characters are one more QR code. Open it only through `openSticker`, which refuses files that claim to be huge.
 
+A `cover` is a picture in place of the `muffler`, made in `CoverEditorScreen`: a 224 px JPEG with its transparency packed beside it (`packCover`, `openCover`), as a PNG would be five times as long. QR codes get a smaller one (`BundleCodes.forScreen`) or none; a file has them all. `BackgroundRemover` asks ML Kit through `CutOut.kt` on Android (Play services load the model on first use; the ready-made plugin needs AGP 9) and falls back to `plainBackground`, so it works, less well, on every platform. It must never be needed: rubbing out by hand always works.
+
 Cables to pictures come from `pictureWires`, which routes them clear of every other channel (`picture_wires_test.dart` checks all combinations). A channel draws only its own end; `longCable` is for channels with nothing but the display above them.
 
 ### Order of the rooms

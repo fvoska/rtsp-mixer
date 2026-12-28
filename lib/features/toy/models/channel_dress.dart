@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/painting.dart' show HSVColor;
 import 'package:flutter/widgets.dart' show Color, StringCharacters, immutable;
 
+import '../helpers/cover_picture.dart' show coverIn;
 import '../helpers/sticker_picture.dart';
 
 /// The plastic a channel is moulded from: one of [values], or a colour of
@@ -93,7 +94,7 @@ enum ToySpeaker { dots, slots, sun, grid, rings, swirl, honeycomb, waves }
 enum ToyKnob { block, ball, car, brick, sun, flower, star, cloud }
 
 /// What gets stuffed into the speaker while the channel is muted.
-enum ToyMuffler { sock, cork, mitten, pillow, hat, pacifier, teddy, duck }
+enum ToyMuffler { sock, mitten, pillow, hat, pacifier, teddy, duck }
 
 final _pictures = RegExp(
     // The lint does not know the Unicode properties; Dart does.
@@ -136,6 +137,9 @@ class ChannelDress {
   final String? emoji;
   final String? picture;
 
+  /// A picture of one's own in place of [muffler]; see [packCover].
+  final String? cover;
+
   const ChannelDress({
     this.plastic = ToyPlastic.tomato,
     this.speaker = ToySpeaker.dots,
@@ -143,6 +147,7 @@ class ChannelDress {
     this.muffler = ToyMuffler.sock,
     this.emoji,
     this.picture,
+    this.cover,
   });
 
   /// Neighbours get plastics that are easy to tell apart, in the order rooms
@@ -169,6 +174,7 @@ class ChannelDress {
     ToyMuffler? muffler,
     String? emoji,
     String? picture,
+    String? cover,
     bool noSticker = false,
   }) =>
       ChannelDress(
@@ -181,6 +187,7 @@ class ChannelDress {
         picture: picture ??
             (noSticker || emoji != null ? null : this.picture),
         muffler: muffler ?? this.muffler,
+        cover: cover ?? (muffler == null ? this.cover : null),
       );
 
   Map<String, dynamic> toJson() => {
@@ -190,6 +197,7 @@ class ChannelDress {
         'muffler': muffler.name,
         'emoji': ?emoji,
         'picture': ?picture,
+        'cover': ?cover,
       };
 
   /// Tolerant: an unknown part keeps its default, the rest still applies.
@@ -213,6 +221,7 @@ class ChannelDress {
           ? null
           : emojiIn(raw['emoji']) ?? _formerStickers[raw['sticker']],
       picture: picture,
+      cover: coverIn(raw['cover']),
     );
   }
 
@@ -224,9 +233,10 @@ class ChannelDress {
       knob == other.knob &&
       muffler == other.muffler &&
       emoji == other.emoji &&
-      picture == other.picture;
+      picture == other.picture &&
+      cover == other.cover;
 
   @override
   int get hashCode => 
-      Object.hash(plastic, speaker, knob, muffler, emoji, picture);
+      Object.hash(plastic, speaker, knob, muffler, emoji, picture, cover);
 }

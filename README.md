@@ -56,15 +56,16 @@ Your ears, your mix.
 One app, two faces, switchable during setup and in Settings.
 
 - **Playful** — the live monitor is a toy mixing desk with a plastic channel for every room. A muted room has something stuffed into its speaker and tape across it, a lost room turns grey with its cable hanging loose.
-- **Dress up each room** — any colour, eight speakers, eight faders, eight things to stuff into the speaker when it is muted, and a sticker: any emoji, or a photo you crop yourself. Only grey is not on offer: it always means that a room is lost.
+- **Dress up each room** — any colour, eight speakers, eight faders, and a sticker: any emoji, or a photo you crop yourself. Only grey is not on offer: it always means that a room is lost.
+- **Stuff something into a muted speaker** — a sock, a teddy, a rubber duck, or your own picture: as it is, see-through parts included, or with its background removed. Rub out and paint back by hand until it fits. Pictures never leave the phone; Android fetches Google's model for finding the background the first time.
 - **Plain** — the same controls and layouts as charts and faders, and nothing that moves by itself.
 - **Any number of rooms** — one room fills the screen, more share it.
 - **Phone, tablet and desktop** — the desk uses the space it gets.
 - **App icon and splash follow the look** (Android, can be turned off).
 
-| Dress up a room | In any colour |
-| :---: | :---: |
-| <img src="docs/screenshots/playful-dress-up.png" width="250" alt="Dressing up the Nursery: plastic, speaker, fader, sticker, and what goes into the speaker when it is muted"> | <img src="docs/screenshots/playful-colour.png" width="250" alt="The colour picker over the Big kid room, which is now mint with a honeycomb speaker and a fox sticker"> |
+| Dress up a room | In any colour | Your own picture when muted |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/playful-dress-up.png" width="250" alt="Dressing up the Nursery: plastic, speaker, fader, sticker, and what goes into the speaker when it is muted"> | <img src="docs/screenshots/playful-colour.png" width="250" alt="The colour picker over the Big kid room, which is now mint with a honeycomb speaker and a fox sticker"> | <img src="docs/screenshots/playful-cover.png" width="250" alt="The editor: a toy fox without its background lies on the muted speaker, with tools to move it, rub out and bring back"> |
 
 <img src="docs/screenshots/playful-tablet.png" width="780" alt="The Playful monitor on a tablet with four rooms side by side, each in its own colours; the Guest room is muted, with a teddy in its speaker">
 

@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/theme/toy_theme.dart';
 import '../../monitoring/helpers/audio_level_meter.dart';
+import '../helpers/cover_picture.dart' show kCoverReach;
 import '../models/channel_dress.dart';
 import '../models/channel_geometry.dart';
 import '../models/channel_mood.dart';
@@ -36,6 +37,8 @@ class ToyChannelPainter extends CustomPainter {
     required this.motion,
     this.covered = false,
     this.picture,
+    this.cover,
+    this.coverFailed = false,
     this.longCable = true,
   }) : super(repaint: motion);
 
@@ -53,6 +56,11 @@ class ToyChannelPainter extends CustomPainter {
 
   /// The sticker, when it is a picture and once it is open.
   final ui.Image? picture;
+
+  /// What is stuffed into the speaker, when that is a picture and once it is
+  /// open. Until then nothing is, unless it [coverFailed].
+  final ui.Image? cover;
+  final bool coverFailed;
 
   /// The menu lies over the readings: what would stick out from under it is
   /// left out.
@@ -199,12 +207,24 @@ class ToyChannelPainter extends CustomPainter {
     if (mood.isHushed) {
       final unit = r / 73, pose = motion.muffler;
       canvas.save();
+      if (cover case final cover?) {
+        canvas.translate(pose.dx * 1.32 * unit, pose.dy * 1.32 * unit);
+        canvas.scale(pose.scaleX, pose.scaleY);
+        canvas.drawImageRect(
+          cover,
+          Offset.zero & Size(cover.width.toDouble(), cover.height.toDouble()),
+          Rect.fromCircle(center: Offset.zero, radius: r * kCoverReach),
+          Paint()..filterQuality = FilterQuality.medium,
+        );
+      }
       canvas.translate(-6 * unit, 4 * unit);
       canvas.scale(1.32 * unit);
       canvas.rotate(-6 * math.pi / 180);
       canvas.translate(pose.dx, pose.dy);
       canvas.scale(pose.scaleX, pose.scaleY);
-      paintShapes(canvas, ToyArt.mufflers[dress.muffler] ?? const []);
+      if (dress.cover == null || coverFailed) {
+        paintShapes(canvas, ToyArt.mufflers[dress.muffler] ?? const []);
+      }
       canvas.restore();
     }
 
@@ -337,6 +357,8 @@ class ToyChannelPainter extends CustomPainter {
       palette != old.palette ||
       dress != old.dress ||
       picture != old.picture ||
+      cover != old.cover ||
+      coverFailed != old.coverFailed ||
       longCable != old.longCable ||
       holes != old.holes ||
       motion != old.motion ||

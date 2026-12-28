@@ -24,6 +24,7 @@ import 'package:rtsp_mixer/features/monitoring/helpers/session_status.dart';
 import 'package:rtsp_mixer/features/toy/models/channel_contract.dart';
 import 'package:rtsp_mixer/features/toy/models/channel_dress.dart';
 import 'package:rtsp_mixer/features/toy/providers/channel_dress_provider.dart';
+import 'package:rtsp_mixer/features/toy/screens/cover_editor_screen.dart';
 import 'package:rtsp_mixer/features/toy/screens/dress_up_screen.dart';
 import 'package:rtsp_mixer/features/toy/widgets/dress_option.dart';
 import 'package:rtsp_mixer/features/toy/widgets/toy_monitor.dart';
@@ -244,6 +245,52 @@ class _NightView extends CustomPainter {
   bool shouldRepaint(_NightView old) => room != old.room;
 }
 
+/// A toy fox in front of a wall, for the editor: drawn like the rest.
+Future<ui.Image> _toyFox() async {
+  final recorder = ui.PictureRecorder();
+  final canvas = Canvas(recorder)
+    ..drawRect(const Rect.fromLTWH(0, 0, 800, 640),
+        Paint()..color = const Color(0xFFC9D8DC));
+  final paint = Paint()..isAntiAlias = true;
+  void shape(List<Offset> points, int color, {double round = 0}) {
+    final path = Path()..addPolygon(points, true);
+    paint
+      ..color = Color(color)
+      ..style = PaintingStyle.fill;
+    canvas.drawPath(path, paint);
+    paint
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = round
+      ..strokeJoin = StrokeJoin.round;
+    if (round > 0) canvas.drawPath(path, paint);
+    paint.style = PaintingStyle.fill;
+  }
+
+  void dot(double x, double y, double r, int color) =>
+      canvas.drawCircle(Offset(x, y), r, paint..color = Color(color));
+  for (final side in const [-1, 1]) {
+    double x(double from) => 400 + side * from;
+    shape([Offset(x(190), 90), Offset(x(60), 190), Offset(x(200), 290)],
+        0xFFD9692B, round: 40);
+    shape([Offset(x(170), 130), Offset(x(100), 195), Offset(x(172), 250)],
+        0xFF3B2A26, round: 16);
+  }
+  shape(const [
+    Offset(200, 260), Offset(600, 260), Offset(560, 420), //
+    Offset(400, 540), Offset(240, 420),
+  ], 0xFFD9692B, round: 60);
+  for (final side in const [-1, 1]) {
+    double x(double from) => 400 + side * from;
+    shape([Offset(x(200), 350), Offset(x(60), 400), Offset(x(6), 530),
+      Offset(x(150), 440)], 0xFFF7EBDD, round: 24);
+    dot(x(96), 330, 22, 0xFF1F1715);
+    dot(x(90), 322, 7, 0xFFFFFFFF);
+  }
+  dot(400, 520, 30, 0xFF1F1715);
+  final drawing = recorder.endRecording();
+  return drawing.toImage(800, 640);
+}
+
 /// The live monitor with pictures. No video in here, so the desk gets drawn
 /// ones instead.
 Widget _withPictures(List<CameraAudioState> rooms, Set<String> pictures) =>
@@ -374,6 +421,20 @@ void main() {
     await settle(tester);
     await tester.tap(find.byWidgetPredicate((w) =>
         w is DressOption && w.label.startsWith('Your own colour')));
+  });
+  shot('playful-cover', then: (tester, app) async {
+    late ui.Image picture;
+    await tester.runAsync(() async => picture = await _toyFox());
+    tester.state<NavigatorState>(find.byType(Navigator).first).push(
+        CoverEditorScreen.route(picture,
+            const ChannelDress(plastic: ToyPlastic.grape, speaker: ToySpeaker.sun)));
+    await settle(tester);
+    await tester.tap(find.text('No background'));
+    for (var i = 0; i < 12; i++) {
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 60)));
+      await tester.pump(const Duration(milliseconds: 100));
+    }
   });
   shot('playful-copy', then: (tester, app) async => app.router.go('/copy'));
 

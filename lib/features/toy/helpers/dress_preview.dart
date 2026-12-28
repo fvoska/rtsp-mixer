@@ -66,7 +66,7 @@ int dressDifference(ChannelDress a, ChannelDress b) => [
       a.speaker != b.speaker,
       a.knob != b.knob,
       (a.emoji, a.picture) != (b.emoji, b.picture),
-      a.muffler != b.muffler,
+      (a.muffler, a.cover) != (b.muffler, b.cover),
     ].where((differs) => differs).length;
 
 /// A dress that differs from [current] in at least three parts and is not
@@ -90,16 +90,17 @@ ChannelDress surpriseDress({
   // Only the current plastic is left to this room: keep it.
   final keepPlastic = free.isEmpty && !taken.contains(current.plastic);
   final stickers = [for (final (_, emoji) in kSomeEmojis) emoji];
-  // A photo was made for this room. Chance does not take it away.
-  final own = current.picture != null;
+  // A picture was made for this room. Chance does not take it away.
+  final own = current.picture != null, ownCover = current.cover != null;
 
   final parts = <ChannelDress Function(ChannelDress)>[
     (d) => d.copyWith(speaker: other(ToySpeaker.values, {current.speaker})),
     (d) => d.copyWith(knob: other(ToyKnob.values, {current.knob})),
     if (!own) (d) => d.copyWith(emoji: other(stickers, {current.emoji})),
-    (d) => d.copyWith(muffler: other(ToyMuffler.values, {current.muffler})),
+    if (!ownCover)
+      (d) => d.copyWith(muffler: other(ToyMuffler.values, {current.muffler})),
   ]..shuffle(random);
-  final least = keepPlastic ? 3 : 2;
+  final least = min(parts.length, keepPlastic ? 3 : 2);
   final count = least + random.nextInt(parts.length - least + 1);
 
   var dress = keepPlastic
@@ -116,8 +117,8 @@ ChannelDress surpriseDress({
   if (dress == previous) {
     dress = own
         ? dress.copyWith(
-            muffler:
-                other(ToyMuffler.values, {current.muffler, dress.muffler}))
+            speaker:
+                other(ToySpeaker.values, {current.speaker, dress.speaker}))
         : dress.copyWith(
             emoji: other(stickers, {current.emoji, dress.emoji}));
   }

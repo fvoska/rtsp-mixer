@@ -21,6 +21,7 @@ import '../widgets/dress_option.dart';
 import '../widgets/color_sheet.dart';
 import '../widgets/emoji_sheet.dart';
 import '../widgets/sticker_picture_view.dart';
+import 'cover_editor_screen.dart';
 import 'sticker_crop_screen.dart';
 import '../widgets/toy_channel.dart';
 import '../widgets/toy_key.dart';
@@ -108,7 +109,12 @@ class _DressUpScreenState extends ConsumerState<DressUpScreen> {
     }
   }
 
-  Future<void> _pickPicture() async {
+  /// A picture from this device through [editor], which gives back what the
+  /// dress keeps.
+  Future<void> _fromPicture(
+    Route<String> Function(ui.Image picture) editor,
+    void Function(String made) wear,
+  ) async {
     void refuse() => ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('That picture could not be opened.')));
     ui.Image? picture;
@@ -118,13 +124,10 @@ class _DressUpScreenState extends ConsumerState<DressUpScreen> {
       picture = await openPicture(bytes);
       if (!mounted) return;
       if (picture == null) return refuse();
-      final sticker =
-          await Navigator.of(context).push(StickerCropScreen.route(picture));
-      if (sticker != null && mounted) {
-        _pickAwake((d) => d.copyWith(picture: sticker));
-      }
+      final made = await Navigator.of(context).push(editor(picture));
+      if (made != null && mounted) wear(made);
     } catch (e) {
-      appLog('LOOK', 'Could not take a picture as sticker: $e');
+      appLog('LOOK', 'Could not take a picture: $e');
       if (mounted) refuse();
     } finally {
       // Not while the page that shows it is still sliding away.
@@ -133,8 +136,19 @@ class _DressUpScreenState extends ConsumerState<DressUpScreen> {
     }
   }
 
-  void _pickMuffler(ToyMuffler muffler) {
-    _pick((d) => d.copyWith(muffler: muffler));
+  Future<void> _pickPicture() => _fromPicture(
+        StickerCropScreen.route,
+        (made) => _pickAwake((d) => d.copyWith(picture: made)),
+      );
+
+  Future<void> _pickCover(ChannelDress worn) => _fromPicture(
+        (picture) => CoverEditorScreen.route(picture, worn),
+        (made) => _pickMuffled((d) => d.copyWith(cover: made)),
+      );
+
+  /// Mutes the preview for a moment, to show what is in the speaker then.
+  void _pickMuffled(ChannelDress Function(ChannelDress) change) {
+    _pick(change);
     _mufflerTimer?.cancel();
     setState(() {
       _mufflerTimer = Timer(_mufflerShown, () {
@@ -478,10 +492,11 @@ class _DressUpScreenState extends ConsumerState<DressUpScreen> {
     DressOptionGroup group<T extends Enum>(
       String title,
       List<T> values, {
-      required T worn,
+      required T? worn,
       required String Function(T) label,
       required void Function(T) onPick,
       DressGlyph Function(T)? glyph,
+      List<Widget> more = const [],
     }) =>
         DressOptionGroup(
           title: title,
@@ -495,6 +510,7 @@ class _DressUpScreenState extends ConsumerState<DressUpScreen> {
                 glyph: glyph?.call(value),
                 onTap: () => onPick(value),
               ),
+            ...more,
           ],
         );
 
@@ -584,14 +600,26 @@ class _DressUpScreenState extends ConsumerState<DressUpScreen> {
       group(
         'When muted',
         ToyMuffler.values,
-        worn: dress.muffler,
+        worn: dress.cover == null ? dress.muffler : null,
         label: (v) => switch (v) {
           ToyMuffler.hat => 'Woolly hat when muted',
           ToyMuffler.duck => 'Rubber duck when muted',
           _ => '${_word(v)} when muted',
         },
         glyph: mufflerGlyph,
-        onPick: _pickMuffler,
+        onPick: (v) => _pickMuffled((d) => d.copyWith(muffler: v)),
+        more: [
+          DressOption(
+            label: 'Your own picture when muted',
+            selected: dress.cover != null,
+            pitch: pitch,
+            onTap: () => _pickCover(dress),
+            child: dress.cover == null
+                ? const Icon(Icons.add_photo_alternate_outlined,
+                    size: 26, color: ToyColors.black)
+                : StickerPictureView.cover(dress.cover!, size: 38),
+          ),
+        ],
       ),
     ];
   }

@@ -32,6 +32,9 @@ class _CopySettingsScreenState extends ConsumerState<CopySettingsScreen> {
   /// The codes on screen; none until someone asks for them.
   List<String> _codes = const [];
   int _shown = 0;
+
+  /// Pictures that would take too many codes.
+  bool _leftOut = false;
   Timer? _timer;
 
   @override
@@ -52,8 +55,10 @@ class _CopySettingsScreenState extends ConsumerState<CopySettingsScreen> {
           .collect(withCameras: _withCameras);
       if (!mounted) return;
       _timer?.cancel();
+      final made = BundleCodes.forScreen(bundle);
       setState(() {
-        _codes = BundleCodes.encode(bundle);
+        _codes = made.codes;
+        _leftOut = made.leftOut;
         _shown = 0;
       });
       if (_codes.length > 1) {
@@ -223,6 +228,11 @@ class _CopySettingsScreenState extends ConsumerState<CopySettingsScreen> {
               size: (box.maxWidth - 32).clamp(120.0, 340.0),
             ),
           ),
+          if (_leftOut)
+            const LookText(
+              'Your own pictures are too much for the codes and stay behind. '
+              'A file has them all.',
+            ),
           Text(
             several
                 ? 'Code ${_shown + 1} of ${_codes.length}. They change by '

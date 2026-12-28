@@ -1,14 +1,15 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
-import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 
+import '../../../core/helpers/inflate.dart';
 import '../../../core/providers/settings_provider.dart';
 import '../../cameras/models/protect_camera.dart';
 import '../../monitoring/models/video_view.dart';
+import '../../toy/helpers/cover_picture.dart' show smallerCover;
 import '../../toy/models/channel_dress.dart';
 
 /// How to reach the cameras. Everything in here is secret: whoever has it can
@@ -119,7 +120,7 @@ class SettingsBundle {
   static const _version = 1;
 
   /// Far more than any real one, and little enough to never hurt.
-  static const maxBytes = 256 * 1024;
+  static const maxBytes = 1024 * 1024;
 
   Map<String, dynamic> toJson() => {
         'app': 'roomtone',
@@ -132,6 +133,15 @@ class SettingsBundle {
         if (selected.isNotEmpty) 'selected': [...selected],
         'access': ?access?.toJson(),
       };
+
+  SettingsBundle _dressed(ChannelDress Function(ChannelDress) change) =>
+      SettingsBundle(
+        settings: settings,
+        dresses: {for (final e in dresses.entries) e.key: change(e.value)},
+        views: views,
+        selected: selected,
+        access: access,
+      );
 
   /// For a file, readable by people.
   Uint8List toFile() => utf8.encode(
@@ -182,6 +192,33 @@ abstract final class BundleCodes {
   /// Characters of data in one code: still easy to scan from screen to screen.
   static const _perCode = 480;
   static const _maxCodes = 60;
+
+  /// More than this takes too long to hold a phone still.
+  static const _patience = 40;
+
+  /// The codes for [bundle], and whether pictures had to stay behind because
+  /// there would be too many. Covers go in a smaller size.
+  static ({List<String> codes, bool leftOut}) forScreen(SettingsBundle bundle) {
+    final small = {
+      for (final d in bundle.dresses.values)
+        ?d.cover: smallerCover(d.cover ?? ''),
+    };
+    var codes = encode(bundle._dressed((d) => d.cover == null
+        ? d
+        : small[d.cover] == null
+            ? d.copyWith(muffler: d.muffler)
+            : d.copyWith(cover: small[d.cover])));
+    if (codes.length <= _patience) {
+      return (codes: codes, leftOut: small.values.contains(null));
+    }
+    codes = encode(bundle._dressed((d) => d.copyWith(muffler: d.muffler)));
+    if (codes.length > _patience) {
+      codes = encode(bundle._dressed((d) => d.picture == null
+          ? d.copyWith(muffler: d.muffler)
+          : d.copyWith(muffler: d.muffler, noSticker: true)));
+    }
+    return (codes: codes, leftOut: true);
+  }
 
   static List<String> encode(SettingsBundle bundle) {
     final data = base64Url
@@ -261,33 +298,10 @@ class BundleCollector {
       final sum = sha256.convert(utf8.encode(data)).toString();
       if (!sum.startsWith(id)) return null;
       final packed = base64Url.decode(base64Url.normalize(data));
-      // Stops as soon as it is too much: a small code can unpack to gigabytes.
-      final out = BytesBuilder(copy: false);
-      final sink = ZLibDecoder().startChunkedConversion(_Limited(out));
-      for (var i = 0; i < packed.length; i += 256) {
-        sink.add(packed.sublist(i, math.min(packed.length, i + 256)));
-      }
-      sink.close();
-      return SettingsBundle.tryParse(out.takeBytes());
+      return SettingsBundle.tryParse(
+          inflate(packed, most: SettingsBundle.maxBytes));
     } catch (_) {
       return null;
     }
   }
-}
-
-class _Limited implements Sink<List<int>> {
-  _Limited(this.out);
-
-  final BytesBuilder out;
-
-  @override
-  void add(List<int> data) {
-    if (out.length + data.length > SettingsBundle.maxBytes) {
-      throw const FormatException('too large');
-    }
-    out.add(data);
-  }
-
-  @override
-  void close() {}
 }
