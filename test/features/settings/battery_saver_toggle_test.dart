@@ -61,6 +61,10 @@ void main() {
   });
 
   testWidgets('sits above the audio buffer section', (tester) async {
+    // Tall enough for the lazy list to build both rows.
+    tester.view.physicalSize = const Size(800, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await pumpSettings(tester);
     final toggle = tester.getTopLeft(batterySaverSwitch());
     final audioBuffer = tester.getTopLeft(find.text('Audio buffer'));

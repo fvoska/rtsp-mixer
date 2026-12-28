@@ -149,6 +149,15 @@ flutter:
           weight: 400
         - asset: assets/fonts/RobotoMono-Medium.ttf
           weight: 500
+    # The Playful look: labels, buttons and headings of the toy mixer.
+    - family: M PLUS Rounded 1c
+      fonts:
+        - asset: assets/fonts/MPLUSRounded1c-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/MPLUSRounded1c-ExtraBold.ttf
+          weight: 800
+        - asset: assets/fonts/MPLUSRounded1c-Black.ttf
+          weight: 900
 
   # To add assets to your application, add an assets section, like this:
   # assets:

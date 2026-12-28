@@ -6,10 +6,12 @@ import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/logging/app_logger.dart';
+import 'core/look/app_look.dart';
 import 'core/providers/settings_provider.dart';
 import 'core/router/app_router.dart';
 import 'core/services/foreground_service.dart';
 import 'core/theme/app_theme.dart';
+import 'core/theme/toy_theme.dart';
 import 'features/desktop_control/control_protocol.dart';
 import 'features/desktop_control/control_server.dart';
 import 'features/desktop_control/monitoring_control_target.dart';
@@ -133,13 +135,16 @@ class _AppState extends ConsumerState<App> {
   Widget build(BuildContext context) {
     final router = ref.watch(appRouterProvider);
     final settings = ref.watch(settingsProvider);
+    final isToy = settings.look == AppLook.toy;
     final Widget app = MaterialApp.router(
       title: 'Roomtone',
-      theme: AppTheme.light,
+      theme: isToy ? ToyTheme.day : AppTheme.light,
       // The OLED variant is chosen here, not via themeMode, so it applies to
       // OS-resolved dark (ThemeMode.system) exactly as it does to the
       // explicitly-chosen Dark setting.
-      darkTheme: AppTheme.darkFor(oled: settings.oledDark),
+      darkTheme: isToy
+          ? ToyTheme.darkFor(oled: settings.oledDark)
+          : AppTheme.darkFor(oled: settings.oledDark),
       themeMode: settings.themeMode,
       routerConfig: router,
       debugShowCheckedModeBanner: false,

@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../features/auth/providers/auth_provider.dart';
 import '../../features/cameras/models/camera_sort.dart';
 import '../logging/app_logger.dart';
+import '../look/app_look.dart';
 
 /// Persisted as a stable string rather than the enum index: reordering
 /// [ThemeMode] in a future SDK must never silently flip a user's theme.
@@ -139,6 +140,10 @@ class AppSettings {
   /// metadata work that feeds the on-screen meter and debug panel is cut.
   final bool batterySaverMode;
 
+  /// Playful (toy mixing desk) or Plain. Picks the theme and the widgets of
+  /// the live monitor; never anything about the streams.
+  final AppLook look;
+
   /// Order of the camera selection list.
   final CameraSort cameraSort;
 
@@ -158,6 +163,7 @@ class AppSettings {
     this.themeMode = ThemeMode.system,
     this.oledDark = false,
     this.batterySaverMode = false,
+    this.look = AppLook.toy,
     this.cameraSort = CameraSort.custom,
     this.cameraSortDays = kDefaultCameraSortDays,
     this.cameraOrder = const [],
@@ -172,6 +178,7 @@ class AppSettings {
     ThemeMode? themeMode,
     bool? oledDark,
     bool? batterySaverMode,
+    AppLook? look,
     CameraSort? cameraSort,
     int? cameraSortDays,
     List<String>? cameraOrder,
@@ -186,6 +193,7 @@ class AppSettings {
         themeMode: themeMode ?? this.themeMode,
         oledDark: oledDark ?? this.oledDark,
         batterySaverMode: batterySaverMode ?? this.batterySaverMode,
+        look: look ?? this.look,
         cameraSort: cameraSort ?? this.cameraSort,
         cameraSortDays: cameraSortDays ?? this.cameraSortDays,
         cameraOrder: cameraOrder ?? this.cameraOrder,
@@ -203,6 +211,7 @@ class AppSettings {
           themeMode == other.themeMode &&
           oledDark == other.oledDark &&
           batterySaverMode == other.batterySaverMode &&
+          look == other.look &&
           cameraSort == other.cameraSort &&
           cameraSortDays == other.cameraSortDays &&
           listEquals(cameraOrder, other.cameraOrder);
@@ -217,6 +226,7 @@ class AppSettings {
         themeMode,
         oledDark,
         batterySaverMode,
+        look,
         cameraSort,
         cameraSortDays,
         Object.hashAll(cameraOrder),
@@ -231,6 +241,7 @@ class AppSettings {
         'themeMode': _themeModeToName(themeMode),
         'oledDark': oledDark,
         'batterySaverMode': batterySaverMode,
+        'look': appLookToName(look),
         'cameraSort': cameraSortToName(cameraSort),
         'cameraSortDays': cameraSortDays,
         'cameraOrder': cameraOrder,
@@ -255,6 +266,7 @@ class AppSettings {
         // that — so one wrong-typed field would silently reset every setting.
         oledDark: _boolOrFalse(json['oledDark']),
         batterySaverMode: _boolOrFalse(json['batterySaverMode']),
+        look: appLookFromName(json['look']),
         cameraSort: cameraSortFromName(json['cameraSort']),
         cameraSortDays: _clampedDouble(
           json['cameraSortDays'],
@@ -339,6 +351,12 @@ class SettingsNotifier extends Notifier<AppSettings> {
   void setLevelThreshold(double value) {
     state = state.copyWith(levelThreshold: value);
     appLog('SETTINGS', 'Level threshold: $value');
+    _save();
+  }
+
+  void setLook(AppLook value) {
+    state = state.copyWith(look: value);
+    appLog('SETTINGS', 'Look: ${appLookToName(value)}');
     _save();
   }
 

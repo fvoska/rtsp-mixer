@@ -10,6 +10,7 @@ import '../../cameras/models/protect_camera.dart';
 import '../../cameras/providers/camera_provider.dart';
 import '../../monitoring/providers/audio_player_provider.dart';
 import '../../peer/providers/peer_host_provider.dart';
+import '../widgets/look_picker.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -49,6 +50,15 @@ class SettingsScreen extends ConsumerWidget {
                 color: theme.colorScheme.primary,
               ),
             ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              Spacing.md,
+              Spacing.sm,
+              Spacing.md,
+              Spacing.sm,
+            ),
+            child: LookPicker(look: settings.look, onPick: notifier.setLook),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(
