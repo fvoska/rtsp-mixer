@@ -29,6 +29,18 @@ No camera at all? Two phones are enough.
 - **Host battery on the monitor** — the phone in the nursery reports its battery level and whether it is plugged in; the monitoring phone shows it with that room and warns before you fall asleep if the host is running down unplugged.
 - Everything stays on your LAN; nothing is relayed through the cloud.
 
+## Setting up
+
+From the first start to hearing every room in a few minutes.
+
+- **Six steps on Android** — pick a look, say where the sound comes from, connect, choose rooms, allow what Android needs, and end with a **sound check**, so you hear every room before you rely on it. You can run it again from Settings.
+- **Someone at home already uses Roomtone?** Copy their settings instead: scan a QR code from their phone, or open a file. The look, the order and dress of the rooms come along, and the cameras too if they choose. You see what is in it before anything changes. With the cameras in it, the code or file holds the API key and camera passwords unencrypted, so whoever has it can listen in.
+- **Updating keeps everything** — cameras, sign-in and settings stay. Coming from a version without looks, you are asked once which one you want, and never while a session is picking up again.
+
+| Pick a look | Choose your rooms | Copy settings |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/setup-look.png" width="250" alt="The first page of the setup: a card for the Playful look above a card for the Plain look"> | <img src="docs/screenshots/playful-rooms.png" width="250" alt="The list of rooms: Nursery and Big kid room are on, the Guest room is off and pale, and the Front door says that RTSP is off for this camera"> | <img src="docs/screenshots/playful-copy.png" width="250" alt="Copy settings: show a QR code or save a file on this phone, scan a code or open a file from the other"> |
+
 ## Listening & mixing
 
 Your ears, your mix.
@@ -37,29 +49,38 @@ Your ears, your mix.
 - **Per-camera volume and mute** — turn one room down, silence another, all live.
 - More than two cameras allowed (with a gentle performance warning when you go higher).
 - **Quick-add** a camera to a session that's already running, without interrupting the streams you're already listening to.
+- **Your order on the monitor** — hold a room and drag it to another place, or use **Reorder** in its menu. It is the same order as "Your order" in the camera list.
 
 ## Two looks
 
 One app, two faces, switchable during setup and in Settings.
 
-- **Playful** — the live monitor is a toy mixing desk. Every room is a plastic channel you can dress up: colour, cap, speaker, stickers. Muted rooms are taped over, lost rooms turn grey with a loose cable.
+- **Playful** — the live monitor is a toy mixing desk with a plastic channel for every room. A muted room has something stuffed into its speaker and tape across it, a lost room turns grey with its cable hanging loose.
+- **Dress up each room** — any colour, eight speakers, eight faders, eight things to stuff into the speaker when it is muted, and a sticker: any emoji, or a photo you crop yourself. Only grey is not on offer: it always means that a room is lost.
 - **Plain** — the same controls and layouts as charts and faders, and nothing that moves by itself.
-- **Any number of rooms** — one room fills the screen, more share it, and several video previews can be on at once.
+- **Any number of rooms** — one room fills the screen, more share it.
 - **Phone, tablet and desktop** — the desk uses the space it gets.
 - **App icon and splash follow the look** (Android, can be turned off).
 
-| Dress up a room | Sessions, Playful | Sessions, Plain |
-| :---: | :---: | :---: |
-| <img src="docs/screenshots/playful-dress-up.png" width="250" alt="Choosing plastic, speaker, fader, sticker and what is stuffed into the speaker when the Nursery is muted"> | <img src="docs/screenshots/playful-sessions.png" width="250" alt="Sessions as cassettes; under the latest one the tape of each room, spliced where the Nursery dropped for 40 seconds"> | <img src="docs/screenshots/plain-sessions.png" width="250" alt="The same sessions as a list, the latest as a timeline per room"> |
+| Dress up a room | In any colour |
+| :---: | :---: |
+| <img src="docs/screenshots/playful-dress-up.png" width="250" alt="Dressing up the Nursery: plastic, speaker, fader, sticker, and what goes into the speaker when it is muted"> | <img src="docs/screenshots/playful-colour.png" width="250" alt="The colour picker over the Big kid room, which is now mint with a honeycomb speaker and a fox sticker"> |
 
-<img src="docs/screenshots/playful-tablet.png" width="780" alt="The Playful monitor on a tablet with three rooms side by side">
+<img src="docs/screenshots/playful-tablet.png" width="780" alt="The Playful monitor on a tablet with four rooms side by side, each in its own colours; the Guest room is muted, with a teddy in its speaker">
 
 ## Audio-first by design
 
 - **Headphones or the car switch off? Your choice** — the rooms go on playing from the phone, or go quiet. Monitoring itself never stops because a Bluetooth device left (Android).
 - **Audio-only by default** — video decoding is turned off (`vid=no`) to save CPU and battery, which is what matters for an all-night monitor.
-- Optional **video preview per room**, one tap on the room's camera key, for when you want to peek, several at once if you like. It stays off unless you ask for it, and pauses while the app is in the background.
+- Optional **video preview per room**, one tap on the room's camera key, for when you want to peek. It stays off unless you ask for it, and pauses while the app is in the background.
+- **Several pictures at once** — up to four are always on screen together, and only the channels below them scroll. In Playful a cable leads from a room to its picture.
 - **Zoom and position are remembered per camera** — pinch or double-tap a picture on the monitor or in full screen, and drag to move. The next session opens on the same spot.
+
+<img src="docs/screenshots/playful-pictures.png" width="780" alt="A phone held sideways: the pictures of three rooms side by side, each above its own controls">
+
+<img src="docs/screenshots/playful-picture.png" width="250" alt="One picture above three rooms, with a cable from the Nursery to it">
+
+The scenes in these pictures are drawn.
 
 ## Overnight reliability — never silently dies
 
@@ -75,7 +96,6 @@ The whole point: you fall asleep trusting it's still listening.
 
 - **Foreground service** with a persistent notification so Android won't kill the app while you sleep.
 - **Lock-screen media controls** and a **wakelock** to keep the CPU alive through the night.
-- **Six-step setup** that starts with your look and ends with a sound check, so you hear every room before you rely on it. You can run it again from Settings.
 - Guided **battery-optimization** and **notification permission** prompts to get past OEM power management.
 - **Auto-resume** monitoring after an app or device restart.
 - **Tells you when Android ended the app** — a loud alert instead of a notification that still says "Listening".
@@ -90,6 +110,10 @@ Know it's working — and know why if it isn't.
 - **Active-session mini-bar** that keeps the current session in reach as you move between tabs.
 - **Live log viewer** with filtering and color-coded severity.
 - **Local notifications** when a stream runs into trouble.
+
+| Sessions, Playful | Sessions, Plain |
+| :---: | :---: |
+| <img src="docs/screenshots/playful-sessions.png" width="250" alt="Sessions as cassettes; under the latest one the tape of each room, spliced where the Nursery dropped for 40 seconds"> | <img src="docs/screenshots/plain-sessions.png" width="250" alt="The same sessions as a list, the latest as a timeline per room"> |
 
 ## Audio activity at a glance
 
@@ -108,9 +132,6 @@ See sound without turning the volume up.
 
 ## Persistence & UX
 
-- **Your order on the monitor** — hold a room and drag it to another place, or use **Reorder** in its menu. It is the same order as "Your order" in the camera list.
-- **Dress up each room** — plastic in any colour, speaker, fader and a sticker: any emoji, or a photo you crop yourself.
-- **Copy settings to another phone** — the look, the order and dress of the rooms, and if you like the cameras too, as a QR code from phone to phone or as a file. With the cameras in it, whoever has the code or the file can listen in.
 - **Sort the camera list your way** — drag it into your own order, or sort A to Z, by recently used, or by most used in the last 7 days (3 to 90).
 - **Volume and mute persisted** across restarts.
 - **Cached cameras** for instant startup, refreshed in the background.
