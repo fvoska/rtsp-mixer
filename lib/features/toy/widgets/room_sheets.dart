@@ -8,8 +8,7 @@ import '../../../core/theme/toy_theme.dart';
 import '../../cameras/models/protect_camera.dart';
 import '../../monitoring/models/player_state.dart';
 import '../../monitoring/providers/audio_player_provider.dart';
-import '../../monitoring/widgets/camera_audio_card.dart'
-    show RemoveCameraDialog;
+import '../../monitoring/widgets/remove_camera_dialog.dart';
 import '../../monitoring/widgets/stream_info_panel.dart';
 import '../../peer/helpers/peer_urls.dart';
 import '../models/channel_mood.dart';

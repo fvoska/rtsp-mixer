@@ -4,10 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/logging/app_logger.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../cameras/providers/camera_provider.dart';
+import '../../cameras/providers/camera_state.dart';
 import '../models/channel_dress.dart';
 
-/// The dress of every camera someone has dressed up, by camera id. A camera
-/// that is not in the map wears [ChannelDress.defaultFor] its place in the mix.
+/// The dress of every camera someone has dressed up, by camera id. To show a
+/// camera, use [WornDresses.watchDresses] instead.
 class ChannelDressNotifier extends Notifier<Map<String, ChannelDress>> {
   static const storageKey = 'channel_dress';
 
@@ -65,3 +67,33 @@ final channelDressProvider =
     NotifierProvider<ChannelDressNotifier, Map<String, ChannelDress>>(
   ChannelDressNotifier.new,
 );
+
+/// What every known camera wears, by camera id. A camera nobody has dressed up
+/// gets a plastic by its place among all cameras, not in the session, so it
+/// looks the same in the picker, on the desk and on last night's tapes.
+///
+/// Not a provider of its own: a computed one is refreshed by the first widget
+/// that rebuilds and then marks the others in the middle of that build.
+extension WornDresses on WidgetRef {
+  Map<String, ChannelDress> watchDresses() => _worn(
+        watch(channelDressProvider),
+        watch(cameraNotifierProvider.select(_ids)),
+      );
+
+  Map<String, ChannelDress> readDresses() => _worn(
+        read(channelDressProvider),
+        _ids(read(cameraNotifierProvider)),
+      );
+
+  static String _ids(AsyncValue<CameraState> cameras) =>
+      cameras.value?.cameras.map((c) => c.id).join('\n') ?? '';
+
+  static Map<String, ChannelDress> _worn(
+          Map<String, ChannelDress> chosen, String ids) =>
+      {
+        if (ids.isNotEmpty)
+          for (final (i, id) in ids.split('\n').indexed)
+            id: ChannelDress.defaultFor(i),
+        ...chosen,
+      };
+}

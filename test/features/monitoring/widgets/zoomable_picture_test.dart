@@ -9,9 +9,9 @@ import 'package:rtsp_mixer/core/theme/app_theme.dart';
 import 'package:rtsp_mixer/features/auth/providers/auth_provider.dart';
 import 'package:rtsp_mixer/features/monitoring/models/video_view.dart';
 import 'package:rtsp_mixer/features/monitoring/providers/video_views_provider.dart';
-import 'package:rtsp_mixer/features/monitoring/widgets/zoomable_picture.dart';
 
 import '../../../support/logging.dart';
+import 'zoom_host.dart';
 
 /// The picture sits in a scrolling page, exactly like the live view: that is
 /// what made pinching and panning unreliable.

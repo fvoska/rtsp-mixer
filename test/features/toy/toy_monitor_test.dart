@@ -12,12 +12,14 @@ import 'package:rtsp_mixer/features/auth/providers/auth_provider.dart';
 import 'package:rtsp_mixer/features/cameras/models/protect_camera.dart';
 import 'package:rtsp_mixer/features/cameras/providers/camera_provider.dart';
 import 'package:rtsp_mixer/features/cameras/providers/camera_state.dart';
+import 'package:rtsp_mixer/features/cameras/widgets/picker_button.dart';
 import 'package:rtsp_mixer/features/monitoring/helpers/session_status.dart';
 import 'package:rtsp_mixer/features/monitoring/models/player_state.dart';
 import 'package:rtsp_mixer/features/monitoring/models/session.dart';
 import 'package:rtsp_mixer/features/monitoring/providers/audio_player_provider.dart';
 import 'package:rtsp_mixer/features/monitoring/providers/session_history_provider.dart';
 import 'package:rtsp_mixer/features/monitoring/screens/monitoring_screen.dart';
+import 'package:rtsp_mixer/features/plain/widgets/plain_monitor.dart';
 import 'package:rtsp_mixer/features/toy/models/channel_contract.dart';
 import 'package:rtsp_mixer/features/toy/models/channel_dress.dart';
 import 'package:rtsp_mixer/features/toy/screens/dress_up_screen.dart';
@@ -56,10 +58,6 @@ class _Audio extends AudioPlayerNotifier {
   @override
   Future<void> switchQuality(int cameraIndex, String quality) async =>
       calls.add('quality ${rooms[cameraIndex].cameraId} $quality');
-
-  @override
-  Future<void> setVideoEnabled(bool enabled) async =>
-      calls.add('video ALL $enabled');
 
   @override
   Future<void> setVideoEnabledForCamera(String cameraId, bool enabled) async {
@@ -124,7 +122,12 @@ class _Cameras extends CameraNotifier {
   Future<CameraState> build() async => CameraState(
         cameras: [
           for (var i = 0; i < 8; i++)
-            ProtectCamera(id: 'c$i', name: _names[i], state: 'CONNECTED'),
+            ProtectCamera(
+              id: 'c$i',
+              name: _names[i],
+              state: 'CONNECTED',
+              rtspsStreamUrls: const {'low': 'rtsps://h:7441/x'},
+            ),
         ],
         selectedIds: const {'c0'},
       );
@@ -416,18 +419,18 @@ void main() {
       expect(find.text('Add a room'), findsOneWidget);
     });
 
-    testWidgets('Plain keeps the cards', (tester) async {
+    testWidgets('Plain has a monitor of its own', (tester) async {
       await _pump(tester, _rooms(2),
           settings: const AppSettings(look: AppLook.plain));
       expect(find.byType(ToyMonitor), findsNothing);
-      expect(find.text('Monitoring active'), findsOneWidget);
+      expect(find.byType(PlainMonitor), findsOneWidget);
     });
 
     testWidgets('without a session both looks show the picker',
         (tester) async {
       await _pump(tester, const [], running: false);
       expect(find.byType(ToyMonitor), findsNothing);
-      expect(find.text('Choose cameras to monitor'), findsOneWidget);
+      expect(find.text('Which rooms?'), findsOneWidget);
     });
 
     testWidgets('a channel survives a change of layout', (tester) async {
@@ -699,7 +702,7 @@ void main() {
       session.run(false);
       await _settle(tester);
       audio.calls.clear();
-      await tester.tap(find.text('Start monitoring'));
+      await tester.tap(find.byType(StartButton));
       session.run(true);
       await _settle(tester);
       expect(find.byType(ToyMonitor), findsOneWidget);

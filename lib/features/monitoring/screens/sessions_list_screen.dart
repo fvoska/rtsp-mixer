@@ -101,7 +101,7 @@ abstract class _Pieces {
 
 class _ToyPieces extends _Pieces {
   _ToyPieces(super.context, WidgetRef ref, super.status)
-      : dresses = ref.watch(channelDressProvider);
+      : dresses = ref.watchDresses();
 
   final Map<String, ChannelDress> dresses;
 

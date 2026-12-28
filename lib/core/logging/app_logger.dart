@@ -10,7 +10,7 @@ import 'package:flutter/foundation.dart';
 ///
 /// ## How to read logs
 ///
-/// **In the app:** A log panel is shown at the bottom of the login screen.
+/// **In the app:** The Logs tab, and "Details" on the connect step of the setup.
 ///
 /// **In the terminal:** Logs appear as `flutter:` prefixed lines when running
 /// with `flutter run -d macos`. Look for lines starting with the tag.

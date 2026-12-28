@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/logging/app_logger.dart';
 import '../../../core/providers/settings_provider.dart';
+import '../helpers/session_starter.dart';
 import '../providers/audio_player_provider.dart';
 import 'audio_outputs.dart';
 import 'output_guard.dart';
@@ -199,7 +200,7 @@ class MonitoringAudioHandler extends BaseAudioHandler {
     // this the inline banner / mini-bar stay visible after the media-
     // notification Stop, which made it look like the button did nothing.
     try {
-      await _ref.read(audioPlayerProvider.notifier).stopMonitoringAndCleanup();
+      await _ref.read(sessionStarterProvider).stop();
     } catch (e) {
       appLog('AUDIO_SERVICE', 'Error in stop: $e');
     }

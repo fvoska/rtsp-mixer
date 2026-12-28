@@ -30,6 +30,7 @@ class PlainChannel extends StatefulWidget {
     this.levelThreshold = 0.25,
     this.batterySaver = false,
     this.pictureOn = false,
+    this.besidePicture = false,
   });
 
   final CameraAudioState camera;
@@ -44,11 +45,17 @@ class PlainChannel extends StatefulWidget {
   /// and the menu says "Hide video".
   final bool pictureOn;
 
+  /// A neighbour's picture is on: the same shape as with one's own, so that
+  /// the faders stay level.
+  final bool besidePicture;
+
   @override
   State<PlainChannel> createState() => _PlainChannelState();
 }
 
 class _PlainChannelState extends State<PlainChannel> {
+  bool get _short => widget.pictureOn || widget.besidePicture;
+
   bool _open = false;
 
   /// Levels arrive four times a second, wordings hardly ever: what was fitted
@@ -86,7 +93,7 @@ class _PlainChannelState extends State<PlainChannel> {
     final key = (
       size,
       widget.form,
-      widget.pictureOn,
+      _short,
       name,
       plainSentence(mood),
       plainWords(mood).first,
@@ -96,7 +103,7 @@ class _PlainChannelState extends State<PlainChannel> {
     );
     if (key != _fitKey) {
       _fit = _Fit.of(size, widget.form, name, mood, measure,
-          pictureOn: widget.pictureOn);
+          pictureOn: _short);
       _fitKey = key;
     }
     return _fit;

@@ -1,86 +1,14 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 
-import '../../../core/logging/app_logger.dart';
 import '../../../core/theme/toy_theme.dart';
+import '../../monitoring/helpers/desk_reading.dart';
 import '../../monitoring/helpers/session_status.dart';
-import '../../monitoring/helpers/uptime_format.dart';
 import '../../monitoring/models/player_state.dart';
+import '../../monitoring/widgets/fitted_line.dart';
+import '../../monitoring/widgets/session_uptime.dart';
 import 'toy_key.dart';
 
-/// The room's name as shown everywhere on the desk; never empty.
-String roomName(CameraAudioState camera) {
-  final name = camera.cameraName.trim();
-  return name.isEmpty ? 'Camera' : name;
-}
-
-/// What the display in the header says.
-@immutable
-class DeskReading {
-  final String title;
-  final String line;
-
-  /// Something needs attention: the display turns yellow.
-  final bool alert;
-
-  const DeskReading(this.title, this.line, {this.alert = false});
-
-  /// Says "all rooms live" only when every room streams and none is
-  /// suspiciously silent. [uptime] is left out when it is not known.
-  factory DeskReading.of({
-    required List<CameraAudioState> cameras,
-    required SessionStatus status,
-    String? uptime,
-  }) {
-    if (cameras.isEmpty) {
-      return DeskReading(
-        sessionNotificationTitle(
-            status.isHealthy ? SessionStatus.connecting : status),
-        'No room is on yet',
-        alert: true,
-      );
-    }
-    final off = [for (final c in cameras) if (!c.isLive) c];
-    if (off.isNotEmpty || !status.isHealthy) {
-      // The status can be a frame older than the rooms.
-      final now = status.isHealthy ? sessionStatusOf(cameras) : status;
-      return DeskReading(
-        sessionNotificationTitle(now),
-        switch (off.length) {
-          0 => 'Check the rooms',
-          1 => '${roomName(off.single)} is off',
-          final n => '$n rooms are off',
-        },
-        alert: true,
-      );
-    }
-    final silent = [for (final c in cameras) if (c.isSuspiciouslySilent) c];
-    if (silent.isNotEmpty) {
-      return silent.length == 1
-          ? DeskReading(
-              'Check a room', 'No sound from ${roomName(silent.single)}',
-              alert: true)
-          : DeskReading('Check ${silent.length} rooms',
-              'No sound from ${silent.length} rooms',
-              alert: true);
-    }
-    final muted = cameras.where((c) => c.isMuted).length;
-    final rooms = cameras.length == 1
-        ? (muted == 1 ? 'room muted' : 'room live')
-        : muted == cameras.length
-            ? 'all rooms muted'
-            : muted > 0
-                ? '$muted ${muted == 1 ? 'room' : 'rooms'} muted'
-                : 'all rooms live';
-    return DeskReading(
-      sessionNotificationTitle(SessionStatus.playing),
-      uptime == null
-          ? rooms[0].toUpperCase() + rooms.substring(1)
-          : '$uptime, $rooms',
-    );
-  }
-}
+export '../../monitoring/helpers/desk_reading.dart' show DeskReading, roomName;
 
 /// How the header is built for the space there is.
 enum ToyHeaderSize {
@@ -120,7 +48,7 @@ enum ToyHeaderSize {
 }
 
 /// Header of the live desk: the display, the add key and Stop.
-class ToyDisplay extends StatefulWidget {
+class ToyDisplay extends StatelessWidget {
   const ToyDisplay({
     super.key,
     required this.size,
@@ -147,71 +75,24 @@ class ToyDisplay extends StatefulWidget {
   final VoidCallback onStop;
 
   @override
-  State<ToyDisplay> createState() => _ToyDisplayState();
-}
+  Widget build(BuildContext context) => SessionUptime(
+        startedAt: startedAt,
+        builder: (context, uptime) => _build(
+          context,
+          DeskReading.of(cameras: cameras, status: status, uptime: uptime),
+        ),
+      );
 
-class _ToyDisplayState extends State<ToyDisplay> {
-  Timer? _tick;
-
-  @override
-  void initState() {
-    super.initState();
-    _wind();
-  }
-
-  @override
-  void didUpdateWidget(ToyDisplay old) {
-    super.didUpdateWidget(old);
-    if (old.startedAt != widget.startedAt) _wind();
-  }
-
-  @override
-  void dispose() {
-    _tick?.cancel();
-    super.dispose();
-  }
-
-  /// Wakes up when the uptime reads differently: every second in the first
-  /// minute, then once a minute.
-  void _wind() {
-    _tick?.cancel();
-    final started = widget.startedAt;
-    if (started == null) return;
-    final elapsed = DateTime.now().difference(started);
-    final wait = elapsed < const Duration(minutes: 1)
-        ? const Duration(seconds: 1)
-        : Duration(seconds: 60 - elapsed.inSeconds % 60);
-    _tick = Timer(wait, () {
-      if (!mounted) return;
-      try {
-        setState(() {});
-      } catch (e) {
-        appLog('MONITOR', 'Uptime tick skipped: $e');
-      }
-      _wind();
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
+  Widget _build(BuildContext context, DeskReading reading) {
     final toy = context.toy;
-    final size = widget.size;
-    final started = widget.startedAt;
-    final reading = DeskReading.of(
-      cameras: widget.cameras,
-      status: widget.status,
-      uptime: started == null
-          ? null
-          : formatUptime(DateTime.now().difference(started)),
-    );
     final roomy = size == ToyHeaderSize.roomy;
     final gap = roomy ? 10.0 : 8.0;
-    final hide = widget.onHidePictures;
+    final hide = onHidePictures;
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: 1.3,
       child: Padding(
-        padding: EdgeInsets.fromLTRB(widget.sidePadding, size.top,
-            widget.sidePadding, size.height - size.top - size.keys),
+        padding: EdgeInsets.fromLTRB(sidePadding, size.top, sidePadding,
+            size.height - size.top - size.keys),
         child: LayoutBuilder(builder: (context, box) {
           final narrow = box.maxWidth < 340;
           Widget key(double width, Widget key) => Padding(
@@ -246,7 +127,7 @@ class _ToyDisplayState extends State<ToyDisplay> {
                   ToyKey(
                     label: 'Add a room',
                     tooltip: !roomy,
-                    onPressed: widget.onAddRoom,
+                    onPressed: onAddRoom,
                     color: toy.key,
                     edge: toy.keyEdge,
                     ink: toy.keyInk,
@@ -264,7 +145,7 @@ class _ToyDisplayState extends State<ToyDisplay> {
                 roomy ? 120 : (narrow ? 70 : 92),
                 ToyKey.cream(
                   label: 'Stop',
-                  onPressed: widget.onStop,
+                  onPressed: onStop,
                   lip: size.lip,
                   radius: size.radius,
                   child: Row(
@@ -315,12 +196,12 @@ class _Screen extends StatelessWidget {
           color: color,
           fontFeatures: const [FontFeature.tabularFigures()],
         );
-    final title = _FittedLine(
+    final title = FittedLine(
       reading.title,
       style(size.title, FontWeight.w900,
           alert ? ToyColors.black : toy.displayInk),
     );
-    final line = _FittedLine(
+    final line = FittedLine(
       reading.line,
       style(size.line, FontWeight.w800,
           alert ? ToyColors.black : toy.displaySoft),
@@ -361,35 +242,6 @@ class _Screen extends StatelessWidget {
       ),
     );
   }
-}
-
-/// One line that shrinks a little before it is cut off.
-class _FittedLine extends StatelessWidget {
-  const _FittedLine(this.text, this.style, {this.end = false});
-
-  final String text;
-  final TextStyle style;
-  final bool end;
-
-  static const _smallest = 0.8;
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(
-        builder: (context, box) => FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: end ? Alignment.centerRight : Alignment.centerLeft,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: box.maxWidth / _smallest),
-            child: Text(
-              text,
-              maxLines: 1,
-              softWrap: false,
-              overflow: TextOverflow.ellipsis,
-              style: style,
-            ),
-          ),
-        ),
-      );
 }
 
 Paint _stroke(Color color, double width) => Paint()

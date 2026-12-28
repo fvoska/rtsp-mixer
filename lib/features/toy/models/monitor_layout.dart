@@ -53,6 +53,67 @@ class RoomSpot {
   });
 }
 
+/// The space around what stands on the desk.
+@immutable
+class DeskSpacing {
+  /// Nothing around anything: rooms and pictures reach from edge to edge, and
+  /// channels grow into what is left over.
+  final bool isFlush;
+
+  /// Around lying channels.
+  final double lieTop, lieGap, rowGap;
+
+  /// Around standing ones.
+  final double standTop, stripGap, wideStripGap;
+
+  /// Below the last channel.
+  final double bottom, wideBottom;
+
+  /// Between tiles, and between a tile and its own channel.
+  final double tileTop, tileGap, pairGap, stripTileGap;
+
+  /// Between lying channels side by side.
+  final double columnGap;
+
+  const DeskSpacing._({
+    this.isFlush = false,
+    this.lieTop = 0,
+    this.lieGap = 0,
+    this.rowGap = 0,
+    this.standTop = 0,
+    this.stripGap = 0,
+    this.wideStripGap = 0,
+    this.bottom = 0,
+    this.wideBottom = 0,
+    this.tileTop = 0,
+    this.tileGap = 0,
+    this.pairGap = 0,
+    this.stripTileGap = 0,
+    this.columnGap = 0,
+  });
+
+  /// Toys stand apart. A standing one needs 14 for its cable to reach the
+  /// header, and the right one of two lying ones takes its cable through the
+  /// gap between them.
+  static const apart = DeskSpacing._(
+    lieTop: 6,
+    lieGap: 6,
+    rowGap: 8,
+    standTop: 14,
+    stripGap: 10,
+    wideStripGap: 14,
+    bottom: 8,
+    wideBottom: 20,
+    tileTop: 4,
+    tileGap: 6,
+    pairGap: 4,
+    stripTileGap: 12,
+    columnGap: 22,
+  );
+
+  static const flush = DeskSpacing._(isFlush: true);
+}
+
 /// Where everything below the header of the live monitor goes: a wall of
 /// pictures that stays put, and under it the desk with one channel per room,
 /// the only part that may scroll.
@@ -97,8 +158,9 @@ class MonitorLayout {
     required Size size,
     required List<bool> hasCamera,
     required Set<int> pictures,
+    DeskSpacing spacing = DeskSpacing.apart,
   }) =>
-      _Planner(size, hasCamera, pictures).plan();
+      _Planner(size, hasCamera, pictures, spacing).plan();
 
   /// Space left and right of everything, so the header can line up with it.
   static double sidePadding(Size size) =>
@@ -113,7 +175,7 @@ class MonitorLayout {
 }
 
 class _Planner {
-  _Planner(Size size, this.hasCamera, Set<int> pictures)
+  _Planner(Size size, this.hasCamera, Set<int> pictures, this.space)
       : width = size.width.isFinite ? math.max(0, size.width) : 0,
         height = size.height.isFinite ? math.max(0, size.height) : 0,
         shown = [
@@ -124,23 +186,15 @@ class _Planner {
   final double width;
   final double height;
   final List<bool> hasCamera;
+  final DeskSpacing space;
 
   /// Rooms whose picture is shown, in order.
   final List<int> shown;
 
   int get n => hasCamera.length;
-  late final double pad = MonitorLayout.sidePadding(Size(width, height));
+  late final double pad =
+      space.isFlush ? 0 : MonitorLayout.sidePadding(Size(width, height));
   late final double inner = math.max(0, width - 2 * pad);
-
-  // Around lying channels, around standing ones (their cable needs 14 to reach
-  // the header), between tiles, and between a tile and its own channel.
-  static const _lieTop = 6.0, _lieGap = 6.0, _rowGap = 8.0;
-  static const _standTop = 14.0, _bottom = 8.0;
-  static const _tileTop = 4.0, _tileGap = 6.0;
-  static const _pairGap = 4.0;
-
-  /// Between lying channels side by side: the right one's cable goes there.
-  static const _cableGap = 22.0;
 
   static const _minSlimWidth = 250.0;
   static const _minStripWidth = 100.0;
@@ -150,12 +204,35 @@ class _Planner {
   static double _tileWidth(double h) => (h * 16 / 9).floorToDouble();
 
   /// Height of [count] slim rows with the space around them.
-  static double _slimDesk(int count) => count <= 0
+  double _slimDesk(int count) => count <= 0
       ? 0
-      : _lieTop +
+      : space.lieTop +
           count * kSlimChannelHeight +
-          (count - 1) * _lieGap +
-          _bottom;
+          (count - 1) * space.lieGap +
+          space.bottom;
+
+  /// Left edge and width of place [i] of [count] side by side: in the middle
+  /// when they have a width of their own ([centred]), otherwise over all of
+  /// [inner]. Flush ones then meet on whole pixels and leave none over.
+  (double, double) _place(int i, int count, double gap, {double? centred}) {
+    if (centred case final w?) {
+      final left = (width - count * w - (count - 1) * gap) / 2;
+      return (left + i * (w + gap), w);
+    }
+    if (space.isFlush) {
+      final left = (i * width / count).roundToDouble();
+      final right = i == count - 1
+          ? width
+          : ((i + 1) * width / count).roundToDouble();
+      return (left, right - left);
+    }
+    final w = _share(count, gap);
+    return (pad + i * (w + gap), w);
+  }
+
+  /// The width each of [count] gets side by side.
+  double _share(int count, double gap) =>
+      ((inner - gap * (count - 1)) / count).floorToDouble();
 
   TileKind _kindOf(int room) => shown.contains(room)
       ? TileKind.picture
@@ -175,7 +252,7 @@ class _Planner {
     double deskHeight,
     Axis direction,
   ) {
-    final top = wallHeight > 0 ? _tileTop + wallHeight : 0.0;
+    final top = wallHeight > 0 ? space.tileTop + wallHeight : 0.0;
     return MonitorLayout._(
       wall: wall,
       wallHeight: wallHeight,
@@ -197,22 +274,26 @@ class _Planner {
 
     // Three slim rows are worth more than a larger picture; from the fourth
     // the desk scrolls anyway.
-    final wanted = height - _tileTop - math.min(_slimDesk(n), _slimDesk(3));
+    final wanted =
+        height - space.tileTop - math.min(_slimDesk(n), _slimDesk(3));
     if (shown.length == 1) {
       var h = math.min(_tileHeight(inner), wanted.floorToDouble());
       final w = h >= _tileHeight(inner) ? inner : _tileWidth(h);
       if (w > kBigTileWidth) {
-        return _phoneDesk([_tile(shown.first, (width - w) / 2, _tileTop, w, h)],
-            h);
+        return _phoneDesk(
+            [_tile(shown.first, (width - w) / 2, space.tileTop, w, h)], h);
       }
     }
     if (n == 3 && shown.length == 3) {
       final big = _tileHeight(inner);
-      final small = _grid(shown.sublist(1), 2, top: _tileTop + big + _tileGap);
-      final h = big + _tileGap + small.height;
+      final small = _grid(shown.sublist(1), 2,
+          top: space.tileTop + big + space.tileGap);
+      final h = big + space.tileGap + small.height;
       if (h <= wanted) {
-        return _phoneDesk(
-            [_tile(shown.first, pad, _tileTop, inner, big), ...small.tiles], h);
+        return _phoneDesk([
+          _tile(shown.first, pad, space.tileTop, inner, big),
+          ...small.tiles,
+        ], h);
       }
     }
 
@@ -221,15 +302,14 @@ class _Planner {
       final lines = (shown.length / columns).ceil();
       final rooms = [...shown, ..._offers(columns * lines - shown.length)];
       final grid = _grid(rooms, columns);
-      final left = height - _tileTop - grid.height;
+      final left = height - space.tileTop - grid.height;
       // A row and a half still tells that there is more below.
       if (left >= math.min(_slimDesk(n), 168)) {
         return _phoneDesk(grid.tiles, grid.height);
       }
       if (columns < 3) continue;
-      final h = ((height - _tileTop - _slimDesk(1) - (lines - 1) * _tileGap) /
-              lines)
-          .floorToDouble();
+      final room = height - space.tileTop - _slimDesk(1);
+      final h = ((room - (lines - 1) * space.tileGap) / lines).floorToDouble();
       if (h < _minTileHeight) continue;
       final low = _grid(rooms, columns, maxTileHeight: h);
       return _phoneDesk(low.tiles, low.height);
@@ -239,55 +319,57 @@ class _Planner {
 
   /// Two rooms, two pictures: each picture directly above its own slim row.
   MonitorLayout? _phonePairs() {
-    const around = _lieTop + _rowGap + _bottom;
-    const row = _pairGap + kSlimChannelHeight;
+    final around = space.lieTop + space.rowGap + space.bottom;
+    var row = space.pairGap + kSlimChannelHeight;
     final full = _tileHeight(inner);
     final h = math.min(full, ((height - around) / 2 - row).floorToDouble());
     if (h <= 0) return null;
     final w = h >= full ? inner : _tileWidth(h);
     if (w <= kBigTileWidth) return null;
+    if (space.isFlush) row = (height / 2).floorToDouble() - h;
     final rooms = <RoomSpot>[];
-    var y = _lieTop;
+    var y = space.lieTop;
     for (var i = 0; i < 2; i++) {
       rooms.add(RoomSpot(
         room: i,
         form: ChannelForm.slim,
-        rect: Rect.fromLTWH(pad, y + h + _pairGap, inner, kSlimChannelHeight),
+        rect: Rect.fromLTWH(
+            pad, y + h + space.pairGap, inner, row - space.pairGap),
         picture: _tile(i, (width - w) / 2, y, w, h),
       ));
-      y += h + row + _rowGap;
+      y += h + row + space.rowGap;
     }
-    return _desk(const [], 0, rooms, y - _rowGap + _bottom, Axis.vertical);
+    return _desk(
+        const [], 0, rooms, y - space.rowGap + space.bottom, Axis.vertical);
   }
 
   MonitorLayout _phoneDesk(List<PictureSpot> wall, double wallHeight) {
-    final left = height - (wallHeight > 0 ? _tileTop + wallHeight : 0);
-    final standing = left - _standTop - _bottom;
-    const gap = 10.0;
-    final w = ((inner - gap * (n - 1)) / n).floorToDouble();
+    final left = height - (wallHeight > 0 ? space.tileTop + wallHeight : 0);
+    final standing = left - space.standTop - space.bottom;
+    final gap = space.stripGap;
+    final w = _share(n, gap);
     final stands = standing >= kMinStandingHeight &&
         (n == 1 ||
             (n <= 3 &&
                 w >= _minStripWidth &&
                 (wallHeight == 0 || left >= 400)));
     if (stands) {
-      return _desk(
-        wall,
-        wallHeight,
-        [
-          for (var i = 0; i < n; i++)
-            RoomSpot(
-              room: i,
-              form: n == 1 ? ChannelForm.radio : ChannelForm.strip,
-              rect: Rect.fromLTWH(pad + i * (w + gap), _standTop, w, standing),
-            ),
-        ],
-        left,
-        Axis.horizontal,
-      );
+      RoomSpot spot(int i) {
+        final (x, w) = _place(i, n, gap);
+        return RoomSpot(
+          room: i,
+          form: n == 1 ? ChannelForm.radio : ChannelForm.strip,
+          rect: Rect.fromLTWH(x, space.standTop, w, standing),
+        );
+      }
+
+      return _desk(wall, wallHeight, [for (var i = 0; i < n; i++) spot(i)],
+          left, Axis.horizontal);
     }
-    const fourRows =
-        _lieTop + 4 * kRowChannelHeight + 3 * _rowGap + _bottom;
+    final fourRows = space.lieTop +
+        4 * kRowChannelHeight +
+        3 * space.rowGap +
+        space.bottom;
     final tall = n == 4 && wallHeight == 0 && left >= fourRows;
     return _lying(wall, wallHeight, columns: 1, tall: tall);
   }
@@ -295,30 +377,26 @@ class _Planner {
   // Wide -------------------------------------------------------------------
 
   MonitorLayout _wide() {
-    const gap = 14.0;
-    final bottom = height >= MonitorLayout._lowScreen ? 20.0 : _bottom;
+    final gap = space.wideStripGap;
+    final bottom =
+        height >= MonitorLayout._lowScreen ? space.wideBottom : space.bottom;
     if (shown.isEmpty) {
-      final w = math.min(
-          260.0, ((inner - gap * (n - 1)) / n).floorToDouble());
-      final h = math.min(720.0, height - _standTop - bottom);
+      final w = _atMost(260, _share(n, gap));
+      final h = _atMost(720, height - space.standTop - bottom);
       if (w < 140 || h < kMinStandingHeight) {
         return _lying(const [], 0, columns: 2);
       }
-      final left = (width - n * w - (n - 1) * gap) / 2;
-      return _desk(
-        const [],
-        0,
-        [
-          for (var i = 0; i < n; i++)
-            RoomSpot(
-              room: i,
-              form: ChannelForm.strip,
-              rect: Rect.fromLTWH(left + i * (w + gap), _standTop, w, h),
-            ),
-        ],
-        height,
-        Axis.horizontal,
-      );
+      RoomSpot spot(int i) {
+        final (x, own) = _place(i, n, gap, centred: space.isFlush ? null : w);
+        return RoomSpot(
+          room: i,
+          form: ChannelForm.strip,
+          rect: Rect.fromLTWH(x, space.standTop, own, h),
+        );
+      }
+
+      return _desk(const [], 0, [for (var i = 0; i < n; i++) spot(i)], height,
+          Axis.horizontal);
     }
     return _wideStanding(gap, bottom) ??
         _wideSlim() ??
@@ -326,81 +404,71 @@ class _Planner {
         _lying(const [], 0, columns: 2);
   }
 
+  /// [limit] keeps a toy in proportion; flush channels take what there is.
+  double _atMost(double limit, double v) =>
+      space.isFlush ? v : math.min(limit, v);
+
   /// A column per room: tile, cable, strip.
   MonitorLayout? _wideStanding(double gap, double bottom) {
-    const cable = 12.0;
-    final column = ((inner - gap * (n - 1)) / n).floorToDouble();
+    final cable = space.stripTileGap;
+    final column = _share(n, gap);
     if (column < 140) return null;
     final th = _tileHeight(column);
-    final h =
-        math.min(720.0, height - _standTop - th - cable - bottom);
+    final h = _atMost(720, height - space.standTop - th - cable - bottom);
     if (h < kMinStandingHeight) return null;
-    final w = math.min(column, 300.0);
-    return _desk(
-      const [],
-      0,
-      [
-        for (var i = 0; i < n; i++)
-          RoomSpot(
-            room: i,
-            form: ChannelForm.strip,
-            rect: Rect.fromLTWH(
-              pad + i * (column + gap) + (column - w) / 2,
-              _standTop + th + cable,
-              w,
-              h,
-            ),
-            picture:
-                _tile(i, pad + i * (column + gap), _standTop, column, th),
-          ),
-      ],
-      height,
-      Axis.horizontal,
-    );
+    RoomSpot spot(int i) {
+      final (x, column) = _place(i, n, gap);
+      final w = _atMost(300, column);
+      return RoomSpot(
+        room: i,
+        form: ChannelForm.strip,
+        rect: Rect.fromLTWH(
+            x + (column - w) / 2, space.standTop + th + cable, w, h),
+        picture: _tile(i, x, space.standTop, column, th),
+      );
+    }
+
+    return _desk(const [], 0, [for (var i = 0; i < n; i++) spot(i)], height,
+        Axis.horizontal);
   }
 
   /// A column per room: tile, slim row.
   MonitorLayout? _wideSlim() {
-    final column = ((inner - _cableGap * (n - 1)) / n).floorToDouble();
+    final column = _share(n, space.columnGap);
     if (column < _minSlimWidth) return null;
     final full = _tileHeight(column);
-    final h = math.min(
-        full,
-        (height - _tileTop - _pairGap - kSlimChannelHeight - _pairGap)
-            .floorToDouble());
+    final around = space.tileTop + kSlimChannelHeight + 2 * space.pairGap;
+    final h = math.min(full, (height - around).floorToDouble());
     if (h < 90) return null;
-    final tw = h >= full ? column : _tileWidth(h);
-    final w = math.min(column, math.max(tw, 480.0));
-    double center(int i, double own) =>
-        pad + i * (column + _cableGap) + (column - own) / 2;
-    return _desk(
-      const [],
-      0,
-      [
-        for (var i = 0; i < n; i++)
-          RoomSpot(
-            room: i,
-            form: ChannelForm.slim,
-            rect: Rect.fromLTWH(center(i, w), _tileTop + h + _pairGap, w,
-                kSlimChannelHeight),
-            picture: _tile(i, center(i, tw), _tileTop, tw, h),
-          ),
-      ],
-      _tileTop + h + _pairGap + kSlimChannelHeight,
-      Axis.horizontal,
-    );
+    final top = space.tileTop + h + space.pairGap;
+    final row = space.isFlush ? height - top : kSlimChannelHeight;
+    RoomSpot spot(int i) {
+      final (x, column) = _place(i, n, space.columnGap);
+      final tw = h >= full ? column : _tileWidth(h);
+      final w = _atMost(math.max(tw, 480), column);
+      return RoomSpot(
+        room: i,
+        form: ChannelForm.slim,
+        rect: Rect.fromLTWH(x + (column - w) / 2, top, w, row),
+        picture: _tile(i, x + (column - tw) / 2, space.tileTop, tw, h),
+      );
+    }
+
+    return _desk(const [], 0, [for (var i = 0; i < n; i++) spot(i)], top + row,
+        Axis.horizontal);
   }
 
   /// More rooms than columns: a tile per room over two columns of slim rows.
   MonitorLayout? _wideWall() {
-    final wanted = math.min(_slimDesk((n / 2).ceil()), _slimDesk(2));
+    final left = height -
+        space.tileTop -
+        math.min(_slimDesk((n / 2).ceil()), _slimDesk(2));
     final rooms = [for (var i = 0; i < n; i++) i];
     ({List<PictureSpot> tiles, double height})? best;
     var bestTile = 0.0;
     for (var columns = 1; columns <= n; columns++) {
       final lines = (n / columns).ceil();
-      final h = ((height - _tileTop - wanted - (lines - 1) * _tileGap) / lines)
-          .floorToDouble();
+      final h = ((left - (lines - 1) * space.tileGap) / lines).floorToDouble();
       if (h < _minTileHeight) continue;
       final grid = _grid(rooms, columns, maxTileHeight: h);
       final tile = grid.tiles.first.rect.height;
@@ -421,31 +489,31 @@ class _Planner {
     bool tall = false,
   }) {
     final cols = math.min(columns, n);
-    final w = columns == 1
-        ? inner
-        : math.min(
-            560.0, ((inner - _cableGap * (cols - 1)) / cols).floorToDouble());
-    final left = (width - cols * w - (cols - 1) * _cableGap) / 2;
-    final h = tall ? kRowChannelHeight : kSlimChannelHeight;
-    final gap = tall ? _rowGap : _lieGap;
+    final w =
+        columns == 1 ? inner : _atMost(560, _share(cols, space.columnGap));
+    final gap = tall ? space.rowGap : space.lieGap;
     final lines = (n / cols).ceil();
+    var h = tall ? kRowChannelHeight : kSlimChannelHeight;
+    if (space.isFlush) {
+      final left = height - (wallHeight > 0 ? space.tileTop + wallHeight : 0);
+      h = math.max(h, (left / lines).floorToDouble());
+    }
+    RoomSpot spot(int i) {
+      final (x, own) = _place(i % cols, cols, space.columnGap,
+          centred: space.isFlush ? null : w);
+      return RoomSpot(
+        room: i,
+        form: h >= kRowChannelHeight ? ChannelForm.row : ChannelForm.slim,
+        rect: Rect.fromLTWH(
+            x, space.lieTop + (i ~/ cols) * (h + gap), own, h),
+      );
+    }
+
     return _desk(
       wall,
       wallHeight,
-      [
-        for (var i = 0; i < n; i++)
-          RoomSpot(
-            room: i,
-            form: tall ? ChannelForm.row : ChannelForm.slim,
-            rect: Rect.fromLTWH(
-              left + (i % cols) * (w + _cableGap),
-              _lieTop + (i ~/ cols) * (h + gap),
-              w,
-              h,
-            ),
-          ),
-      ],
-      _lieTop + lines * h + (lines - 1) * gap + _bottom,
+      [for (var i = 0; i < n; i++) spot(i)],
+      space.lieTop + lines * h + (lines - 1) * gap + space.bottom,
       Axis.vertical,
     );
   }
@@ -461,30 +529,28 @@ class _Planner {
   ({List<PictureSpot> tiles, double height}) _grid(
     List<int> rooms,
     int columns, {
-    double top = _tileTop,
+    double? top,
     double maxTileHeight = double.infinity,
   }) {
-    var w = math.max(
-        0.0, ((inner - (columns - 1) * _tileGap) / columns).floorToDouble());
+    final from = top ?? space.tileTop;
+    var w = math.max(0.0, _share(columns, space.tileGap));
     var h = _tileHeight(w);
-    if (h > maxTileHeight) {
+    final fits = h <= maxTileHeight;
+    if (!fits) {
       h = maxTileHeight;
       w = _tileWidth(h);
     }
-    final left = (width - columns * w - (columns - 1) * _tileGap) / 2;
+    PictureSpot tile(int i) {
+      final (x, own) = _place(i % columns, columns, space.tileGap,
+          centred: space.isFlush && fits ? null : w);
+      return _tile(
+          rooms[i], x, from + (i ~/ columns) * (h + space.tileGap), own, h);
+    }
+
     final lines = (rooms.length / columns).ceil();
     return (
-      tiles: [
-        for (var i = 0; i < rooms.length; i++)
-          _tile(
-            rooms[i],
-            left + (i % columns) * (w + _tileGap),
-            top + (i ~/ columns) * (h + _tileGap),
-            w,
-            h,
-          ),
-      ],
-      height: lines * h + (lines - 1) * _tileGap,
+      tiles: [for (var i = 0; i < rooms.length; i++) tile(i)],
+      height: lines * h + (lines - 1) * space.tileGap,
     );
   }
 

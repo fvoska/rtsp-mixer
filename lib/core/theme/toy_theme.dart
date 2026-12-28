@@ -275,7 +275,18 @@ abstract final class ToyTheme {
         style: FilledButton.styleFrom(
           minimumSize: buttonSize,
           shape: round(16),
-          textStyle: text.labelLarge?.copyWith(fontSize: 16),
+          // Complete in itself, like Material's own default: when the look
+          // changes the two are blended, and styles that inherit do not mix
+          // with styles that do not.
+          textStyle: const TextStyle(
+            inherit: false,
+            fontFamily: family,
+            fontWeight: FontWeight.w800,
+            fontSize: 16,
+            height: 1.25,
+            textBaseline: TextBaseline.alphabetic,
+            leadingDistribution: TextLeadingDistribution.even,
+          ),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(

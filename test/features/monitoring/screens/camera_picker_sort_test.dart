@@ -154,8 +154,11 @@ void main() {
     await choose(tester, 'A to Z');
     await closeSheet(tester);
     expect(find.byIcon(Icons.drag_indicator), findsNothing);
-    double x(String n) => tester.getTopLeft(find.text(n)).dx;
-    expect(x('Attic'), lessThan(x('Hall')));
-    expect(x('Hall'), lessThan(x('Nursery')));
+    // Two columns, read line by line.
+    Offset at(String n) => tester.getTopLeft(find.text(n));
+    expect(at('Attic').dy, at('Hall').dy);
+    expect(at('Attic').dx, lessThan(at('Hall').dx));
+    expect(at('Nursery').dx, at('Attic').dx);
+    expect(at('Nursery').dy, greaterThan(at('Hall').dy));
   });
 }

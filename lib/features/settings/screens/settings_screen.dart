@@ -10,7 +10,8 @@ import '../../auth/providers/auth_provider.dart';
 import '../../cameras/models/protect_camera.dart';
 import '../../cameras/providers/camera_provider.dart';
 import '../../monitoring/models/output_loss.dart';
-import '../../monitoring/providers/audio_player_provider.dart';
+import '../../monitoring/helpers/session_starter.dart';
+import '../../onboarding/helpers/setup_again.dart';
 import '../../peer/providers/peer_host_provider.dart';
 import '../widgets/look_picker.dart';
 
@@ -366,12 +367,23 @@ class SettingsScreen extends ConsumerWidget {
           ),
           ListTile(
             leading: const Icon(Icons.qr_code_scanner),
-            title: const Text('Pair with a phone camera'),
+            title: const Text('Pair a spare phone'),
             subtitle: Text(
               'Find a phone sharing its microphone and add it as a camera.',
               style: theme.textTheme.bodySmall,
             ),
             onTap: () => context.push('/pair'),
+          ),
+          const Divider(height: 1),
+          ListTile(
+            leading: const Icon(Icons.replay),
+            title: const Text('Run setup again'),
+            subtitle: Text(
+              'Look, rooms, permissions and a sound check. Nothing is signed '
+              'out.',
+              style: theme.textTheme.bodySmall,
+            ),
+            onTap: () => showSetupAgain(context),
           ),
           const Divider(height: 1),
           ListTile(
@@ -607,7 +619,7 @@ class SettingsScreen extends ConsumerWidget {
     if (confirmed != true) return;
     // Stop monitoring before logout so the user doesn't end up logged out
     // with the foreground service + audio still running.
-    await ref.read(audioPlayerProvider.notifier).stopMonitoringAndCleanup();
+    await ref.read(sessionStarterProvider).stop();
     await ref.read(authNotifierProvider.notifier).logout();
   }
 }

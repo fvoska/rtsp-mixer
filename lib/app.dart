@@ -17,6 +17,7 @@ import 'core/theme/toy_theme.dart';
 import 'features/desktop_control/control_protocol.dart';
 import 'features/desktop_control/control_server.dart';
 import 'features/desktop_control/monitoring_control_target.dart';
+import 'features/monitoring/helpers/session_starter.dart';
 import 'features/monitoring/helpers/session_status.dart';
 import 'features/monitoring/providers/audio_player_provider.dart';
 import 'features/peer/providers/peer_host_provider.dart';
@@ -135,7 +136,7 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
       }
     } else if (data == 'stop') {
       try {
-        notifier.stopMonitoringAndCleanup();
+        ref.read(sessionStarterProvider).stop();
       } catch (e) {
         appLog('FGS', 'Error handling stop: $e');
       }

@@ -6,7 +6,7 @@ import 'package:media_kit_video/media_kit_video.dart';
 import 'package:rtsp_mixer/core/theme/toy_theme.dart';
 import 'package:rtsp_mixer/features/monitoring/models/player_state.dart';
 import 'package:rtsp_mixer/features/monitoring/models/video_view.dart';
-import 'package:rtsp_mixer/features/monitoring/widgets/camera_audio_card.dart';
+import 'package:rtsp_mixer/features/monitoring/widgets/camera_video.dart';
 import 'package:rtsp_mixer/features/toy/models/channel_dress.dart';
 import 'package:rtsp_mixer/features/toy/models/channel_mood.dart';
 import 'package:rtsp_mixer/features/toy/models/monitor_layout.dart';

@@ -1,12 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rtsp_mixer/core/storage/storage_service.dart';
 import 'package:rtsp_mixer/core/theme/app_theme.dart';
+import 'package:rtsp_mixer/features/auth/providers/auth_provider.dart';
+import 'package:rtsp_mixer/features/monitoring/helpers/session_status.dart';
 import 'package:rtsp_mixer/features/monitoring/models/player_state.dart';
-import 'package:rtsp_mixer/features/monitoring/widgets/camera_audio_card.dart';
+import 'package:rtsp_mixer/features/monitoring/providers/session_history_provider.dart';
+import 'package:rtsp_mixer/features/plain/widgets/plain_monitor.dart';
+import 'package:rtsp_mixer/features/toy/models/channel_contract.dart';
 
-/// Light mode is brand new — nothing else in the suite renders under it. This
-/// pins that the busiest widget in the app actually builds in both themes.
+class _NoSession extends SessionHistoryNotifier {
+  @override
+  Future<SessionHistory> build() async => const SessionHistory();
+}
+
+/// Pins that the busiest screen of the Plain look builds in every theme, with
+/// its pictures on and off.
 void main() {
   const states = <String, CameraAudioState>{
     'live': CameraAudioState(
@@ -37,28 +47,37 @@ void main() {
     'darkOled': AppTheme.darkOled,
   }.entries) {
     for (final state in states.entries) {
-      testWidgets('${state.key} card builds cleanly under ${theme.key}',
+      testWidgets('${state.key} room builds cleanly under ${theme.key}',
           (tester) async {
-        await tester.pumpWidget(
-          ProviderScope(
-            child: MaterialApp(
-              theme: theme.value,
-              home: Scaffold(
-                body: SingleChildScrollView(
-                  child: CameraAudioCard(
-                    cameraState: state.value,
-                    cameraIndex: 0,
-                    showDebugInfo: true,
-                    onToggleVideo: () {},
-                    onRemove: () {},
+        for (final pictures in [<String>{}, {'c'}]) {
+          await tester.pumpWidget(
+            ProviderScope(
+              overrides: [
+                storageProvider.overrideWithValue(StorageService.inMemory()),
+                sessionHistoryProvider.overrideWith(_NoSession.new),
+              ],
+              child: MaterialApp(
+                theme: theme.value,
+                home: Scaffold(
+                  body: PlainMonitor(
+                    props: LiveDeskProps(
+                      cameras: [state.value],
+                      status: sessionStatusOf([state.value]),
+                      pictures: pictures,
+                      onPictures: (_) {},
+                      onAddRoom: () {},
+                      onStop: () {},
+                      onRemoveRoom: (_) {},
+                      picture: (_) => const Placeholder(),
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-        );
-        await tester.pump(const Duration(milliseconds: 50));
-        expect(tester.takeException(), isNull);
+          );
+          await tester.pump(const Duration(milliseconds: 50));
+          expect(tester.takeException(), isNull);
+        }
       });
     }
   }

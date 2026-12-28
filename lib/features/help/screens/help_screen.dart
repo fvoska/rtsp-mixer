@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../../core/theme/spacing.dart';
 
-/// Setup instructions reachable from both the login screen (before any
-/// credentials exist) and the Settings tab (after setup). Static content
+/// Setup instructions reachable from both the setup (before any credentials
+/// exist) and the Settings tab (after it). Static content
 /// only — no providers, so it renders regardless of auth state.
 class HelpScreen extends StatelessWidget {
   const HelpScreen({super.key});
@@ -51,8 +51,7 @@ class HelpScreen extends StatelessWidget {
                     _Step(4, 'Copy the key immediately — Protect shows it '
                         'only once. If you lose it, generate a new one.'),
                     _Step(5, 'In this app, enter the console\'s IP address '
-                        'and paste the API key, then tap '
-                        '"Connect to Console".'),
+                        'and paste the API key, then tap "Connect".'),
                     SizedBox(height: Spacing.sm),
                     _Note('Streaming also requires RTSP to be enabled per '
                         'camera: in Protect, select the camera → Settings → '
@@ -71,33 +70,35 @@ class HelpScreen extends StatelessWidget {
                   children: [
                     _Note('Any phone that runs Roomtone can be the camera: it '
                         'shares its microphone over your Wi‑Fi and the phone '
-                        'you monitor from listens to it like any other '
+                        'you listen from treats it like any other '
                         'camera — same mixing, reconnects and alerts.'),
                     SizedBox(height: Spacing.sm),
-                    _Step(1, 'On the nursery phone, open Roomtone and choose '
-                        '"Use this phone as a camera" (on the setup screen, '
-                        'or in Settings → Phone cameras). Give it a name, '
-                        'then tap "Start sharing microphone" and allow the '
+                    _Step(1, 'On the phone in the room, open Roomtone and '
+                        'choose "This phone is the microphone" (during setup), or '
+                        '"Use this phone as a camera" in Settings → Phone '
+                        'cameras. Give it a name, then tap "Start sharing '
+                        'microphone" and allow the '
                         'microphone and notification prompts.'),
                     _Step(2, 'It shows a 6-digit pairing code and a QR '
                         'code. Leave that screen open for a moment.'),
-                    _Step(3, 'On the monitoring phone: Monitor tab → "+" → '
-                        '"Add phone camera". The nursery phone appears in '
-                        'the list — tap it and type the code, or tap "Scan '
+                    _Step(3, 'On the phone you listen from: Monitor tab → "+" → '
+                        '"Pair a spare phone", or "A spare phone" during '
+                        'setup. The other phone appears in the list — tap '
+                        'it and type the code, or tap "Scan '
                         'QR code" and point the camera at the host\'s QR.'),
-                    _Step(4, 'Select the new camera and start monitoring as '
+                    _Step(4, 'Select the new camera and start listening as '
                         'usual. The pairing is remembered on both phones; '
-                        'it reconnects on its own, even if the nursery '
-                        'phone gets a new Wi‑Fi address.'),
+                        'it reconnects on its own, even if the phone in '
+                        'the room gets a new Wi‑Fi address.'),
                     SizedBox(height: Spacing.sm),
                     _Note('Both phones must be on the same Wi‑Fi network. '
-                        'If the nursery phone does not appear in the list, '
+                        'If the other phone does not appear in the list, '
                         'use the QR code or "Enter address and code '
                         'manually" with the address shown under the QR.'),
-                    _Note('Keep the nursery phone plugged in. Sharing keeps '
-                        'running with the screen off; a notification shows '
+                    _Note('Keep the phone in the room plugged in. Sharing '
+                        'keeps running with the screen off; a notification shows '
                         'while it does, with a "Stop sharing" button.'),
-                    _Note('Each pairing code works once. Paired monitors are '
+                    _Note('Each pairing code works once. Paired phones are '
                         'listed on the host screen and can be removed there '
                         'at any time.'),
                   ],

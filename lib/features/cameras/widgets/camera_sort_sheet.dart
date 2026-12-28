@@ -20,6 +20,7 @@ class _CameraSortSheet extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final settings = ref.watch(settingsProvider);
     final notifier = ref.read(settingsProvider.notifier);
     return SafeArea(
@@ -42,7 +43,7 @@ class _CameraSortSheet extends ConsumerWidget {
               const RadioListTile(
                 value: CameraSort.custom,
                 title: Text('Your order'),
-                subtitle: Text('Drag cameras by their handle'),
+                subtitle: Text('Drag rooms by their handle'),
               ),
               const RadioListTile(
                 value: CameraSort.alphabetical,
@@ -68,6 +69,12 @@ class _CameraSortSheet extends ConsumerWidget {
                       for (final days in kCameraSortDayChoices)
                         ChoiceChip(
                           label: Text('$days days'),
+                          selectedColor: scheme.primaryContainer,
+                          checkmarkColor: scheme.onPrimaryContainer,
+                          labelStyle: days == settings.cameraSortDays
+                              ? theme.textTheme.labelLarge
+                                  ?.copyWith(color: scheme.onPrimaryContainer)
+                              : null,
                           selected: days == settings.cameraSortDays,
                           onSelected: (_) => notifier.setCameraSortDays(days),
                         ),

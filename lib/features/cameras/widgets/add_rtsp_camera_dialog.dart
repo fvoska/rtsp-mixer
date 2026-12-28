@@ -1,123 +1,129 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/logging/app_logger.dart';
 import '../../../core/theme/spacing.dart';
+import '../../onboarding/helpers/rtsp_address.dart';
 import '../providers/camera_provider.dart';
 
-/// Validate a manually-entered RTSP/RTSPS URL. Returns an error string for an
-/// invalid form field, or null when acceptable.
-String? validateRtspUrl(String? v) {
-  final value = v?.trim() ?? '';
-  if (value.isEmpty) return 'Required';
-  final uri = Uri.tryParse(value);
-  if (uri == null ||
-      (uri.scheme != 'rtsp' && uri.scheme != 'rtsps') ||
-      uri.host.isEmpty) {
-    return 'Enter a valid rtsp:// or rtsps:// URL';
-  }
-  return null;
-}
-
-/// Validate an OPTIONAL RTSP/RTSPS URL field: empty is fine, but a non-empty
-/// value must be a valid rtsp:// or rtsps:// URL.
-String? validateOptionalRtspUrl(String? v) {
-  final value = v?.trim() ?? '';
-  if (value.isEmpty) return null;
-  return validateRtspUrl(value);
-}
+typedef _Entry = ({String name, String url, String remoteUrl});
 
 /// Prompt for a manual RTSP camera (name + URL + optional remote URL) and add
 /// it on confirm.
 Future<void> showAddRtspCameraDialog(
     BuildContext context, WidgetRef ref) async {
-  final nameController = TextEditingController();
-  final urlController = TextEditingController();
-  final remoteUrlController = TextEditingController();
-  final formKey = GlobalKey<FormState>();
+  // The screen behind the dialog may be gone by the time it closes.
+  final cameras = ref.read(cameraNotifierProvider.notifier);
+  final entry = await showDialog<_Entry>(
+    context: context,
+    builder: (_) => const _AddRtspCameraDialog(),
+  );
+  if (entry == null) return;
   try {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Add RTSP camera'),
+    await cameras.addManualCamera(
+      url: entry.url,
+      name: entry.name,
+      remoteUrl: entry.remoteUrl,
+    );
+  } catch (e) {
+    appLog('CAM', 'Could not add the camera: $e');
+  }
+}
+
+class _AddRtspCameraDialog extends StatefulWidget {
+  const _AddRtspCameraDialog();
+
+  @override
+  State<_AddRtspCameraDialog> createState() => _AddRtspCameraDialogState();
+}
+
+class _AddRtspCameraDialogState extends State<_AddRtspCameraDialog> {
+  final _name = TextEditingController();
+  final _url = TextEditingController();
+  final _remoteUrl = TextEditingController();
+  final _form = GlobalKey<FormState>();
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _url.dispose();
+    _remoteUrl.dispose();
+    super.dispose();
+  }
+
+  void _add() {
+    if (!(_form.currentState?.validate() ?? false)) return;
+    Navigator.of(context).pop((
+      name: _name.text,
+      url: _url.text,
+      remoteUrl: _remoteUrl.text,
+    ));
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        // Title and fields scroll together, so a short screen with a keyboard
+        // on it still reaches every field.
+        scrollable: true,
+        title: const Text('Add a camera'),
         content: Form(
-          key: formKey,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextFormField(
-                  controller: nameController,
-                  decoration: const InputDecoration(
-                    labelText: 'Name (optional)',
-                    hintText: 'Nursery',
-                    border: OutlineInputBorder(),
-                  ),
-                  textInputAction: TextInputAction.next,
+          key: _form,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            spacing: Spacing.md,
+            children: [
+              // Room for the label, which would lose its top half to the
+              // scroll view.
+              const SizedBox(height: 0),
+              TextFormField(
+                controller: _name,
+                decoration: const InputDecoration(
+                  labelText: 'Room (optional)',
+                  hintText: 'Kitchen',
+                  border: OutlineInputBorder(),
                 ),
-                const SizedBox(height: Spacing.md),
-                TextFormField(
-                  controller: urlController,
-                  autofocus: true,
-                  decoration: const InputDecoration(
-                    labelText: 'RTSP URL',
-                    hintText: 'rtsp://192.168.1.50:554/stream',
-                    border: OutlineInputBorder(),
-                  ),
-                  autocorrect: false,
-                  validator: validateRtspUrl,
-                  textInputAction: TextInputAction.next,
+                textCapitalization: TextCapitalization.sentences,
+                textInputAction: TextInputAction.next,
+              ),
+              TextFormField(
+                controller: _url,
+                autofocus: true,
+                decoration: const InputDecoration(
+                  labelText: 'RTSP address',
+                  hintText: 'rtsp://192.168.1.50:554/stream',
+                  errorMaxLines: 3,
+                  border: OutlineInputBorder(),
                 ),
-                const SizedBox(height: Spacing.md),
-                TextFormField(
-                  controller: remoteUrlController,
-                  decoration: const InputDecoration(
-                    labelText: 'Remote URL (optional)',
-                    hintText: 'rtsp://100.64.0.9:554/stream',
-                    helperText: 'VPN/Tailscale fallback tried when the '
-                        'primary URL is unreachable.',
-                    helperMaxLines: 2,
-                    border: OutlineInputBorder(),
-                  ),
-                  autocorrect: false,
-                  validator: validateOptionalRtspUrl,
-                  onFieldSubmitted: (_) {
-                    if (formKey.currentState!.validate()) {
-                      Navigator.of(ctx).pop(true);
-                    }
-                  },
+                keyboardType: TextInputType.url,
+                autocorrect: false,
+                validator: validateRtspAddress,
+                textInputAction: TextInputAction.next,
+              ),
+              TextFormField(
+                controller: _remoteUrl,
+                decoration: const InputDecoration(
+                  labelText: 'Away from home (optional)',
+                  hintText: 'rtsp://100.64.0.9:554/stream',
+                  helperText: 'A VPN or Tailscale address, tried when the '
+                      'first one does not answer.',
+                  helperMaxLines: 4,
+                  errorMaxLines: 3,
+                  border: OutlineInputBorder(),
                 ),
-              ],
-            ),
+                keyboardType: TextInputType.url,
+                autocorrect: false,
+                validator: validateOptionalRtspAddress,
+                onFieldSubmitted: (_) => _add(),
+              ),
+            ],
           ),
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
+            onPressed: () => Navigator.of(context).pop(),
             child: const Text('Cancel'),
           ),
-          FilledButton(
-            onPressed: () {
-              if (formKey.currentState!.validate()) {
-                Navigator.of(ctx).pop(true);
-              }
-            },
-            child: const Text('Add'),
-          ),
+          FilledButton(onPressed: _add, child: const Text('Add')),
         ],
-      ),
-    );
-    if (confirmed == true) {
-      await ref.read(cameraNotifierProvider.notifier).addManualCamera(
-            url: urlController.text,
-            name: nameController.text,
-            remoteUrl: remoteUrlController.text,
-          );
-    }
-  } finally {
-    nameController.dispose();
-    urlController.dispose();
-    remoteUrlController.dispose();
-  }
+      );
 }
-
-/// What the picker's "+" menu can add.

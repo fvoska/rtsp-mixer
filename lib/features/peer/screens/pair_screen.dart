@@ -79,7 +79,7 @@ class _PairScreenState extends ConsumerState<PairScreen> {
       if (next != null && prev == null && mounted) {
         final name = ref.read(peerPairingProvider).pairedHostName ?? 'phone';
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Paired with "$name" — ready to monitor.')),
+          SnackBar(content: Text('Paired with "$name" — ready to listen.')),
         );
         // Normally pushed from the picker; a deep link (`go`) has no stack.
         if (context.canPop()) {
@@ -91,7 +91,7 @@ class _PairScreenState extends ConsumerState<PairScreen> {
     });
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Add phone camera')),
+      appBar: AppBar(title: const Text('Pair a spare phone')),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(Spacing.lg),
         child: Center(
@@ -101,8 +101,8 @@ class _PairScreenState extends ConsumerState<PairScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  'On the other phone, open Roomtone → "Phone as camera" and '
-                  'start sharing. It will show up below on the same Wi‑Fi.',
+                  'On the other phone, open Roomtone, choose "This phone is '
+                  'the microphone" and start sharing. It will show up below on the same Wi‑Fi.',
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),

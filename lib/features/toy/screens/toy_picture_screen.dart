@@ -11,6 +11,7 @@ import '../../monitoring/models/player_state.dart';
 import '../../monitoring/models/video_view.dart';
 import '../../monitoring/providers/audio_player_provider.dart';
 import '../../monitoring/providers/video_views_provider.dart';
+import '../../monitoring/widgets/picture_look.dart';
 import '../../monitoring/widgets/zoom_surface.dart';
 import '../helpers/phone_takeover.dart';
 import '../models/channel_contract.dart';
@@ -29,15 +30,18 @@ import 'dress_up_screen.dart';
 /// How long the keys over the picture stay after the last touch.
 const _keysRest = Duration(seconds: 4);
 
-/// One camera's picture over the whole screen, beside its own fader.
+/// One camera's picture over the whole screen, beside its own fader. For both
+/// looks; [look] draws the parts.
 class ToyPictureScreen extends ConsumerStatefulWidget {
   const ToyPictureScreen({
     super.key,
     required this.cameraId,
     required this.picture,
+    this.look = const ToyPictureLook(),
   });
 
   final String cameraId;
+  final PictureLook look;
 
   /// Same function as `LiveDeskProps.picture`.
   final Widget? Function(String cameraId) picture;
@@ -45,10 +49,12 @@ class ToyPictureScreen extends ConsumerStatefulWidget {
   static Route<void> route({
     required String cameraId,
     required Widget? Function(String cameraId) picture,
+    PictureLook look = const ToyPictureLook(),
   }) =>
       MaterialPageRoute<void>(
         fullscreenDialog: true,
-        builder: (_) => ToyPictureScreen(cameraId: cameraId, picture: picture),
+        builder: (_) => ToyPictureScreen(
+            cameraId: cameraId, picture: picture, look: look),
       );
 
   @override
@@ -57,6 +63,8 @@ class ToyPictureScreen extends ConsumerStatefulWidget {
 
 class _ToyPictureScreenState extends ConsumerState<ToyPictureScreen> {
   final _phone = PhoneTakeover();
+
+  PictureLook get _look => widget.look;
 
   /// Kept so the screen has something to show while it closes itself.
   CameraAudioState? _camera;
@@ -205,7 +213,7 @@ class _ToyPictureScreenState extends ConsumerState<ToyPictureScreen> {
   @override
   Widget build(BuildContext context) {
     final cameras = ref.watch(audioPlayerProvider).value?.cameras;
-    final dresses = ref.watch(channelDressProvider);
+    final dresses = ref.watchDresses();
     final (threshold, saver) = ref.watch(settingsProvider
         .select((s) => (s.levelThreshold, s.batterySaverMode)));
     final view = ref.watch(videoViewsProvider
@@ -246,55 +254,39 @@ class _ToyPictureScreenState extends ConsumerState<ToyPictureScreen> {
         bindings: {const SingleActivator(LogicalKeyboardKey.escape): _close},
         child: Focus(
           autofocus: true,
-          child: Scaffold(
-            backgroundColor: _surround(context),
-            resizeToAvoidBottomInset: false,
-            body: camera == null
-                ? const SizedBox.expand()
-                : _wakesOnTouch(
-                    MediaQuery.withClampedTextScaling(
-                      maxScaleFactor: 1.3,
-                      child: SafeArea(
-                        minimum: const EdgeInsets.all(PictureLayout.gap),
-                        child: LayoutBuilder(
-                          builder: (context, box) => _desk(
-                            context,
-                            PictureLayout.of(box.biggest, others.length),
-                            camera,
-                            moodOf(camera),
-                            dressOf(camera.cameraId, _index),
-                            others,
-                            view: view,
-                            threshold: threshold,
-                            saver: saver,
+          child: Theme(
+            data: _look.theme(context),
+            child: Scaffold(
+              backgroundColor: _look.surround(context),
+              resizeToAvoidBottomInset: false,
+              body: camera == null
+                  ? const SizedBox.expand()
+                  : _wakesOnTouch(
+                      MediaQuery.withClampedTextScaling(
+                        maxScaleFactor: 1.3,
+                        child: SafeArea(
+                          minimum: const EdgeInsets.all(PictureLayout.gap),
+                          child: LayoutBuilder(
+                            builder: (context, box) => _desk(
+                              context,
+                              PictureLayout.of(box.biggest, others.length),
+                              camera,
+                              moodOf(camera),
+                              dressOf(camera.cameraId, _index),
+                              others,
+                              view: view,
+                              threshold: threshold,
+                              saver: saver,
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
+            ),
           ),
         ),
       ),
     );
-  }
-
-  /// Darker than the desk's own ground, also by day: this is for looking at a
-  /// night picture.
-  static Color _surround(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.dark
-          ? Color.lerp(context.toy.ground, Colors.black, 0.55)!
-          : const Color(0xFF06191B);
-
-  /// The same colours as this picture's frame on the wall.
-  static Color _frame(
-      BuildContext context, ChannelMood mood, ToyPlastic plastic) {
-    if (mood.isGone) return const Color(0xFF6A7273);
-    if (roomIsLoud(mood)) return ToyColors.cream;
-    final mode = ToyMode.of(context);
-    final palette = ChannelPalette.of(plastic, mode);
-    if (mood.muted) return palette.dark;
-    // OLED plastic is nearly black; its light edge is what tells rooms apart.
-    return mode == ToyMode.oled ? palette.light : palette.base;
   }
 
   Widget _desk(
@@ -312,41 +304,30 @@ class _ToyPictureScreenState extends ConsumerState<ToyPictureScreen> {
         roomNeedsHelp(mood) ||
         others.any((r) => roomNeedsHelp(r.mood)) ||
         MediaQuery.accessibleNavigationOf(context);
-    final frame = AnimatedContainer(
-      key: const ValueKey('picture-frame'),
-      duration: MediaQuery.disableAnimationsOf(context)
-          ? Duration.zero
-          : const Duration(milliseconds: 300),
-      width: layout.frame.width,
-      height: layout.frame.height,
-      padding: const EdgeInsets.all(PictureLayout.border),
-      decoration: BoxDecoration(
-        color: _frame(context, mood, dress.plastic),
-        borderRadius: BorderRadius.circular(24),
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(18),
-        child: _screen(
-          camera,
-          mood,
-          view: view,
-          awake: awake,
-          tags: layout.tagsUnder > 0 || others.isEmpty
-              ? null
-              : RoomTags(rooms: others, shown: awake, upwards: true),
-        ),
+    final frame = _look.frame(
+      context,
+      size: layout.frame,
+      mood: mood,
+      dress: dress,
+      child: _screen(
+        camera,
+        mood,
+        view: view,
+        awake: awake,
+        tags: layout.tagsUnder > 0 || others.isEmpty
+            ? null
+            : _look.tags(rooms: others, shown: awake, upwards: true),
       ),
     );
     final channel = SizedBox.fromSize(
       size: layout.channel,
-      child: ToyChannel(
+      child: _look.channel(
         camera: camera,
         form: layout.upright ? ChannelForm.slim : ChannelForm.strip,
         dress: dress,
         actions: _actions,
         levelThreshold: threshold,
         batterySaver: saver,
-        pictureOn: true,
       ),
     );
     const gap = SizedBox.square(dimension: PictureLayout.gap);
@@ -356,7 +337,7 @@ class _ToyPictureScreenState extends ConsumerState<ToyPictureScreen> {
         SizedBox(
           width: layout.frame.width,
           height: layout.tagsUnder,
-          child: RoomTags(rooms: others, shown: awake),
+          child: _look.tags(rooms: others, shown: awake),
         ),
       ],
     ];
@@ -393,17 +374,25 @@ class _ToyPictureScreenState extends ConsumerState<ToyPictureScreen> {
     final picture = mood.isLive || silent
         ? widget.picture(widget.cameraId)
         : null;
-    final back = PictureKey(
-      label: 'Back to all rooms',
-      color: ToyColors.black,
-      onTap: _close,
-      child: const Icon(Icons.close_fullscreen_rounded, size: 26),
-    );
     if (picture == null) {
-      return _DarkScreen(
-        words: mood.isGone ? mood.words : 'Waiting for the picture…',
-        alarm: mood.isGone,
-        child: _overPicture(back: back, tags: tags, awake: awake),
+      // A last frame would pass for a sleeping child.
+      return ColoredBox(
+        color: _look.darkScreen,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Center(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 64),
+                child: _look.note(
+                  mood.isGone ? mood.words : 'Waiting for the picture…',
+                  mood: mood,
+                ),
+              ),
+            ),
+            _overPicture(tags: tags, awake: awake),
+          ],
+        ),
       );
     }
     return ZoomSurface(
@@ -424,11 +413,13 @@ class _ToyPictureScreenState extends ConsumerState<ToyPictureScreen> {
         children: [
           surface,
           _overPicture(
-            back: back,
             tags: tags,
             awake: awake,
             zoom: zoom,
-            note: silent ? mood.words : null,
+            note: silent
+                ? _look.note(mood.words,
+                    key: const ValueKey('picture-note'), mood: mood)
+                : null,
           ),
         ],
       ),
@@ -442,11 +433,10 @@ class _ToyPictureScreenState extends ConsumerState<ToyPictureScreen> {
   }
 
   Widget _overPicture({
-    required Widget back,
     required Widget? tags,
     required bool awake,
     ZoomHandle? zoom,
-    String? note,
+    Widget? note,
   }) =>
       Stack(
         fit: StackFit.expand,
@@ -468,14 +458,7 @@ class _ToyPictureScreenState extends ConsumerState<ToyPictureScreen> {
               height: 48,
               child: IgnorePointer(
                 child: Center(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: _Note(
-                      note,
-                      key: const ValueKey('picture-note'),
-                      alarm: true,
-                    ),
-                  ),
+                  child: FittedBox(fit: BoxFit.scaleDown, child: note),
                 ),
               ),
             ),
@@ -487,7 +470,8 @@ class _ToyPictureScreenState extends ConsumerState<ToyPictureScreen> {
                 Positioned(
                   right: PictureLayout.gap,
                   top: PictureLayout.gap,
-                  child: back,
+                  child: _look.backKey(
+                      label: 'Back to all rooms', onTap: _close),
                 ),
                 if (zoom != null)
                   Positioned(
@@ -500,7 +484,7 @@ class _ToyPictureScreenState extends ConsumerState<ToyPictureScreen> {
                       child: ConstrainedBox(
                         constraints:
                             const BoxConstraints(maxWidth: ZoomKeys.width),
-                        child: ZoomKeys(zoom: zoom),
+                        child: _look.zoomKeys(zoom),
                       ),
                     ),
                   ),
@@ -510,15 +494,7 @@ class _ToyPictureScreenState extends ConsumerState<ToyPictureScreen> {
                   Positioned(
                     left: PictureLayout.gap,
                     top: PictureLayout.gap,
-                    child: IgnorePointer(
-                      child: PictureMap(
-                        view: zoom.shown,
-                        width: 72,
-                        background: const Color(0xCC1A1210),
-                        color: ToyColors.yellow,
-                        stroke: 2.5,
-                      ),
-                    ),
+                    child: IgnorePointer(child: _look.map(zoom, width: 72)),
                   ),
               ],
             ),
@@ -527,34 +503,105 @@ class _ToyPictureScreenState extends ConsumerState<ToyPictureScreen> {
       );
 }
 
-/// Shown instead of a picture that is missing or no longer live. A last frame
-/// would pass for a sleeping child.
-class _DarkScreen extends StatelessWidget {
-  const _DarkScreen({
-    required this.words,
-    required this.alarm,
-    required this.child,
-  });
+/// The toy desk around a picture: a frame in the plastic of the channel.
+class ToyPictureLook extends PictureLook {
+  const ToyPictureLook();
 
-  final String words;
-  final bool alarm;
-  final Widget child;
+  /// Darker than the desk's own ground, also by day: this is for looking at a
+  /// night picture.
+  @override
+  Color surround(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark
+          ? Color.lerp(context.toy.ground, Colors.black, 0.55)!
+          : const Color(0xFF06191B);
+
+  /// The same colours as this picture's frame on the wall.
+  static Color _frame(
+      BuildContext context, ChannelMood mood, ToyPlastic plastic) {
+    if (mood.isGone) return const Color(0xFF6A7273);
+    if (roomIsLoud(mood)) return ToyColors.cream;
+    final mode = ToyMode.of(context);
+    final palette = ChannelPalette.of(plastic, mode);
+    if (mood.muted) return palette.dark;
+    // OLED plastic is nearly black; its light edge is what tells rooms apart.
+    return mode == ToyMode.oled ? palette.light : palette.base;
+  }
 
   @override
-  Widget build(BuildContext context) => ColoredBox(
-        color: const Color(0xFF23292A),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            Center(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 64),
-                child: _Note(words, alarm: alarm),
-              ),
-            ),
-            child,
-          ],
+  Widget frame(
+    BuildContext context, {
+    required Size size,
+    required ChannelMood mood,
+    required ChannelDress dress,
+    required Widget child,
+  }) =>
+      AnimatedContainer(
+        key: const ValueKey('picture-frame'),
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 300),
+        width: size.width,
+        height: size.height,
+        padding: const EdgeInsets.all(PictureLayout.border),
+        decoration: BoxDecoration(
+          color: _frame(context, mood, dress.plastic),
+          borderRadius: BorderRadius.circular(24),
         ),
+        child: ClipRRect(borderRadius: BorderRadius.circular(18), child: child),
+      );
+
+  @override
+  Widget channel({
+    required CameraAudioState camera,
+    required ChannelForm form,
+    required ChannelDress dress,
+    required RoomActions actions,
+    required double levelThreshold,
+    required bool batterySaver,
+  }) =>
+      ToyChannel(
+        camera: camera,
+        form: form,
+        dress: dress,
+        actions: actions,
+        levelThreshold: levelThreshold,
+        batterySaver: batterySaver,
+        pictureOn: true,
+      );
+
+  @override
+  Widget tags(
+          {required List<TaggedRoom> rooms,
+          required bool shown,
+          bool upwards = false}) =>
+      RoomTags(rooms: rooms, shown: shown, upwards: upwards);
+
+  @override
+  Color get darkScreen => const Color(0xFF23292A);
+
+  @override
+  Widget note(String words, {Key? key, required ChannelMood mood}) =>
+      _Note(words, key: key, alarm: mood.isGone);
+
+  @override
+  Widget backKey({required String label, required VoidCallback onTap}) =>
+      PictureKey(
+        label: label,
+        color: ToyColors.black,
+        onTap: onTap,
+        child: const Icon(Icons.close_fullscreen_rounded, size: 26),
+      );
+
+  @override
+  Widget zoomKeys(ZoomHandle zoom) => ZoomKeys(zoom: zoom);
+
+  @override
+  Widget map(ZoomHandle zoom, {required double width}) => PictureMap(
+        view: zoom.shown,
+        width: width,
+        background: const Color(0xCC1A1210),
+        color: ToyColors.yellow,
+        stroke: 2.5,
       );
 }
 

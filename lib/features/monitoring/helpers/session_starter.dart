@@ -14,9 +14,12 @@ import 'session_status.dart';
 /// Lives in a provider, so a start goes on when the screen that asked for it
 /// is gone.
 class SessionStarter {
-  SessionStarter(this._ref);
+  SessionStarter(this._ref, {this._keepAlive = ForegroundServiceManager.start});
 
   final Ref _ref;
+
+  /// What keeps the app running in the background.
+  final Future<void> Function(List<String> names, {String title}) _keepAlive;
 
   /// How often [stop] was called, so a start that is still connecting notices
   /// that it was overtaken.
@@ -57,8 +60,7 @@ class SessionStarter {
     // failed to open must not spend its first second labelled "Listening".
     // Subsequent transitions are pushed by the notifier's own refresh.
     final title = sessionNotificationTitle(sessionStatusOf(cameras));
-    await _try('foreground service',
-        () => ForegroundServiceManager.start(names, title: title));
+    await _try('foreground service', () => _keepAlive(names, title: title));
     await _try('resume flag',
         () => _ref.read(storageProvider).write('was_monitoring', 'true'));
     await _try('media session', () async {
@@ -103,4 +105,5 @@ class SessionStarter {
   }
 }
 
-final sessionStarterProvider = Provider<SessionStarter>(SessionStarter.new);
+final sessionStarterProvider =
+    Provider<SessionStarter>((ref) => SessionStarter(ref));

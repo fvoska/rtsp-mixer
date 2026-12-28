@@ -77,7 +77,7 @@ class _DressUpScreenState extends ConsumerState<DressUpScreen> {
       ref.read(channelDressProvider.notifier).setDress(widget.cameraId, dress);
 
   void _pick(ChannelDress Function(ChannelDress) change) =>
-      _wear(change(_worn(ref.read(channelDressProvider))));
+      _wear(change(_worn(ref.readDresses())));
 
   /// Muted plastic is dimmed and the speaker stuffed: wake the preview so the
   /// part that was just picked can be seen.
@@ -110,7 +110,7 @@ class _DressUpScreenState extends ConsumerState<DressUpScreen> {
   }
 
   void _surprise() {
-    final dresses = ref.read(channelDressProvider);
+    final dresses = ref.readDresses();
     final rooms = ref.read(audioPlayerProvider).value?.cameras ?? const [];
     final next = surpriseDress(
       current: _worn(dresses),
@@ -367,7 +367,7 @@ class _DressUpScreenState extends ConsumerState<DressUpScreen> {
               return ToyChannel(
                 camera: shown,
                 form: form,
-                dress: _worn(ref.watch(channelDressProvider)),
+                dress: _worn(ref.watchDresses()),
                 levelThreshold: trigger,
                 batterySaver: saver,
                 showMenu: false,
@@ -396,7 +396,7 @@ class _DressUpScreenState extends ConsumerState<DressUpScreen> {
         padding: EdgeInsets.only(top: top, bottom: 12),
         child: Consumer(
           builder: (context, ref, _) {
-            final dress = _worn(ref.watch(channelDressProvider));
+            final dress = _worn(ref.watchDresses());
             final groups = _groups(dress, pitch);
             Widget column(List<Widget> children) => Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

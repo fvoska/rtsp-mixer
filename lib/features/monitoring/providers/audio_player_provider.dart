@@ -1965,46 +1965,6 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
     return current.cameras.every((c) => c.isMuted);
   }
 
-  /// Enable or disable video decoding on all active players.
-  Future<void> setVideoEnabled(bool enabled) async {
-    final value = enabled ? 'auto' : 'no';
-    appLog('AUDIO', 'Setting vid=$value on ${_players.length} players');
-    _setAllCamerasConnecting();
-    for (final player in _players.values) {
-      final nativePlayer = player.platform as NativePlayer;
-      await nativePlayer.setProperty('vid', value);
-    }
-    // Restore playing status directly — toggling vid track may not trigger
-    // a buffering event since the audio stream is already flowing.
-    _restoreAllCamerasPlaying();
-  }
-
-  void _setAllCamerasConnecting() {
-    final current = state.value;
-    if (current == null) return;
-    var updated = current;
-    for (int i = 0; i < updated.cameras.length; i++) {
-      if (updated.cameras[i].isLive) {
-        updated = updated.copyWithCamera(i,
-          updated.cameras[i].copyWith(connectionStatus: CameraConnectionStatus.connecting));
-      }
-    }
-    state = AsyncData(updated);
-  }
-
-  void _restoreAllCamerasPlaying() {
-    final current = state.value;
-    if (current == null) return;
-    var updated = current;
-    for (int i = 0; i < updated.cameras.length; i++) {
-      if (updated.cameras[i].connectionStatus == CameraConnectionStatus.connecting) {
-        updated = updated.copyWithCamera(i,
-          updated.cameras[i].copyWith(connectionStatus: CameraConnectionStatus.playing));
-      }
-    }
-    state = AsyncData(updated);
-  }
-
   /// Switch stream quality for a camera. Stops and re-opens with the new URL.
   Future<void> switchQuality(int cameraIndex, String quality) async {
     final current = state.value;

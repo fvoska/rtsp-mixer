@@ -153,6 +153,9 @@ class CameraNotifier extends AsyncNotifier<CameraState> {
           _manualCameras.isNotEmpty ||
           _peerCameras.isNotEmpty) {
         appLog('CAM', 'Keeping cached camera list');
+      } else {
+        // Nothing to show instead: say so, or the list loads forever.
+        state = AsyncError(e, StackTrace.current);
       }
     } finally {
       _loading = false;

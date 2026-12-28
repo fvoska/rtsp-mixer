@@ -6,8 +6,8 @@ import '../logging/app_logger.dart';
 /// - Idempotent init (mirrors ForegroundServiceManager pattern)
 /// - Uses `baby_monitor_alert` channel at Importance.max for heads-up display
 /// - Skips full-screen intent (Android 14 restricts FSI to calling/alarm apps)
-/// - POST_NOTIFICATIONS permission is already granted by MonitoringScreen.initState
-///   (covers both FGS and alert channels — app-wide grant)
+/// - The notification permission is asked for in the setup or when a session
+///   is started; the grant is app-wide and covers this channel too
 class LocalNotificationsManager {
   LocalNotificationsManager._();
 
@@ -20,7 +20,7 @@ class LocalNotificationsManager {
   static Future<void> init() async {
     if (_initialized) return;
     try {
-      const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
+      const androidInit = AndroidInitializationSettings('ic_stat_monitor');
       // Windows: `flutter_local_notifications` v21+ requires explicit
       // initialization settings when the plugin loads on Windows, otherwise
       // every show()/cancel() throws "must be initialized before use". The

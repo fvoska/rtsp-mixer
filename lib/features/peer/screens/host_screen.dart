@@ -18,8 +18,8 @@ import '../services/pairing_code.dart';
 import '../widgets/battery_icon.dart';
 import '../widgets/pairing_qr.dart';
 
-/// "Use this phone as a camera." Reachable before any login (an old phone
-/// in the nursery needs no UniFi console) and from Settings.
+/// "This phone is the microphone." Reachable before any login (an old phone
+/// left in a room needs no UniFi console) and from Settings.
 class HostScreen extends ConsumerWidget {
   const HostScreen({super.key});
 
@@ -50,7 +50,7 @@ class HostScreen extends ConsumerWidget {
     final notifier = ref.read(peerHostProvider.notifier);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Phone as camera')),
+      appBar: AppBar(title: const Text('Phone as microphone')),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(Spacing.lg),
         child: Center(
@@ -121,7 +121,7 @@ class _NameTile extends StatelessWidget {
             maxLength: 32,
             decoration: const InputDecoration(
               hintText: 'Nursery',
-              helperText: 'Shown on the monitoring phone.',
+              helperText: 'Shown on the listening phone.',
               border: OutlineInputBorder(),
             ),
             onSubmitted: (v) => Navigator.of(ctx).pop(v),
@@ -283,7 +283,7 @@ class _PairingCard extends StatelessWidget {
             ),
             const SizedBox(height: Spacing.xs),
             Text(
-              'On the other phone: Monitor → Add → Phone camera, pick this '
+              'On the other phone: Monitor → Add → Pair a spare phone, pick this '
               'phone and type the code — or scan the QR.',
               textAlign: TextAlign.center,
               style: theme.textTheme.bodySmall?.copyWith(
@@ -352,9 +352,9 @@ class _LiveCard extends StatelessWidget {
     final status = context.statusColors;
     final listeners = state.listeners;
     final listenerCopy = switch (listeners) {
-      0 => 'No monitor connected yet',
-      1 => '1 monitor listening',
-      _ => '$listeners monitors listening',
+      0 => 'No phone listening yet',
+      1 => '1 phone listening',
+      _ => '$listeners phones listening',
     };
     return Card.filled(
       margin: EdgeInsets.zero,
@@ -489,7 +489,7 @@ class _PairedDevices extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Paired monitors',
+          'Paired phones',
           style: theme.textTheme.labelLarge?.copyWith(
             color: theme.colorScheme.primary,
           ),
@@ -551,11 +551,11 @@ class _Tips extends StatelessWidget {
         )),
         const SizedBox(height: Spacing.sm),
         Text('• Keep this phone plugged in and on the same Wi‑Fi as the '
-            'monitoring phone.', style: style),
+            'listening phone.', style: style),
         Text('• Sharing keeps running with the screen off — a notification '
             'shows while it does.', style: style),
         Text('• Give this phone a fixed IP in your router if you can; the '
-            'monitor finds it again either way.', style: style),
+            'listening phone finds it again either way.', style: style),
       ],
     );
   }

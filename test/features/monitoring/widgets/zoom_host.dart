@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/logging/app_logger.dart';
-import '../../../core/theme/spacing.dart';
-import '../models/video_view.dart';
-import '../providers/video_views_provider.dart';
-import 'zoom_surface.dart';
+import 'package:rtsp_mixer/core/logging/app_logger.dart';
+import 'package:rtsp_mixer/core/theme/spacing.dart';
+import 'package:rtsp_mixer/features/monitoring/models/video_view.dart';
+import 'package:rtsp_mixer/features/monitoring/providers/video_views_provider.dart';
+import 'package:rtsp_mixer/features/monitoring/widgets/zoom_surface.dart';
 
-export 'zoom_surface.dart' show kDoubleTapZoom;
+export 'package:rtsp_mixer/features/monitoring/widgets/zoom_surface.dart' show kDoubleTapZoom;
 
+/// Hosts [ZoomSurface] the way a card in a scrolling page would, which is the
+/// hardest place for its gestures.
+///
 /// A camera's picture with its zoom remembered under [cameraId].
 class CameraPicture extends ConsumerWidget {
   const CameraPicture({super.key, required this.cameraId, required this.child});

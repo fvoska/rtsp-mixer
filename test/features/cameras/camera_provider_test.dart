@@ -27,6 +27,12 @@ class FakeApiClient extends ProtectApiClient {
       {'low': 'rtsps://fake:7441/$cameraId'};
 }
 
+class _SilentApiClient extends FakeApiClient {
+  @override
+  Future<List<ProtectCamera>> getCameras(String host) async =>
+      throw StateError('no route to host');
+}
+
 ProviderContainer createContainer({
   required StorageService storage,
   required ProtectApiClient api,
@@ -83,6 +89,17 @@ void main() {
       final state = await waitForCamerasWithUrls(c);
       expect(state.cameras, hasLength(3));
       expect(state.cameras[0].name, 'Nursery');
+    });
+
+    test('a console that never answered is an error, not an endless wait',
+        () async {
+      final c = createContainer(
+          storage: StorageService.inMemory(), api: _SilentApiClient());
+      addTearDown(c.dispose);
+      await c.read(cameraNotifierProvider.future);
+      await c.read(cameraNotifierProvider.notifier).loadCameras('10.0.0.1');
+      await pumpEventQueue();
+      expect(c.read(cameraNotifierProvider).hasError, isTrue);
     });
 
     test('toggleCamera adds camera', () async {
