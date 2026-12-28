@@ -16,6 +16,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 2: RTSP Audio Streaming** - Extract audio-only from two RTSP streams simultaneously with per-camera volume control and monitoring UI (completed 2026-04-03)
 - [ ] **Phase 3: Android Background Operation** - Run as foreground service on physical Android device with screen off overnight
 - [ ] **Phase 4: Reliability + Overnight Monitoring** - Auto-reconnect on stream drops, connection status UI, watchdog, and overnight health summary
+- [ ] **Phase 5: Toy mixer redesign** - Playful and Plain looks: toy mixing desk monitor, several pictures at once, per-camera dress-up, onboarding, icon and splash per look
 
 ## Phase Details
 
@@ -81,6 +82,18 @@ Plans:
 - [x] 04-04-push-alert-PLAN.md -- LocalNotificationsManager 5-min alert (D-04 one-shot), ConnectivityListener (D-03 WiFi trigger + debounce)
 - [x] 04-05-health-summary-PLAN.md -- HealthSummaryScreen + MonitoringScreen AppBar icon (D-13/D-15/D-16/D-17)
 **UI hint**: yes
+
+### Phase 5: Toy mixer redesign
+**Goal**: Two looks over one app. Playful turns the live monitor into a toy mixing desk; Plain keeps the same controls without the toy.
+**Depends on**: Phase 4
+**Design**: `docs/superpowers/specs/2026-12-28-toy-mixer-design.md`
+**Plans:** 4 plans
+
+Plans:
+- [ ] 05-01-PLAN.md -- Look setting, toy theme, channels, monitor layouts, pictures, full screen, dress-up
+- [ ] 05-02 -- Plain channels and monitor
+- [ ] 05-03 -- Onboarding, camera picker, sessions, navigation
+- [ ] 05-04 -- App icon and splash per look
 
 ## Progress
 
