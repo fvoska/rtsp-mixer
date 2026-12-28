@@ -100,7 +100,7 @@ abstract final class ToyArt {
   static const _black = 0xFF1A1210, _cream = 0xFFFFF4E0;
   static const _brass = 0xFFE9DFC9, _groove = 0xFF5B4A42;
 
-  /// The plug's head with its brass tip, [y] is the top of the head.
+  /// The head of a loose plug with its brass tip, [y] is the top of the head.
   static List<ToyShape> _plugHead(double y) => [
         _box(-3, y + 22, 6, 14, 2, _brass),
         _box(-10, y, 20, 24, 6, _black),
@@ -111,14 +111,27 @@ abstract final class ToyArt {
         ),
       ];
 
-  /// In its socket; the cable leaves upwards.
+  /// In its socket, seen from the front: a round cap that fills it, so no
+  /// metal shows. The cable leaves upwards.
   static final plugIn = [
     (
-      path: toyPath('M0 -44 V-20'),
+      path: toyPath('M0 -44 V-8'),
       color: const Color(_black),
       stroke: 6.0,
     ),
-    ..._plugHead(-28),
+    _box(-6, -21, 12, 14, 4, _black),
+    (
+      path: toyPath('M-6 -15 h12'),
+      color: const Color(_groove),
+      stroke: 2.0,
+    ),
+    _box(-12, -12, 24, 24, 12, _black),
+    (
+      path: Path()
+        ..addOval(Rect.fromCircle(center: Offset.zero, radius: 7.5)),
+      color: const Color(_groove),
+      stroke: 2.0,
+    ),
   ];
 
   /// Hanging loose: the piece of cable, and the head at its end.
