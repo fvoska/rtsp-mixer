@@ -147,6 +147,19 @@ void main() {
     expect(await storage.read('app_settings'), contains('["n","h","a"]'));
   });
 
+  testWidgets('a hidden room keeps its place while others are dragged',
+      (tester) async {
+    await pumpPicker(tester);
+    container.read(settingsProvider.notifier).setCameraHidden('a', true);
+    await tester.pumpAndSettle();
+    expect(find.text('Attic'), findsNothing);
+    await dragRow(tester, 1, 0);
+    expect(container.read(settingsProvider).cameraOrder, ['h', 'a', 'n']);
+    container.read(settingsProvider.notifier).setCameraHidden('a', false);
+    await tester.pumpAndSettle();
+    expect(shown(tester), ['Hall', 'Attic', 'Nursery']);
+  });
+
   testWidgets('a wide window can still drag, and sorts its grid',
       (tester) async {
     await pumpPicker(tester, width: 1000);

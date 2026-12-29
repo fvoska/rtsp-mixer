@@ -8,7 +8,7 @@ import '../helpers/camera_subtitle.dart';
 import '../models/protect_camera.dart';
 import 'room_row.dart';
 
-/// Every room under the [header]: one column, two when wide. [onReorder] adds
+/// Every room between [header] and [footer]: one column, two when wide. [onReorder] adds
 /// handles, and then it is one column at any width, because dragging needs
 /// that.
 class RoomList extends StatelessWidget {
@@ -16,6 +16,7 @@ class RoomList extends StatelessWidget {
     super.key,
     required this.look,
     required this.header,
+    required this.footer,
     required this.rooms,
     required this.skinOf,
     required this.selectedIds,
@@ -28,6 +29,7 @@ class RoomList extends StatelessWidget {
 
   final AppLook look;
   final Widget header;
+  final Widget footer;
   final List<ProtectCamera> rooms;
   final RoomRowSkin Function(ProtectCamera camera) skinOf;
   final Set<String> selectedIds;
@@ -65,6 +67,7 @@ class RoomList extends StatelessWidget {
             return ReorderableListView.builder(
               padding: padding,
               header: header,
+              footer: footer,
               buildDefaultDragHandles: false,
               proxyDecorator: (child, _, _) => _Lifted(toy: _toy, child: child),
               itemCount: rooms.length,
@@ -80,9 +83,10 @@ class RoomList extends StatelessWidget {
           final lines = (rooms.length / columns).ceil();
           return ListView.builder(
             padding: padding,
-            itemCount: lines + 1,
+            itemCount: lines + 2,
             itemBuilder: (context, line) {
               if (line == 0) return header;
+              if (line > lines) return footer;
               final first = (line - 1) * columns;
               Widget at(int i) => i < rooms.length
                   ? _row(rooms[i], cell, scaler)

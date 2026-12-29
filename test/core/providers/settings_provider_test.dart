@@ -38,6 +38,16 @@ void main() {
       expect(AppSettings.fromJson(s.toJson()), s);
     });
 
+    test('hidden cameras survive a JSON round-trip, and bad values hide none',
+        () {
+      const s = AppSettings(hiddenCameras: {'b', 'a'});
+      expect(AppSettings.fromJson(s.toJson()), s);
+      expect(s, isNot(const AppSettings(hiddenCameras: {'b'})));
+      final bad = AppSettings.fromJson({'useRtsp': true, 'hiddenCameras': 3});
+      expect(bad.hiddenCameras, isEmpty);
+      expect(bad.useRtsp, isTrue);
+    });
+
     test('camera sorting defaults to your order over 7 days, and bad values '
         'do not reset the rest', () {
       final s = AppSettings.fromJson({

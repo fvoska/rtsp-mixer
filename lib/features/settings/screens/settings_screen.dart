@@ -10,6 +10,8 @@ import '../../auth/providers/auth_provider.dart';
 import '../../cameras/helpers/camera_subtitle.dart';
 import '../../cameras/models/protect_camera.dart';
 import '../../cameras/providers/camera_provider.dart';
+import '../../cameras/providers/hidden_cameras_provider.dart';
+import '../../cameras/widgets/hidden_cameras_sheet.dart';
 import '../../landing/models/start_page.dart';
 import '../../monitoring/models/output_loss.dart';
 import '../../monitoring/helpers/session_starter.dart';
@@ -48,6 +50,7 @@ class SettingsScreen extends ConsumerWidget {
         .toList();
     final showConnectionSection = isUnifiMode || manualCameras.isNotEmpty;
     final hostState = ref.watch(peerHostProvider);
+    final hiddenCount = ref.watch(hiddenCameraCountProvider);
 
     return LookPage(
       title: 'Settings',
@@ -249,6 +252,15 @@ class SettingsScreen extends ConsumerWidget {
                   subtitle: authState.host ?? 'Not set',
                   trailing: Icons.edit_outlined,
                   onTap: () => _editLocalHost(context, ref, authState.host),
+                ),
+              if (ref.watch(consoleCamerasProvider).isNotEmpty)
+                LookLink(
+                  icon: Icons.visibility_outlined,
+                  title: 'Cameras to show',
+                  subtitle: hiddenCount == 0
+                      ? 'All. Hide the ones you never listen to.'
+                      : hiddenCamerasLabel(hiddenCount),
+                  onTap: () => showHiddenCamerasSheet(context),
                 ),
               // Global remote address: in Unifi mode it's the console's
               // remote URL; in manual mode it rehosts every camera's stream

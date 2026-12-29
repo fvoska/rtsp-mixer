@@ -20,6 +20,7 @@ import '../providers/camera_state.dart';
 import '../providers/ordered_cameras_provider.dart';
 import 'add_rtsp_camera_dialog.dart';
 import 'delete_camera_dialog.dart';
+import 'hidden_cameras_sheet.dart';
 import 'nothing_plugged_in.dart';
 import 'picker_button.dart';
 import 'picker_header.dart';
@@ -149,7 +150,7 @@ class _Rooms extends ConsumerWidget {
     final (sort, days) = ref.watch(
         settingsProvider.select((s) => (s.cameraSort, s.cameraSortDays)));
     final usable = [
-      for (final c in state.cameras)
+      for (final c in rooms)
         if (cameraTrouble(c) == null) c.id,
     ];
     final chosen = usable.where(state.selectedIds.contains).length;
@@ -178,6 +179,7 @@ class _Rooms extends ConsumerWidget {
                   onRefresh: onRefresh,
                   note: hungry && !roomy ? const PickerNote() : null,
                 ),
+                footer: HiddenCamerasLine(nothingLeft: rooms.isEmpty),
                 rooms: rooms,
                 skinOf: skinOf,
                 selectedIds: state.selectedIds,
@@ -190,11 +192,11 @@ class _Rooms extends ConsumerWidget {
                 onReorder: sort == CameraSort.custom && rooms.length > 1
                     ? (from, to) => ref
                         .read(settingsProvider.notifier)
-                        .setCameraOrder(reorderedIds(
-                          [for (final c in rooms) c.id],
-                          from: from,
-                          to: to,
-                          saved: ref.read(settingsProvider).cameraOrder,
+                        // Hidden rooms keep their places in it.
+                        .setCameraOrder(rearrangedIds(
+                          ref.read(roomOrderProvider),
+                          reorderedIds([for (final c in rooms) c.id],
+                              from: from, to: to),
                         ))
                     : null,
               ),

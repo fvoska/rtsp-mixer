@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/logging/app_logger.dart';
 import '../../../core/models/app_error.dart';
+import '../../../core/providers/settings_provider.dart';
 import '../../../core/storage/storage_service.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../peer/helpers/peer_urls.dart' show mergedAddresses;
@@ -38,19 +39,62 @@ class CameraNotifier extends AsyncNotifier<CameraState> {
   static String _groupKey(RoomGroup group) => 'rooms_${group.name}';
 
   @override
-  Future<CameraState> build() async => const CameraState();
+  Future<CameraState> build() async {
+    ref.listen(settingsProvider.select((s) => s.hiddenCameras),
+        (_, _) => _switchOffHidden());
+    return const CameraState();
+  }
+
+  /// Hidden cameras of the console. One that was added on this phone cannot be
+  /// hidden, whatever settings from somewhere else say.
+  Set<String> get _hidden => ref
+      .read(settingsProvider)
+      .hiddenCameras
+      .difference({for (final c in [..._manualCameras, ..._peerCameras]) c.id});
+
+  /// What nobody can see in the lists must not play, now or when it is shown
+  /// again.
+  Future<void> _switchOffHidden() async {
+    final hidden = _hidden;
+    final wasOn = _selectedIds.any(hidden.contains);
+    _selectedIds = _selectedIds.difference(hidden);
+    final groups = [
+      for (final e in _groupRooms.entries)
+        if (e.value.any(hidden.contains)) e.key,
+    ];
+    for (final group in groups) {
+      _groupRooms[group] = _groupRooms[group]!.difference(hidden);
+    }
+    // While it loads or failed, there is no list to change yet.
+    if (state is AsyncData) _publish();
+    try {
+      if (wasOn) {
+        await ref
+            .read(storageProvider)
+            .saveSelectedCameraIds(_selectedIds.toList());
+      }
+      for (final group in groups) {
+        await _saveGroup(group);
+      }
+    } catch (e) {
+      appLog('CAM', 'Rooms without the hidden ones not saved (continuing): $e');
+    }
+  }
 
   /// The full camera list = Unifi cameras first, then manual cameras, then
   /// paired phones.
   CameraState _compose() {
     final all = [..._unifiCameras, ..._manualCameras, ..._peerCameras];
-    final validIds =
-        _selectedIds.where((id) => all.any((c) => c.id == id)).toSet();
+    final hidden = _hidden;
+    final validIds = _selectedIds
+        .where((id) => !hidden.contains(id) && all.any((c) => c.id == id))
+        .toSet();
     return CameraState(
       cameras: all,
       selectedIds: validIds,
       groupRooms: {
-        for (final e in _groupRooms.entries) e.key: Set.unmodifiable(e.value),
+        for (final e in _groupRooms.entries)
+          e.key: Set.unmodifiable(e.value.difference(hidden)),
       },
     );
   }
@@ -262,13 +306,14 @@ class CameraNotifier extends AsyncNotifier<CameraState> {
     _groupRooms[group] = {...rooms};
     state = AsyncData(_compose());
     try {
-      await ref
-          .read(storageProvider)
-          .write(_groupKey(group), jsonEncode(rooms.toList()));
+      await _saveGroup(group);
     } catch (e) {
       appLog('CAM', 'Rooms of ${group.name} not saved (continuing): $e');
     }
   }
+
+  Future<void> _saveGroup(RoomGroup group) => ref.read(storageProvider).write(
+      _groupKey(group), jsonEncode([...?_groupRooms[group]]));
 
   /// Switches on the rooms [group] listened to last. Nothing changes when they
   /// are on already, or when it has none to offer. Never call this while a
@@ -289,7 +334,7 @@ class CameraNotifier extends AsyncNotifier<CameraState> {
 
   void toggleCamera(String cameraId) {
     final current = state.value;
-    if (current == null) return;
+    if (current == null || _hidden.contains(cameraId)) return;
     final newIds = Set<String>.from(current.selectedIds);
     if (newIds.contains(cameraId)) {
       newIds.remove(cameraId);

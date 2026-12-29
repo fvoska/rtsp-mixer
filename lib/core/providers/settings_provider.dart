@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart' show listEquals, mapEquals;
+import 'package:flutter/foundation.dart' show listEquals, mapEquals, setEquals;
 import 'package:flutter/material.dart' show ThemeMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -188,6 +188,10 @@ class AppSettings {
   /// not in here is on Auto.
   final Map<String, String> qualities;
 
+  /// Cameras of the console that are left out wherever rooms are chosen, by
+  /// camera id.
+  final Set<String> hiddenCameras;
+
   const AppSettings({
     this.useRtsp = false,
     this.audioBufferSeconds = 0.5,
@@ -206,6 +210,7 @@ class AppSettings {
     this.cameraSortDays = kDefaultCameraSortDays,
     this.cameraOrder = const [],
     this.qualities = const {},
+    this.hiddenCameras = const {},
   });
 
   AppSettings copyWith({
@@ -226,6 +231,7 @@ class AppSettings {
     int? cameraSortDays,
     List<String>? cameraOrder,
     Map<String, String>? qualities,
+    Set<String>? hiddenCameras,
   }) =>
       AppSettings(
         useRtsp: useRtsp ?? this.useRtsp,
@@ -246,6 +252,7 @@ class AppSettings {
         cameraSortDays: cameraSortDays ?? this.cameraSortDays,
         cameraOrder: cameraOrder ?? this.cameraOrder,
         qualities: qualities ?? this.qualities,
+        hiddenCameras: hiddenCameras ?? this.hiddenCameras,
       );
 
   @override
@@ -268,7 +275,8 @@ class AppSettings {
           cameraSort == other.cameraSort &&
           cameraSortDays == other.cameraSortDays &&
           listEquals(cameraOrder, other.cameraOrder) &&
-          mapEquals(qualities, other.qualities);
+          mapEquals(qualities, other.qualities) &&
+          setEquals(hiddenCameras, other.hiddenCameras);
 
   @override
   int get hashCode => Object.hash(
@@ -290,6 +298,7 @@ class AppSettings {
         Object.hashAll(cameraOrder),
         Object.hashAllUnordered(
             [for (final e in qualities.entries) Object.hash(e.key, e.value)]),
+        Object.hashAllUnordered(hiddenCameras),
       );
 
   Map<String, dynamic> toJson() => {
@@ -310,6 +319,7 @@ class AppSettings {
         'cameraSortDays': cameraSortDays,
         'cameraOrder': cameraOrder,
         'qualities': qualities,
+        'hiddenCameras': [...hiddenCameras],
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> json) => AppSettings(
@@ -346,6 +356,7 @@ class AppSettings {
         ).round(),
         cameraOrder: _stringList(json['cameraOrder']),
         qualities: _stringMap(json['qualities']),
+        hiddenCameras: _stringList(json['hiddenCameras']).toSet(),
       );
 }
 
@@ -497,6 +508,17 @@ class SettingsNotifier extends Notifier<AppSettings> {
       }),
     );
     appLog('SETTINGS', 'Picture quality of $cameraId: ${quality ?? 'auto'}');
+    _save();
+  }
+
+  void setCameraHidden(String cameraId, bool hidden) {
+    state = state.copyWith(
+      hiddenCameras: Set.unmodifiable({
+        ...state.hiddenCameras.where((id) => id != cameraId),
+        if (hidden) cameraId,
+      }),
+    );
+    appLog('SETTINGS', 'Camera $cameraId ${hidden ? 'hidden' : 'shown'}');
     _save();
   }
 

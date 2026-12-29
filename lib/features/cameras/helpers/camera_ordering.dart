@@ -75,6 +75,11 @@ List<ProtectCamera> orderCameras(
   return [for (final (_, camera) in indexed) camera];
 }
 
+/// Whether [camera] is left out where rooms are chosen. Only those of the
+/// console can be: the others are removed instead.
+bool isHiddenCamera(ProtectCamera camera, Set<String> hidden) =>
+    camera.isUnifi && hidden.contains(camera.id);
+
 /// [items] in the user's own order ([customOrder], camera ids). Those it does
 /// not mention go last and keep their places among themselves.
 List<T> inOrderOf<T>(

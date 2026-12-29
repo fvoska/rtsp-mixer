@@ -8,7 +8,9 @@ import '../../auth/providers/auth_provider.dart';
 import '../../cameras/helpers/camera_subtitle.dart';
 import '../../cameras/models/protect_camera.dart';
 import '../../cameras/providers/camera_provider.dart';
+import '../../cameras/providers/hidden_cameras_provider.dart';
 import '../../cameras/providers/ordered_cameras_provider.dart';
+import '../../cameras/widgets/hidden_cameras_sheet.dart';
 import '../../toy/models/channel_dress.dart';
 import '../../toy/models/channel_palette.dart';
 import '../../toy/providers/channel_dress_provider.dart';
@@ -83,10 +85,14 @@ class _RoomsStepState extends ConsumerState<RoomsStep> {
     final chosen = cameras
         .where((c) => _canListen(c) && selected.contains(c.id))
         .length;
-    final onlyConsole = cameras.every((c) => c.isUnifi);
+    final hidden = ref.watch(hiddenCameraCountProvider);
+    // With some hidden, what is listed is not what the console has.
+    final onlyConsole = hidden == 0 && cameras.every((c) => c.isUnifi);
 
     final lead = cameras.isEmpty
-        ? state.isLoading && !_late
+        ? hidden > 0
+            ? 'Every camera is hidden.'
+            : state.isLoading && !_late
             ? 'Looking for cameras.'
             : state.isLoading
                 ? 'The console has not sent its cameras yet. Check that this '
@@ -149,6 +155,14 @@ class _RoomsStepState extends ConsumerState<RoomsStep> {
                     onPressed: widget.onAddSource,
                     textStyle: style.label(16),
                   ),
+                  // Only the way back: a first setup has enough to decide.
+                  if (hidden > 0)
+                    SetupLink(
+                      label: hiddenCamerasLabel(hidden),
+                      icon: Icons.visibility_outlined,
+                      onPressed: () => showHiddenCamerasSheet(context),
+                      textStyle: style.label(16),
+                    ),
                   if (hasConsole)
                     SetupLink(
                       label: 'Refresh',
