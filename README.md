@@ -16,7 +16,15 @@ Point it at whatever cameras you already have.
 
 - **UniFi Protect** via the official integration API (`X-API-Key`) — automatic camera discovery and per-camera RTSPS stream URLs, no manual copy-paste.
 - **Manual RTSP/RTSPS cameras** for everyone else — Reolink, Tapo, or any generic RTSP source. A skip-UniFi setup path lets non-UniFi users go straight to adding their own stream URLs.
-- **A spare phone as a camera** — run Roomtone on the phone in the nursery, tap "Use this phone as a camera", and it shares its microphone over Wi‑Fi. See *Phone-to-phone* below.
+- **A spare phone as a camera** — run Roomtone on the phone in the nursery, tap "Use this phone as the microphone" on the landing page, and it shares its microphone over Wi‑Fi, or from anywhere with Tailscale. See *Phone-to-phone* below.
+
+## The landing page
+
+One tap to tonight's setup: the **home cameras**, the **paired phones** (they remember their own rooms each), or **this phone as the microphone**. It tells you whether the phone in the other room answers and how its battery is doing, how last night went, and what could spoil this one: a phone that is turned down or not charging, missing permissions, mobile data.
+
+*Settings > When Roomtone opens* decides where the app starts: with the home cameras (the default), the paired phones, the microphone or the landing page. It opens ready and waits for your tap. If it was listening or sharing when it closed, it goes on with that at once.
+
+<img src="docs/screenshots/playful-landing.png" width="250" alt="The landing page: a red tile for the home cameras Nursery and Big kid room, a blue one for the paired phone Old Pixel with its battery at 84%, a green one to use this phone as the microphone, below them a note that this phone is not charging, and the last session">
 
 ## Phone-to-phone
 
@@ -25,6 +33,7 @@ No camera at all? Two phones are enough.
 - **Host mode** turns any phone running Roomtone into a camera: it captures its microphone and serves it on the local network, and keeps doing so overnight with the screen off (foreground service, wake + Wi‑Fi lock, automatic microphone recovery).
 - **Auto-discovery** — the monitoring phone finds hosts on the same Wi‑Fi by itself; no IP addresses to type.
 - **Pairing by code or QR** — the host shows a one-time 6-digit code and a QR code; type the code or scan it once, and the pairing is remembered on both ends. Wrong-code guessing is throttled, each code is spent after use, and the host lists paired monitors and can unpair them any time.
+- **Works away from home** — on holiday, with both phones on mobile data, put them in the same [Tailscale](https://tailscale.com) network (or any other VPN). The QR code holds every address of the phone, so the same code works at home and on the road, and phones that were paired at home find each other through the VPN. When either phone is on mobile data the sound is sent once and in half the size: about 100 MB an hour. Step by step in the app under *Help & setup guides > Two phones away from home*.
 - **Same pipeline as every other camera** — a paired phone is just another camera in the mix: per-camera volume, reconnect-forever, zombie detection, alerts, and session history all apply. If the host's Wi‑Fi address changes, the monitor finds it again by id.
 - **Host battery on the monitor** — the phone in the nursery reports its battery level and whether it is plugged in; the monitoring phone shows it with that room and warns before you fall asleep if the host is running down unplugged.
 - Everything stays on your LAN; nothing is relayed through the cloud.

@@ -380,7 +380,7 @@ class _Warnings extends ConsumerWidget {
         LookLink(
           icon: Icons.signal_cellular_alt_rounded,
           title: 'On mobile data',
-          subtitle: 'A paired phone takes about 70 MB an hour. Home cameras '
+          subtitle: 'A paired phone takes about 100 MB an hour. Home cameras '
               'and phones need a VPN from here. Tap for how that works.',
           onTap: () => context.push('/help?topic=away'),
         ),

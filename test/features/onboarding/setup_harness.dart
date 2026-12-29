@@ -25,6 +25,7 @@ import 'package:rtsp_mixer/features/monitoring/models/player_state.dart';
 import 'package:rtsp_mixer/features/monitoring/providers/audio_player_provider.dart';
 import 'package:rtsp_mixer/features/monitoring/providers/session_history_provider.dart';
 import 'package:rtsp_mixer/features/onboarding/services/setup_permissions.dart';
+import 'package:rtsp_mixer/features/peer/models/battery_status.dart';
 import 'package:rtsp_mixer/features/peer/providers/peer_host_provider.dart';
 import 'package:rtsp_mixer/features/peer/services/battery_monitor.dart';
 import 'package:rtsp_mixer/features/peer/services/mic_capture.dart';
@@ -176,6 +177,14 @@ class FakePermissions implements SetupPermissions {
   }
 }
 
+class _Battery extends NoBatterySource {
+  const _Battery(this.status);
+  final BatteryStatus? status;
+
+  @override
+  Future<BatteryStatus?> read() async => status;
+}
+
 class _FakeMic implements AudioCaptureSource {
   @override
   Future<bool> hasPermission({bool request = true}) async => true;
@@ -203,6 +212,8 @@ class SetupHarness {
     FakeConsole? console,
     FakePermissions? permissions,
     this.link = const SettingsLink(),
+    this.phonesAnswer = false,
+    this.battery,
   })  : console = console ?? FakeConsole(),
         permissions = permissions ?? FakePermissions(needed: false),
         storage = _Storage() {
@@ -216,6 +227,12 @@ class SetupHarness {
   final FakePermissions permissions;
   final StorageService storage;
   final SettingsLink link;
+
+  /// Whether paired phones are there when the landing page asks.
+  final bool phonesAnswer;
+
+  /// Of this phone.
+  final BatteryStatus? battery;
   final audio = <FakeAudio>[];
   late ProviderContainer container;
 
@@ -259,9 +276,13 @@ class SetupHarness {
             )),
         audioCaptureSourceProvider.overrideWithValue(_FakeMic()),
         // Plugins and sockets never answer in a widget test.
-        batterySourceProvider.overrideWithValue(const NoBatterySource()),
+        batterySourceProvider.overrideWithValue(_Battery(battery)),
         onMobileDataProvider.overrideWithValue(() async => false),
-        peerAddressResolverProvider.overrideWithValue((_) async => null),
+        peerAddressResolverProvider.overrideWithValue((phone) async =>
+            phonesAnswer ? PeerSighting(phone.defaultStreamUrl!) : null),
+        phoneStatusProvider.overrideWithValue((_) async => {
+              'battery': {'percent': 84, 'plugged': true},
+            }),
         peerHostOptionsProvider.overrideWithValue(PeerHostOptions(
           bindAddress: InternetAddress.loopbackIPv4,
           httpPort: 0,

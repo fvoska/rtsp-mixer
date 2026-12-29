@@ -17,6 +17,7 @@ import 'package:rtsp_mixer/features/monitoring/helpers/session_starter.dart';
 import 'package:rtsp_mixer/features/monitoring/screens/monitoring_screen.dart';
 import 'package:rtsp_mixer/features/onboarding/models/setup_gate_state.dart';
 import 'package:rtsp_mixer/features/onboarding/providers/setup_gate.dart';
+import 'package:rtsp_mixer/features/peer/models/battery_status.dart';
 import 'package:rtsp_mixer/features/peer/providers/peer_host_provider.dart';
 import 'package:rtsp_mixer/features/peer/screens/host_screen.dart';
 
@@ -190,6 +191,19 @@ void main() {
       await tester.tap(find.text('Home cameras'));
       await settle(tester);
       expect(rooms(app).selectedIds, {'m1', 'm2'});
+      await app.close(tester);
+    });
+
+    testWidgets('tells which phone is there, and what this one lacks',
+        (tester) async {
+      final app = SetupHarness(
+        stored: _stored(page: StartPage.landing),
+        phonesAnswer: true,
+        battery: const BatteryStatus(percent: 41, plugged: false),
+      );
+      await app.open(tester);
+      expect(find.text('Old Pixel, battery 84% · charging'), findsOneWidget);
+      expect(find.text('Not charging, battery at 41%'), findsOneWidget);
       await app.close(tester);
     });
 

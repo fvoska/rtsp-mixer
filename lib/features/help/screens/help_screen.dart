@@ -180,8 +180,8 @@ class HelpScreen extends StatelessWidget {
             _Note('Try it before you rely on it: switch off the Wi‑Fi on both '
                 'phones and listen for a while with the screens off.'),
             _Note('As soon as one of the phones is on mobile data Roomtone '
-                'sends the sound in a smaller format. Count on about 70 MB an '
-                'hour, or 0.6 GB a night, on each phone.'),
+                'sends the sound in a smaller format. Count on about 100 MB an '
+                'hour, or 0.8 GB a night, on each phone.'),
             _Note('No sound? Check that Tailscale is on on both phones, that '
                 'no other VPN took its place (Android runs one at a time), '
                 'and that you are still signed in: Tailscale asks for that '

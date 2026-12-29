@@ -16,7 +16,8 @@ network namespaces, each behind a carrier-style NAT:
 - Fails: the QR code (it held one address, the mobile one), finding the phone by
   itself (a VPN carries no broadcast), and a phone paired at home (only the home
   address was remembered).
-- The sound is fetched twice, to play it and for the meter: 1.9 GB in 8 hours.
+- The sound is fetched twice, to play it and for the meter: 334 MB an hour,
+  2.7 GB in 8 hours. (1.9 GB of it is sound, the rest is packaging.)
 
 ## Approaches
 
@@ -59,3 +60,12 @@ Landing page
 - `AppSettings.startPage`: cameras (default), phones, microphone, landing page.
 
 Out of reach here: real Android phones. To be tried by hand before a trip.
+
+## What came of it
+
+On the same tailnet, with the player of the app: the QR code pairs, 101 MB an
+hour (0.8 GB in 8 hours), and after both phones lost their Wi-Fi the sound was
+back through the VPN in 7.5 s. Two faults showed up on the way and are fixed:
+the host hung up on a listener as soon as the send buffer was full instead of 5 s
+later, and every phone took 6 s to open because mpv analysed a stream whose
+header says it all.
