@@ -643,7 +643,7 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
   /// elapsed grace window is distinguishable from a real completion
   /// (null = alive, any other string = an error-stream event). Never reuse
   /// null for timeout — null means alive.
-  static const _confirmTimedOut = '__gsd_confirm_timed_out__';
+  static const _confirmTimedOut = '__confirm_timed_out__';
 
   /// Cameras with an open/candidate loop currently running. Guards against
   /// a supervisor retry timer firing mid-attempt and running a second
