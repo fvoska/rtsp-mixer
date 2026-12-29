@@ -101,6 +101,12 @@ double _clampedDouble(Object? raw, double fallback, double min, double max) {
 /// comfortably above poll jitter on a calm night, well below a cry.
 const kDefaultLevelThreshold = 0.25;
 
+/// How far the activity trigger slider goes, and what copied settings are
+/// clamped to. It ends short of 1: the meter never rises above that, so a
+/// trigger there would never fire.
+const kMinLevelThreshold = 0.05;
+const kMaxLevelThreshold = 0.95;
+
 class AppSettings {
   /// Use plain RTSP (port 7447) instead of RTSPS (port 7441 + SRTP).
   final bool useRtsp;
@@ -122,7 +128,8 @@ class AppSettings {
 
   /// Sound level (0..1, relative to the room's noise floor — see
   /// `AudioLevelTracker`) above which a camera card lights up its border.
-  /// 0.05 = most sensitive (almost any sound), 0.6 = least (loud sounds only).
+  /// [kMinLevelThreshold] = most sensitive (almost any sound),
+  /// [kMaxLevelThreshold] = least (only the very loudest sounds).
   ///
   /// Persisted under the key `levelThreshold`. The previous meter stored a
   /// peak-to-trough *variation* threshold under `activityThreshold` with a
