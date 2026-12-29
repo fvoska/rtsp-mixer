@@ -50,6 +50,7 @@ class SessionPulse {
       if (room.silenceDuration >= 1)
         'no sound for ${room.silenceDuration.round()} s',
       ?room.activeQuality,
+      if (room.pictureQuality case final q?) 'picture $q',
       if (room.errorMessage case final e?) 'error: $e',
     ].join(', ');
   }

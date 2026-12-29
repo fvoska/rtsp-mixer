@@ -133,7 +133,7 @@ See sound without turning the volume up.
 
 - Local console address **plus an optional remote-URL fallback** (VPN / Tailscale) — configurable per console and per camera. It tries local first, then remote, so you keep working on the road.
 - **RTSPS by default**, with a plain-RTSP option when you need it.
-- **Quality selection** — defaults to the lowest stream since the audio is identical across qualities, saving bandwidth and battery.
+- **Picture quality per camera** — Auto by default: as sharp as the network allows, smaller as soon as a picture falls behind or a room loses sound, and low on battery saver or mobile data. Or choose one; it is remembered. The sound always uses the smallest stream, since it is identical in all of them, so changing the quality never interrupts it.
 
 ## Persistence & UX
 

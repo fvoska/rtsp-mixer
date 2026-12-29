@@ -129,9 +129,9 @@ class SettingsScreen extends ConsumerWidget {
             SwitchListTile(
               title: const Text('Battery saver'),
               subtitle: Text(settings.batterySaverMode
-                  ? 'Meters and stream details are off. The audio streaming and auto-reconnect keep running.'
-                  : 'Turns the meters off, so the phone wakes up less at '
-                      'night.'),
+                  ? 'Meters and stream details are off, and pictures on Auto are low quality. The audio streaming and auto-reconnect keep running.'
+                  : 'Turns the meters off and keeps pictures on Auto at low '
+                      'quality, so the phone does less at night.'),
               value: settings.batterySaverMode,
               onChanged: notifier.setBatterySaverMode,
             ),

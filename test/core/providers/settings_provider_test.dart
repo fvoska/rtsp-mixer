@@ -2,6 +2,8 @@ import 'package:flutter/material.dart' show ThemeMode;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:rtsp_mixer/core/providers/settings_provider.dart';
+import 'package:rtsp_mixer/core/storage/storage_service.dart';
+import 'package:rtsp_mixer/features/auth/providers/auth_provider.dart';
 import 'package:rtsp_mixer/features/cameras/models/camera_sort.dart';
 
 void main() {
@@ -230,6 +232,56 @@ void main() {
       test('wrong type', () {
         expect(AppSettings.fromJson({'oledDark': 'yes'}).oledDark, isFalse);
       });
+    });
+  });
+
+  group('AppSettings.qualities', () {
+    test('is empty by default: every camera is on Auto', () {
+      expect(const AppSettings().qualities, isEmpty);
+      expect(AppSettings.fromJson(const {}).qualities, isEmpty);
+    });
+
+    test('round-trips, and counts for equality whatever the order', () {
+      const a = AppSettings(qualities: {'a': 'high', 'b': 'low'});
+      expect(AppSettings.fromJson(a.toJson()), a);
+      const b = AppSettings(qualities: {'b': 'low', 'a': 'high'});
+      expect(b, a);
+      expect(b.hashCode, a.hashCode);
+      expect(const AppSettings(qualities: {'a': 'low'}), isNot(a));
+      expect(a.copyWith(useRtsp: true).qualities, a.qualities);
+    });
+
+    test('takes what makes sense from a damaged file', () {
+      expect(AppSettings.fromJson(const {'qualities': 'high'}).qualities,
+          isEmpty);
+      expect(
+          AppSettings.fromJson(const {
+            'qualities': {'a': 'high', 'b': 3},
+          }).qualities,
+          {'a': 'high'});
+    });
+
+    test('is stored when set, and forgotten with Auto', () async {
+      final storage = StorageService.inMemory();
+      ProviderContainer open() {
+        final c = ProviderContainer(
+            overrides: [storageProvider.overrideWithValue(storage)]);
+        addTearDown(c.dispose);
+        return c;
+      }
+
+      final first = open();
+      await first.read(settingsProvider.notifier).loaded;
+      first.read(settingsProvider.notifier)
+        ..setQuality('a', 'high')
+        ..setQuality('b', 'low')
+        ..setQuality('b', null);
+      await Future<void>.delayed(Duration.zero);
+
+      final next = open();
+      next.read(settingsProvider);
+      await next.read(settingsProvider.notifier).loaded;
+      expect(next.read(settingsProvider).qualities, {'a': 'high'});
     });
   });
 

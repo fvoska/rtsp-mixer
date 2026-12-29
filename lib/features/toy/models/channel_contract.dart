@@ -33,7 +33,7 @@ class RoomActions {
   final VoidCallback? onToggleVideo;
   final VoidCallback onDressUp;
 
-  /// Null when the camera offers a single quality.
+  /// Null when the camera offers a single quality, or no picture is shown.
   final VoidCallback? onQuality;
   final VoidCallback onDetails;
   final VoidCallback onRemove;

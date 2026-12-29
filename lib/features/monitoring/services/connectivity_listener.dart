@@ -30,6 +30,15 @@ class ConnectivityListener {
   Timer? _debounceTimer;
   bool? _lastKnownHasLan; // null = never evaluated
 
+  /// The phone has mobile data and nothing else: every megabyte counts.
+  bool get onMobileData => _onMobileData;
+  bool _onMobileData = false;
+
+  void _note(List<ConnectivityResult> results) => _onMobileData =
+      results.contains(ConnectivityResult.mobile) &&
+          !results.contains(ConnectivityResult.wifi) &&
+          !results.contains(ConnectivityResult.ethernet);
+
   /// Start listening. Must pair with cancel().
   ///
   /// Subscribes synchronously (no `await` before `listen`) so callers do not
@@ -43,6 +52,7 @@ class ConnectivityListener {
     _sub?.cancel();
     _sub = _stream.listen((results) {
       try {
+        _note(results);
         final hasWifi = results.contains(ConnectivityResult.wifi);
         final hasEthernet = results.contains(ConnectivityResult.ethernet);
         final lanReachable = hasWifi || hasEthernet;
@@ -56,6 +66,7 @@ class ConnectivityListener {
       // Only seed if no event has already established the state, otherwise
       // we'd clobber a real edge.
       if (_lastKnownHasLan == null) {
+        _note(initial);
         _lastKnownHasLan = initial.contains(ConnectivityResult.wifi) ||
             initial.contains(ConnectivityResult.ethernet);
         appLog('CONN',

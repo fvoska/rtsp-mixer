@@ -59,10 +59,6 @@ class _Audio extends AudioPlayerNotifier {
   }
 
   @override
-  Future<void> switchQuality(int cameraIndex, String quality) async =>
-      calls.add('quality ${rooms[cameraIndex].cameraId} $quality');
-
-  @override
   Future<void> setVideoEnabledForCamera(String cameraId, bool enabled) async =>
       calls.add('video $cameraId ${enabled ? 'on' : 'off'}');
 
