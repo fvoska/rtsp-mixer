@@ -23,13 +23,34 @@ class PeerLevelPoller {
     this.staleAfter = const Duration(seconds: 3),
     this.onTold,
     Future<Map<String, dynamic>?> Function(String url, Duration timeout)? fetch,
-  }) : _fetch = fetch ?? fetchStatus;
+  }) {
+    _fetch = fetch ?? _fetchOverOne;
+  }
 
   final Duration interval;
   final Duration timeout;
   final Duration staleAfter;
-  final Future<Map<String, dynamic>?> Function(String url, Duration timeout)
-      _fetch;
+  late final Future<Map<String, dynamic>?> Function(
+      String url, Duration timeout) _fetch;
+
+  /// Kept between polls: a connection of its own for each would be more
+  /// traffic than the answers.
+  HttpClient? _client;
+
+  Future<Map<String, dynamic>?> _fetchOverOne(
+      String url, Duration timeout) async {
+    final client = _client ??= HttpClient()
+      ..connectionTimeout = timeout
+      ..idleTimeout = const Duration(seconds: 10);
+    try {
+      return await _get(client, url, timeout);
+    } catch (_) {
+      // It may hang on an address the phone has left.
+      if (identical(_client, client)) _client = null;
+      client.close(force: true);
+      rethrow;
+    }
+  }
 
   /// What a phone says about its network, whenever that changes: where it can
   /// be reached, and whether it is on mobile data.
@@ -60,6 +81,7 @@ class PeerLevelPoller {
 
   void stop(String cameraId) {
     _entries.remove(cameraId)?.timer.cancel();
+    if (_entries.isEmpty) _closeClient();
   }
 
   void stopAll() {
@@ -67,6 +89,12 @@ class PeerLevelPoller {
       e.timer.cancel();
     }
     _entries.clear();
+    _closeClient();
+  }
+
+  void _closeClient() {
+    _client?.close(force: true);
+    _client = null;
   }
 
   bool _isStale(_Entry e) =>
@@ -147,18 +175,23 @@ class PeerLevelPoller {
       String url, Duration timeout) async {
     final client = HttpClient()..connectionTimeout = timeout;
     try {
-      final req = await client.getUrl(Uri.parse(url)).timeout(timeout);
-      final res = await req.close().timeout(timeout);
-      if (res.statusCode != 200) {
-        await res.drain<void>();
-        return null;
-      }
-      final body = await utf8.decoder.bind(res).join().timeout(timeout);
-      final decoded = jsonDecode(body);
-      return decoded is Map<String, dynamic> ? decoded : null;
+      return await _get(client, url, timeout);
     } finally {
       client.close(force: true);
     }
+  }
+
+  static Future<Map<String, dynamic>?> _get(
+      HttpClient client, String url, Duration timeout) async {
+    final req = await client.getUrl(Uri.parse(url)).timeout(timeout);
+    final res = await req.close().timeout(timeout);
+    if (res.statusCode != 200) {
+      await res.drain<void>();
+      return null;
+    }
+    final body = await utf8.decoder.bind(res).join().timeout(timeout);
+    final decoded = jsonDecode(body);
+    return decoded is Map<String, dynamic> ? decoded : null;
   }
 }
 

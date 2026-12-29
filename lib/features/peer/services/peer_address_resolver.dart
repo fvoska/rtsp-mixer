@@ -27,8 +27,8 @@ final peerAddressResolverProvider =
 /// Finds out where a paired phone is right now: on this network, or at one of
 /// the addresses it once told, which is how it is found through a VPN.
 ///
-/// Null when it did not answer in time or anything at all went wrong. Never
-/// throws: the stored URL stays the fallback.
+/// Null when it answers nowhere. Never throws: when the search itself fails,
+/// the last address is as good as any.
 typedef PeerAddressResolver = Future<PeerSighting?> Function(
     ProtectCamera camera);
 
@@ -61,7 +61,7 @@ Future<PeerSighting?> resolvePeer(
     );
     final name = camera.name ?? camera.id;
     if (found == null) {
-      appLog('PEER', '$name: does not answer anywhere, trying the last address');
+      appLog('PEER', '$name: does not answer anywhere');
       return null;
     }
     final url = repointPeerUrl(current, found.address, found.port);
@@ -71,6 +71,7 @@ Future<PeerSighting?> resolvePeer(
     return PeerSighting(url, onMobileData: found.onMobileData);
   } catch (e) {
     appLog('PEER', 'resolvePeer failed (keeping last address): $e');
-    return null;
+    final last = camera.rtspsStreamUrls['stream'];
+    return last == null ? null : PeerSighting(last);
   }
 }

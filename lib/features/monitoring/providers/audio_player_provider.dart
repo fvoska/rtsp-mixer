@@ -988,7 +988,8 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
       // Without a microphone there would be nothing to ask for.
       if (!camera.isMicEnabled) _wantsAllMedia.add(camera.id);
       await _applyPlaybackTuning(nativePlayer,
-          soundOnly: _soundOnlyFor(camera.id, url));
+          soundOnly: _soundOnlyFor(camera.id, url),
+          fromPhone: isPeerStreamUrl(url));
       // This player is the sound. Pictures have their own, see PictureStream.
       await nativePlayer.setProperty('vid', 'no');
 
@@ -1779,6 +1780,7 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
     bool forTap = false,
     bool soundOnly = false,
     bool pictureOnly = false,
+    bool fromPhone = false,
   }) async {
     final settings = ref.read(settingsProvider);
     final buffered = !forTap && settings.streamMode == StreamMode.buffered;
@@ -1795,18 +1797,20 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
         if (pictureOnly) 'allowed_media_types=video',
       ].join(','),
     );
-    // The stream describes its sound itself; looking for more costs seconds
+    // The stream describes its sound itself (that of a phone in the header of
+    // its WAV); looking for more costs seconds
     // of silence with every (re)connect. Both are the defaults otherwise, as
     // a player is used again.
     await nativePlayer.setProperty(
         'demuxer-lavf-analyzeduration',
-        soundOnly
+        soundOnly || fromPhone
             ? '0.1'
             : pictureOnly
                 ? '1'
                 : '0');
     await nativePlayer.setProperty(
-        'demuxer-lavf-probe-info', soundOnly ? 'nostreams' : 'auto');
+        'demuxer-lavf-probe-info',
+        soundOnly || fromPhone ? 'nostreams' : 'auto');
     await nativePlayer.setProperty('cache', 'yes');
     // media_kit turns cache-on-disk on for every player; a live stream must
     // never be spooled to flash all night.
@@ -1855,7 +1859,15 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
     var cam = current.cameras[idx];
     // A paired phone that dropped may have come back on a new address —
     // re-resolve it before rebuilding candidates (bounded, never throws).
-    if (cam.isPeer) cam = await _refreshPeerCandidates(cameraId, cam);
+    if (cam.isPeer) {
+      cam = await _refreshPeerCandidates(cameraId, cam);
+      // Its last address would only cost seconds until that times out, while
+      // the phone may turn up at another one: a VPN needs a moment to find a
+      // new way after the Wi-Fi is gone.
+      if (_absentPhones.contains(cameraId)) {
+        throw StateError('${cam.cameraName} does not answer anywhere');
+      }
+    }
     // Rebuild the ordered [local, remote] candidate list instead of blindly
     // retrying activeStreamUrl. Local comes first so recovery re-prefers the LAN stream when the parent is back home,
     // even if the session had fallen back to the remote URL.
@@ -1896,7 +1908,8 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
     // Re-apply tuning properties — hedge against Pitfall 3 (property reset).
     try {
       await _applyPlaybackTuning(nativePlayer,
-          soundOnly: _soundOnlyFor(cameraId, candidates.first.url));
+          soundOnly: _soundOnlyFor(cameraId, candidates.first.url),
+          fromPhone: isPeerStreamUrl(candidates.first.url));
       await nativePlayer.setProperty('vid', 'no');
     } catch (e) {
       appLog('RECONNECT', '$cameraId: tuning re-apply failed (continuing): $e');
@@ -1953,6 +1966,11 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
         ref.read(peerAddressResolverProvider)(camera),
         _connectivityListener.look(),
       ).wait;
+      if (sighting == null) {
+        _absentPhones.add(camera.id);
+      } else {
+        _absentPhones.remove(camera.id);
+      }
       final known = camera.rtspsStreamUrls['stream'];
       final url = sighting?.url ?? known;
       if (url == null || url.isEmpty) return camera;
@@ -1975,10 +1993,14 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
       return camera.copyWith(
           rtspsStreamUrls: {'stream': peerUrlInFormat(url, lean: lean)});
     } catch (e) {
+      _absentPhones.remove(camera.id);
       appLog('PEER', 'address refresh for ${camera.id} failed (keeping): $e');
       return camera;
     }
   }
+
+  /// Paired phones that answered nowhere when they were last looked for.
+  final Set<String> _absentPhones = {};
 
   void _onPhoneTold(String cameraId, List<String> addresses, bool mobile) {
     try {

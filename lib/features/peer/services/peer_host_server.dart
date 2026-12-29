@@ -438,7 +438,14 @@ class _AudioListener {
   final UlawEncoder? encoder;
 
   StreamSubscription<Uint8List>? _sub;
-  Future<void>? _flush;
+
+  /// A flush is on its way; until it is through the socket takes nothing.
+  bool _flushing = false;
+
+  /// What came meanwhile, in order.
+  final _waiting = BytesBuilder(copy: false);
+
+  /// Bytes the system has not taken over yet.
   int _pending = 0;
   bool _closed = false;
 
@@ -460,15 +467,21 @@ class _AudioListener {
       close('too slow (${_pending}B behind)');
       return;
     }
+    _waiting.add(chunk);
+    if (!_flushing) _send();
+  }
+
+  void _send() {
+    if (_closed || _waiting.isEmpty) return;
+    final bytes = _waiting.takeBytes();
+    _flushing = true;
     try {
-      socket.add(chunk);
-      _flush ??= socket.flush().then((_) {
-        _pending = 0;
-        _flush = null;
-      }, onError: (Object e) {
-        _flush = null;
-        close('flush failed: $e');
-      });
+      socket.add(bytes);
+      unawaited(socket.flush().then((_) {
+        _flushing = false;
+        _pending -= bytes.length;
+        _send();
+      }, onError: (Object e) => close('flush failed: $e')));
     } catch (e) {
       close('write threw: $e');
     }
@@ -482,6 +495,7 @@ class _AudioListener {
       unawaited(_sub?.cancel());
     } catch (_) {}
     _sub = null;
+    _waiting.clear();
     try {
       // destroy() drops both directions at once — a live stream has nothing
       // worth flushing to a listener that is going away.

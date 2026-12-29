@@ -247,4 +247,64 @@ void main() {
     expect(h.server.isRunning, isFalse);
     client.close(force: true);
   });
+
+  test('a monitor that hangs for a moment gets everything, one that does not '
+      'come back is let go', () async {
+    final audio = StreamController<Uint8List>.broadcast();
+    const backlog = 4 * 1024 * 1024;
+    final server = PeerHostServer(
+      hostId: 'h',
+      hostName: () => 'n',
+      pairingCode: () => '1',
+      isTokenValid: (_) => true,
+      issueToken: (_, _) async => 't',
+      audio: audio.stream,
+      currentLevel: () => 0,
+      maxBacklog: const Duration(
+          milliseconds: backlog * 1000 ~/ kPeerBytesPerSecond),
+    );
+    addTearDown(audio.close);
+    addTearDown(server.stop);
+    final port = await server.start(
+        bindAddress: InternetAddress.loopbackIPv4, preferredPort: 0);
+    final socket = await Socket.connect('127.0.0.1', port);
+    addTearDown(socket.destroy);
+    socket.write('GET $kPeerAudioPath?token=t HTTP/1.1\r\nHost: x\r\n\r\n');
+    final got = BytesBuilder();
+    final sub = socket.listen(got.add);
+    await waitFor(() => server.connectionCount == 1, reason: 'connected');
+    await waitFor(() => got.length > 44, reason: 'the header arrives');
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    final before = got.length;
+
+    // Far more than the system takes off our hands by itself.
+    sub.pause();
+    const size = 64 * 1024;
+    var sent = 0;
+    Future<void> send(int chunks) async {
+      for (var i = 0; i < chunks; i++) {
+        audio.add(Uint8List(size)..fillRange(0, size, sent++ & 0xFF));
+        await Future<void>.delayed(const Duration(milliseconds: 1));
+      }
+    }
+
+    // The system may hold several megabytes; push until it no longer does.
+    await send(100);
+    expect(server.connectionCount, 1, reason: 'still within its backlog');
+    sub.resume();
+    await waitFor(() => got.length >= before + sent * size,
+        reason: 'everything arrives');
+    final bytes = got.takeBytes().sublist(before);
+    expect(bytes, hasLength(sent * size));
+    for (var i = 0; i < sent; i++) {
+      expect(bytes[i * size], i & 0xFF, reason: 'chunk $i is in its place');
+      expect(bytes[i * size + size - 1], i & 0xFF);
+    }
+
+    sub.pause();
+    for (var i = 0; i < 40 && server.connectionCount > 0; i++) {
+      await send(20);
+    }
+    expect(server.connectionCount, 0, reason: 'too far behind');
+  });
 }
