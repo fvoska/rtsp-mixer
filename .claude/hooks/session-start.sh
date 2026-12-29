@@ -30,9 +30,12 @@ ARCHIVE_URL="https://storage.googleapis.com/flutter_infra_release/releases/stabl
 log() { echo "[session-start] $*"; }
 
 # --- Install Flutter (skip if the pinned version is already present) ----------
+# The SDK names its version in bin/cache/flutter.version.json; the plain
+# `version` file older releases had in the root is gone.
 installed_version=""
 if [ -x "${FLUTTER_BIN}/flutter" ]; then
-  installed_version="$(cat "${FLUTTER_HOME}/version" 2>/dev/null || true)"
+  installed_version="$(sed -n 's/.*"frameworkVersion": *"\([^"]*\)".*/\1/p' \
+    "${FLUTTER_BIN}/cache/flutter.version.json" 2>/dev/null || true)"
 fi
 
 if [ "${installed_version}" != "${FLUTTER_VERSION}" ]; then
@@ -77,32 +80,6 @@ log "Fetching project dependencies (flutter pub get) ..."
 # first test run doesn't stall on a download mid-session.
 log "Precaching universal + linux artifacts ..."
 flutter precache --universal --linux >/dev/null 2>&1 || true
-
-# --- Set up GSD (open-gsd/gsd-core) -------------------------------------------
-# GSD is installed REPO-LEVEL: its payload (commands, agents, hook scripts
-# under .claude/) is committed to the repo, so the /gsd-* workflow commands
-# that CLAUDE.md's "GSD Workflow Enforcement" section expects work in any
-# session out of the box. The one piece that is NOT committed is
-# .claude/settings.local.json — the installer writes machine-specific hook
-# registrations there (absolute node path), so it is gitignored and has to be
-# regenerated once per container by re-running the installer.
-#
-# Pinned to the version of the committed payload. To upgrade GSD: bump this
-# pin, run the installer locally, and commit the changed .claude/ files —
-# otherwise a newer installer at session start would dirty the work tree.
-GSD_VERSION="1.8.0"
-if grep -qs "gsd-" "${CLAUDE_PROJECT_DIR}/.claude/settings.local.json"; then
-  log "GSD hooks already registered; skipping."
-elif command -v npx >/dev/null 2>&1; then
-  log "Registering GSD ${GSD_VERSION} hooks (repo-local install) ..."
-  if (cd "${CLAUDE_PROJECT_DIR}" && npx -y "@opengsd/gsd-core@${GSD_VERSION}" --claude --local >/dev/null 2>&1); then
-    log "GSD ready."
-  else
-    log "WARNING: GSD setup failed; /gsd-* commands may run without hook support."
-  fi
-else
-  log "WARNING: npx not found; skipping GSD setup."
-fi
 
 # --- Persist PATH for the rest of the session --------------------------------
 if [ -n "${CLAUDE_ENV_FILE:-}" ]; then
