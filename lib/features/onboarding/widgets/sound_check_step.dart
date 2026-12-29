@@ -85,18 +85,11 @@ class _SoundCheckStepState extends ConsumerState<SoundCheckStep> {
         _onRoom(id, (player, i) => player.setVolume(i, v.clamp(0.0, 100.0)));
       },
       onToggleMute: () => _onRoom(id, (player, i) => player.toggleMute(i)),
-      // Pictures come with the monitor.
+      // Pictures come with the monitor, and their quality with them.
       onToggleVideo: null,
+      onQuality: null,
       onDressUp: () => Navigator.of(context)
           .push(DressUpScreen.route(cameraId: id, index: index)),
-      onQuality: room.availableQualities.length < 2
-          ? null
-          : () => showRoomQuality(
-                context,
-                cameraId: id,
-                onPick: (q) =>
-                    _onRoom(id, (player, i) => player.switchQuality(i, q)),
-              ),
       onDetails: () => showRoomDetails(context, cameraId: id, pictureOn: false),
       onRemove: () => _remove(room),
     );

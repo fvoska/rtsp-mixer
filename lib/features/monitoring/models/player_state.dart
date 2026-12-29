@@ -88,7 +88,13 @@ class CameraAudioState {
   final double preMuteVolume; // volume before mute (for restore)
   final CameraConnectionStatus connectionStatus;
   final String? errorMessage;
+
+  /// Which stream the sound comes from: always the smallest, as they all sound
+  /// the same. For the picture see [pictureQuality].
   final String? activeQuality;
+
+  /// The quality of the picture right now; null while it is off.
+  final String? pictureQuality;
   final String? activeStreamUrl;
   final Map<String, String> availableQualities;
 
@@ -153,6 +159,7 @@ class CameraAudioState {
     this.connectionStatus = CameraConnectionStatus.idle,
     this.errorMessage,
     this.activeQuality,
+    this.pictureQuality,
     this.activeStreamUrl,
     this.availableQualities = const {},
     this.remoteQualities = const {},
@@ -193,6 +200,7 @@ class CameraAudioState {
     CameraConnectionStatus? connectionStatus,
     String? errorMessage,
     String? activeQuality,
+    Object? pictureQuality = _keep,
     String? activeStreamUrl,
     Map<String, String>? availableQualities,
     Map<String, String>? remoteQualities,
@@ -216,6 +224,9 @@ class CameraAudioState {
         connectionStatus: connectionStatus ?? this.connectionStatus,
         errorMessage: errorMessage,
         activeQuality: activeQuality ?? this.activeQuality,
+        pictureQuality: identical(pictureQuality, _keep)
+            ? this.pictureQuality
+            : pictureQuality as String?,
         activeStreamUrl: activeStreamUrl ?? this.activeStreamUrl,
         availableQualities: availableQualities ?? this.availableQualities,
         remoteQualities: remoteQualities ?? this.remoteQualities,

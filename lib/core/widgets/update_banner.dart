@@ -49,45 +49,58 @@ class _UpdateBannerState extends ConsumerState<UpdateBanner> {
     // A non-http(s) target renders no action at all rather than a button that
     // silently does nothing — the same rule the changelog links follow.
     final link = tryParseLaunchableLink(update.downloadUrl);
-    // A panel, never the yellow of the display: a new build is information,
-    // not a fault.
-    final strip = Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 4, 4),
-      // With large text on a small phone the keys go below the words.
-      child: OverflowBar(
-        spacing: 4,
-        overflowSpacing: 0,
-        alignment: MainAxisAlignment.spaceBetween,
-        overflowAlignment: OverflowBarAlignment.end,
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: Text(
-              'Roomtone ${update.version} is available',
-              style: theme.textTheme.titleSmall
-                  ?.copyWith(fontSize: 15, height: 1.3),
-            ),
-          ),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (link != null)
-                TextButton(
-                  // openExternalLink logs, refuses non-http(s) schemes and
-                  // never throws, so there is nothing to await or catch here.
-                  onPressed: () => openExternalLink(link),
-                  child: const Text('Download'),
-                ),
-              IconButton(
-                icon: const Icon(Icons.close_rounded),
-                tooltip: 'Dismiss',
-                onPressed: () => _dismiss(update),
-              ),
-            ],
-          ),
-        ],
+    final words = Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Text(
+        // Where it takes two lines, the second is not a lone "available".
+        'Roomtone ${update.version} is\u00A0available',
+        style:
+            theme.textTheme.titleSmall?.copyWith(fontSize: 15, height: 1.3),
       ),
     );
+    final keys = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (link != null)
+          TextButton(
+            // openExternalLink logs, refuses non-http(s) schemes and
+            // never throws, so there is nothing to await or catch here.
+            onPressed: () => openExternalLink(link),
+            child: const Text('Download'),
+          ),
+        IconButton(
+          icon: const Icon(Icons.close_rounded),
+          tooltip: 'Dismiss',
+          onPressed: () => _dismiss(update),
+        ),
+      ],
+    );
+    final scale = MediaQuery.textScalerOf(context).scale(15) / 15;
+    final strip = Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 4, 4),
+      child: LayoutBuilder(
+        // With large text on a small phone the keys go below the words. The
+        // words start on the left either way.
+        builder: (context, box) => box.maxWidth < 270 * scale
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // As far from this edge as from the other.
+                  Padding(
+                    padding: const EdgeInsets.only(right: 12),
+                    child: words,
+                  ),
+                  Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: keys,
+                  ),
+                ],
+              )
+            : Row(children: [Expanded(child: words), keys]),
+      ),
+    );
+    // A panel, never the yellow of the display: a new build is information,
+    // not a fault.
     if (context.isToy) {
       return Padding(
         padding: const EdgeInsets.only(top: 4, bottom: 4),

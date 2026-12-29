@@ -65,10 +65,6 @@ class _Audio extends AudioPlayerNotifier {
   Future<void> removeCamera(String cameraId) async => calls.add('remove');
 
   @override
-  Future<void> switchQuality(int cameraIndex, String quality) async =>
-      calls.add('quality');
-
-  @override
   Future<void> setVideoEnabledForCamera(String cameraId, bool enabled) async =>
       calls.add('video');
 }
