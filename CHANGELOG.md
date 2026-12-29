@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.2.0](https://github.com/fvoska/rtsp-mixer/compare/v2.1.0...v2.2.0) (2026-12-29)
+
+
+### Features
+
+* add a landing page and phone to phone listening through a VPN ([#75](https://github.com/fvoska/rtsp-mixer/issues/75)) ([dce09d0](https://github.com/fvoska/rtsp-mixer/commit/dce09d096790b053e0829fc7d7681dd45ec64255))
+* **settings:** let the activity trigger go up to 95% ([#73](https://github.com/fvoska/rtsp-mixer/issues/73)) ([8f07272](https://github.com/fvoska/rtsp-mixer/commit/8f07272f4b0fea18749e903d6ebd65ee71a6299c))
+
 ## [2.1.0](https://github.com/fvoska/rtsp-mixer/compare/v2.0.0...v2.1.0) (2026-12-29)
 
 
