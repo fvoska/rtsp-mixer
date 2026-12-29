@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.2.1](https://github.com/fvoska/rtsp-mixer/compare/v2.2.0...v2.2.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* **landing:** greet by the time of day instead of always asking about tonight ([#76](https://github.com/fvoska/rtsp-mixer/issues/76)) ([a08bdd5](https://github.com/fvoska/rtsp-mixer/commit/a08bdd53d15b812b5146050537d36101870dd9ec))
+
 ## [2.2.0](https://github.com/fvoska/rtsp-mixer/compare/v2.1.0...v2.2.0) (2026-12-29)
 
 
