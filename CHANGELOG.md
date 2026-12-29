@@ -1,5 +1,44 @@
 # Changelog
 
+## [2.0.0](https://github.com/fvoska/rtsp-mixer/compare/v1.16.1...v2.0.0) (2026-12-29)
+
+
+### ⚠ BREAKING CHANGES
+
+* **look:** the app looks and is laid out differently. After updating it asks once which look you want; cameras, settings and sessions are kept.
+
+### Features
+
+* **cameras:** sort the camera list, and explain when RTSP is off for a camera ([ab34b0e](https://github.com/fvoska/rtsp-mixer/commit/ab34b0e770e7be0445008cdf1e9c60725fa33614))
+* **linux:** Linux desktop build for Omarchy with a bar widget ([#64](https://github.com/fvoska/rtsp-mixer/issues/64)) ([fdba1b2](https://github.com/fvoska/rtsp-mixer/commit/fdba1b267db87b6e44dffc5acd9bed48fc5eddab))
+* **look:** a new design in two looks, Playful and Plain ([#66](https://github.com/fvoska/rtsp-mixer/issues/66)) ([ab34b0e](https://github.com/fvoska/rtsp-mixer/commit/ab34b0e770e7be0445008cdf1e9c60725fa33614))
+* **look:** dress up every room with colours, speakers, faders, covers and stickers from emojis or your own pictures ([ab34b0e](https://github.com/fvoska/rtsp-mixer/commit/ab34b0e770e7be0445008cdf1e9c60725fa33614))
+* **monitoring:** choose whether to keep playing or go quiet when headphones or the car disconnect ([ab34b0e](https://github.com/fvoska/rtsp-mixer/commit/ab34b0e770e7be0445008cdf1e9c60725fa33614))
+* **monitoring:** layouts for any number of rooms on phone and tablet, in portrait and landscape ([ab34b0e](https://github.com/fvoska/rtsp-mixer/commit/ab34b0e770e7be0445008cdf1e9c60725fa33614))
+* **monitoring:** put rooms in your own order by holding and dragging them ([ab34b0e](https://github.com/fvoska/rtsp-mixer/commit/ab34b0e770e7be0445008cdf1e9c60725fa33614))
+* **monitoring:** say so and sound an alert when Android ends the app ([ab34b0e](https://github.com/fvoska/rtsp-mixer/commit/ab34b0e770e7be0445008cdf1e9c60725fa33614))
+* **monitoring:** show several camera pictures at once, with zoom and pan on the monitor that is remembered per camera ([ab34b0e](https://github.com/fvoska/rtsp-mixer/commit/ab34b0e770e7be0445008cdf1e9c60725fa33614))
+* **monitoring:** warn when the media volume of the phone is below 20% while listening ([ab34b0e](https://github.com/fvoska/rtsp-mixer/commit/ab34b0e770e7be0445008cdf1e9c60725fa33614))
+* **onboarding:** guided first run that ends with a sound check ([ab34b0e](https://github.com/fvoska/rtsp-mixer/commit/ab34b0e770e7be0445008cdf1e9c60725fa33614))
+* **sessions:** keep a full log of every session, to read and to save to a file ([ab34b0e](https://github.com/fvoska/rtsp-mixer/commit/ab34b0e770e7be0445008cdf1e9c60725fa33614))
+* **sessions:** show past sessions with a timeline per room and a log in plain words ([ab34b0e](https://github.com/fvoska/rtsp-mixer/commit/ab34b0e770e7be0445008cdf1e9c60725fa33614))
+* **settings:** copy settings to another phone by QR code or file ([ab34b0e](https://github.com/fvoska/rtsp-mixer/commit/ab34b0e770e7be0445008cdf1e9c60725fa33614))
+
+
+### Bug Fixes
+
+* **cameras:** changing the quality no longer writes its result to the wrong room ([ab34b0e](https://github.com/fvoska/rtsp-mixer/commit/ab34b0e770e7be0445008cdf1e9c60725fa33614))
+* **cameras:** passwords in camera addresses are no longer shown in lists ([ab34b0e](https://github.com/fvoska/rtsp-mixer/commit/ab34b0e770e7be0445008cdf1e9c60725fa33614))
+* **monitoring:** a camera that cannot be reached no longer restarts the first room over and over ([ab34b0e](https://github.com/fvoska/rtsp-mixer/commit/ab34b0e770e7be0445008cdf1e9c60725fa33614))
+* **monitoring:** a car that presses play as it connects no longer mutes the rooms ([ab34b0e](https://github.com/fvoska/rtsp-mixer/commit/ab34b0e770e7be0445008cdf1e9c60725fa33614))
+* **monitoring:** a silent, muted or turned-down room is no longer reported as listening ([ab34b0e](https://github.com/fvoska/rtsp-mixer/commit/ab34b0e770e7be0445008cdf1e9c60725fa33614))
+* **monitoring:** no room keeps playing after Stop, also when stopped while connecting ([ab34b0e](https://github.com/fvoska/rtsp-mixer/commit/ab34b0e770e7be0445008cdf1e9c60725fa33614))
+* **monitoring:** reconnect the moment the network is back after an outage ([ab34b0e](https://github.com/fvoska/rtsp-mixer/commit/ab34b0e770e7be0445008cdf1e9c60725fa33614))
+* **monitoring:** show added rooms at once, and keep the notification in step with them ([ab34b0e](https://github.com/fvoska/rtsp-mixer/commit/ab34b0e770e7be0445008cdf1e9c60725fa33614))
+* **monitoring:** the bars of the last minute no longer change height as they move ([ab34b0e](https://github.com/fvoska/rtsp-mixer/commit/ab34b0e770e7be0445008cdf1e9c60725fa33614))
+* **monitoring:** the sound meter starts in about 2 seconds instead of 12 ([ab34b0e](https://github.com/fvoska/rtsp-mixer/commit/ab34b0e770e7be0445008cdf1e9c60725fa33614))
+* **monitoring:** weak WiFi no longer causes reconnects all night: stalls are skipped, and only the sound is fetched ([ab34b0e](https://github.com/fvoska/rtsp-mixer/commit/ab34b0e770e7be0445008cdf1e9c60725fa33614))
+
 ## [1.16.1](https://github.com/fvoska/rtsp-mixer/compare/v1.16.0...v1.16.1) (2026-09-27)
 
 
