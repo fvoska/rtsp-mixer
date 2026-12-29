@@ -122,6 +122,7 @@ void main() {
       final app = await open(tester, _stored(page: StartPage.landing));
       expect(app.location, '/landing');
       expect(find.byType(LandingScreen), findsOneWidget);
+      expect(find.text('Roomtone'), findsOneWidget);
       await app.close(tester);
     });
 
@@ -185,7 +186,7 @@ void main() {
       expect(find.text('Start listening to 1 room'), findsOneWidget);
       expect(app.player.calls, isEmpty);
 
-      await tester.tap(find.text('Landing'));
+      await tester.tap(find.text('Home'));
       await settle(tester);
       expect(find.text('Nursery, Kitchen'), findsOneWidget);
       await tester.tap(find.text('Home cameras'));

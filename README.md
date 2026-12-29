@@ -20,7 +20,7 @@ Point it at whatever cameras you already have.
 
 ## The landing page
 
-One tap to tonight's setup: the **home cameras**, the **paired phones** (they remember their own rooms each), or **this phone as the microphone**. It tells you whether the phone in the other room answers and how its battery is doing, how last night went, and what could spoil this one: a phone that is turned down or not charging, missing permissions, mobile data.
+The Home tab. One tap to tonight's setup: the **home cameras**, the **paired phones** (they remember their own rooms each), or **this phone as the microphone**. It tells you whether the phone in the other room answers and how its battery is doing, how last night went, and what could spoil this one: a phone that is turned down or not charging, missing permissions, mobile data.
 
 *Settings > When Roomtone opens* decides where the app starts: with the home cameras (the default), the paired phones, the microphone or the landing page. It opens ready and waits for your tap. If it was listening or sharing when it closed, it goes on with that at once.
 

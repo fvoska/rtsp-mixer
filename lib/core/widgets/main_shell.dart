@@ -13,7 +13,7 @@ const double _kRailBreakpoint = 600;
 
 /// The tabs in branch order.
 const _tabs = [
-  (LookGlyph.landing, 'Landing'),
+  (LookGlyph.landing, 'Home'),
   (LookGlyph.monitor, 'Monitor'),
   (LookGlyph.sessions, 'Sessions'),
   (LookGlyph.logs, 'Logs'),

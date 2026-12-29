@@ -214,7 +214,7 @@ void main() {
       }
 
       check();
-      for (final label in ['Landing', 'Monitor', 'Sessions', 'Logs', 'Settings']) {
+      for (final label in ['Home', 'Monitor', 'Sessions', 'Logs', 'Settings']) {
         expect(find.text(label), findsOneWidget);
       }
 

@@ -167,12 +167,12 @@ class HelpScreen extends StatelessWidget {
                 'background without battery restrictions, on both phones. '
                 'Otherwise Android may end it at night, and the sound with '
                 'it. Under Network > VPN you can also set it to "Always-on".'),
-            _Step(3, 'On the phone that stays with your child: open the '
-                'landing page, tap "Use this phone as the microphone" and '
-                'start sharing. One address under the QR code is marked '
+            _Step(3, 'On the phone that stays with your child: on the '
+                'Home tab tap "Use this phone as the microphone" and start '
+                'sharing. One address under the QR code is marked '
                 '"VPN".'),
-            _Step(4, 'On the other phone: tap "Paired phones" on the landing '
-                'page and scan the QR code. Then start listening.'),
+            _Step(4, 'On the other phone: tap "Paired phones" on the Home '
+                'tab and scan the QR code. Then start listening.'),
             SizedBox(height: Spacing.sm),
             _Note('Paired at home already? Then there is nothing to pair. '
                 'Listen once at home while Tailscale is on, and the phones '

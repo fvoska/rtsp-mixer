@@ -123,7 +123,8 @@ class _LandingScreenState extends ConsumerState<LandingScreen>
     final last = history?.past.firstOrNull;
     final idle = running == null && !resuming;
     return LookPage(
-      title: 'Landing page',
+      // The name of the app. The tab says Home, the settings landing page.
+      title: 'Roomtone',
       children: [
         if (idle) const LookText('Ready for tonight?'),
         if (running != null)

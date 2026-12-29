@@ -193,7 +193,7 @@ The live monitor always shows rooms in the user's own order (`AppSettings.camera
 
 ### Landing page and what the app opens with
 
-`lib/features/landing/`. `AppSettings.startPage` (home cameras unless changed) says where a start leads; `SetupGate._opening` decides it once, and what was running when the app closed, listening or sharing, comes first. Opening never starts anything. `RoomGroup.cameras` and `.phones` each remember the rooms they last listened to (`CameraNotifier.rememberRooms`, called by `SessionStarter`); `chooseGroup` switches between them and must never be called while a session runs. A choice with one camera in it counts as cameras, so somebody who mixes both keeps the mix. The page only warns when something is wrong; keep it that way.
+`lib/features/landing/`. It is called landing page in the settings and in code, "Home" in the tab bar, and its title is "Roomtone". `AppSettings.startPage` (home cameras unless changed) says where a start leads; `SetupGate._opening` decides it once, and what was running when the app closed, listening or sharing, comes first. Opening never starts anything. `RoomGroup.cameras` and `.phones` each remember the rooms they last listened to (`CameraNotifier.rememberRooms`, called by `SessionStarter`); `chooseGroup` switches between them and must never be called while a session runs. A choice with one camera in it counts as cameras, so somebody who mixes both keeps the mix. The page only warns when something is wrong; keep it that way.
 
 ### Paired phones through a VPN
 
