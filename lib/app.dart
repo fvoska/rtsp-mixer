@@ -21,6 +21,7 @@ import 'features/monitoring/helpers/session_starter.dart';
 import 'features/monitoring/helpers/session_status.dart';
 import 'features/monitoring/providers/audio_player_provider.dart';
 import 'features/peer/providers/peer_host_provider.dart';
+import 'features/monitoring/providers/media_volume_provider.dart';
 
 class App extends ConsumerStatefulWidget {
   const App({super.key});
@@ -158,7 +159,8 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
   }
 
   String _currentNotificationTitle() =>
-      monitorTitle(ref.read(audioPlayerProvider).value?.cameras ?? const []);
+      monitorTitle(ref.read(audioPlayerProvider).value?.cameras ?? const [],
+          lowVolume: ref.read(lowVolumeProvider));
 
   @override
   Widget build(BuildContext context) {

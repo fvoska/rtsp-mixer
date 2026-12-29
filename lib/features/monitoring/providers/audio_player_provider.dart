@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/widgets.dart' show AppLifecycleState, WidgetsBinding;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
@@ -31,8 +32,10 @@ import '../services/audio_handler.dart';
 import '../services/connectivity_listener.dart';
 import '../services/drift_watchdog.dart';
 import '../services/reconnect_supervisor.dart';
+import '../services/volume_alert.dart';
 import '../services/zombie_watchdog.dart';
 import 'health_events_provider.dart';
+import 'media_volume_provider.dart';
 import 'session_history_provider.dart';
 
 final audioPlayerProvider =
@@ -252,6 +255,14 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
     },
   );
 
+  /// The phone was turned down while nobody looks at the app.
+  late final VolumeAlert _volumeAlert = VolumeAlert(
+    isOnScreen: () =>
+        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed,
+    onFire: LocalNotificationsManager.fireLowVolume,
+    onOver: LocalNotificationsManager.cancelLowVolume,
+  );
+
   // RELY-01 D-03 trigger c: WiFi reconnect listener.
   late final ConnectivityListener _connectivityListener = ConnectivityListener(
     onDropped: _onWifiDropped,
@@ -267,6 +278,7 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
       try { _zombieWatchdog.resetAll(); } catch (_) {}
       try { _driftWatchdog.resetAll(); } catch (_) {}
       try { _alertPolicy.cancelAll(); } catch (_) {}
+      try { _volumeAlert.update(null); } catch (_) {}
       try { _connectivityListener.cancel(); } catch (_) {}
       try { _peerLevels.stopAll(); } catch (_) {}
       _levelPollTimer?.cancel();
@@ -288,6 +300,7 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
     // Auto-restart streams when RTSP, stream mode or buffer settings change
     // (they are all applied as mpv properties before open()).
     // Debounced so a slider drag doesn't enqueue one restart per snap.
+    ref.listen(lowVolumeProvider, (_, _) => _refreshNotification());
     ref.listen(settingsProvider, (prev, next) {
       if (prev == null) return;
       if (_streamKey(prev) != _streamKey(next)) {
@@ -1135,6 +1148,9 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
   static const _pollInterval = kLevelPollInterval;
   static const _metadataEveryNthTick = 8;
 
+  /// Android reports changes of the volume; this is for one it did not.
+  static const _volumeEveryNthTick = 60;
+
   void _startLevelPolling() {
     _levelPollTimer?.cancel();
     _pollTick = 0;
@@ -1165,6 +1181,9 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
     final polled = <String, CameraAudioState>{};
     _pollTick++;
     final readMetadata = _pollTick % _metadataEveryNthTick == 0;
+    if (_pollTick % _volumeEveryNthTick == 0) {
+      unawaited(ref.read(mediaVolumeProvider.notifier).refresh());
+    }
 
     for (final cam in current.cameras) {
       if (!cam.isLive) {
@@ -1429,7 +1448,10 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
         appLog('AUDIO_SERVICE', 'Play state not updated (continuing): $e');
       }
       final text = sessionNotificationText(cameras);
-      final title = monitorTitle(cameras);
+      final lowVolume = ref.read(lowVolumeProvider);
+      _volumeAlert.update(
+          cameras.every((c) => c.isInaudible) ? null : lowVolume);
+      final title = monitorTitle(cameras, lowVolume: lowVolume);
       final paused = cameras.every((c) => c.isMuted);
       if (text == _lastNotificationText &&
           title == _lastNotificationTitle &&
@@ -2138,6 +2160,7 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
     try { _alertPolicy.cancelAll(); } catch (e) {
       appLog('NOTIF', 'AlertPolicy.cancelAll threw during stopMonitoring: $e');
     }
+    _volumeAlert.update(null);
     for (final id in knownCameraIds) {
       LocalNotificationsManager.cancelAlert(id);
     }

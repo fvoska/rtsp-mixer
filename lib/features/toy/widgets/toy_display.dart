@@ -5,6 +5,7 @@ import '../../monitoring/helpers/desk_reading.dart';
 import '../../monitoring/helpers/session_status.dart';
 import '../../monitoring/models/player_state.dart';
 import '../../monitoring/widgets/fitted_line.dart';
+import '../../monitoring/widgets/volume_tap.dart';
 import '../../monitoring/widgets/session_uptime.dart';
 import 'toy_key.dart';
 
@@ -59,6 +60,8 @@ class ToyDisplay extends StatelessWidget {
     required this.onAddRoom,
     required this.onHidePictures,
     required this.onStop,
+    this.lowVolume,
+    this.onVolume,
   });
 
   final ToyHeaderSize size;
@@ -74,12 +77,20 @@ class ToyDisplay extends StatelessWidget {
   final VoidCallback? onHidePictures;
   final VoidCallback onStop;
 
+  /// The volume of the phone while it is too low, and how to get at it.
+  final double? lowVolume;
+  final VoidCallback? onVolume;
+
   @override
   Widget build(BuildContext context) => SessionUptime(
         startedAt: startedAt,
         builder: (context, uptime) => _build(
           context,
-          DeskReading.of(cameras: cameras, status: status, uptime: uptime),
+          DeskReading.of(
+              cameras: cameras,
+              status: status,
+              uptime: uptime,
+              lowVolume: lowVolume),
         ),
       );
 
@@ -102,7 +113,12 @@ class ToyDisplay extends StatelessWidget {
           return Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(child: _Screen(reading: reading, size: size)),
+              Expanded(
+                child: VolumeTap(
+                  onTap: reading.turnedDown ? onVolume : null,
+                  child: _Screen(reading: reading, size: size),
+                ),
+              ),
               if (hide != null)
                 key(
                   narrow ? 48 : 52,

@@ -201,6 +201,10 @@ Everything that opens or closes players goes through `AudioPlayerNotifier._runLi
 
 A start puts every chosen room into the state as `connecting` before the first one opens, and connects them one after the other through `_connectCard`, which writes onto the card that is there by then. Never replace the whole list afterwards: rooms may have been muted, removed or added meanwhile.
 
+### Phone turned down
+
+`lowVolumeProvider` holds the media volume of the phone (`MediaVolume.kt`, Android only) while it is below 20 %, and null otherwise or when the setting is off. Every surface that says "Listening" takes it: `DeskReading.of` and `monitorTitle` (`lowVolume:`). A lost or silent room is said first, and rooms muted on purpose are not a warning. The app never changes the volume itself; it only shows the slider of the phone. `VolumeAlert` notifies once, after 20 s, and only while the app is not on screen.
+
 ### Media keys and lost audio devices
 
 A car or a pair of headphones sends "pause" or "stop" as it switches off, and audio_service delivers it like a key someone pressed. `OutputGuard` (`lib/features/monitoring/services/output_guard.dart`) tells the two apart by the device leaving within 10 s of the key, before or after (and ignores the "play" many cars press as they connect, which Android reports as the same key); `AppSettings.outputLoss` then decides. A lost device must never end monitoring. The notification's own Stop is a custom action (`MonitoringAudioHandler.stopAction`) so that it is never mistaken for a device's stop key.

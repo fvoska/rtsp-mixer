@@ -80,13 +80,23 @@ String sessionNotificationTitle(SessionStatus status) => switch (status) {
       SessionStatus.error => 'Stream failed',
     };
 
+/// What to say about a phone at [volume], 0 to 1, that is too low.
+String lowVolumeTitle(double volume) =>
+    volume <= 0 ? 'Phone is silent' : 'Volume is low';
+
 /// [sessionNotificationTitle], except for a healthy session in which every room
 /// is muted or turned down: nobody hears anything, so it must not claim to be
 /// listening.
-String monitorTitle(List<CameraAudioState> cameras) {
+///
+/// The same goes for a phone that is turned down: [lowVolume] is its volume
+/// while that is too low, see `lowVolumeProvider`.
+String monitorTitle(List<CameraAudioState> cameras, {double? lowVolume}) {
   final status = sessionStatusOf(cameras);
-  if (!status.isHealthy || !cameras.every((c) => c.isInaudible)) {
-    return sessionNotificationTitle(status);
+  if (!status.isHealthy) return sessionNotificationTitle(status);
+  if (!cameras.every((c) => c.isInaudible)) {
+    return lowVolume == null
+        ? sessionNotificationTitle(status)
+        : lowVolumeTitle(lowVolume);
   }
   return cameras.any((c) => c.isMuted) ? 'Paused' : 'Volume is at 0';
 }

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/providers/settings_provider.dart';
 import '../../monitoring/models/player_state.dart';
 import '../../monitoring/models/video_view.dart';
+import '../../monitoring/providers/media_volume_provider.dart';
 import '../../monitoring/providers/session_history_provider.dart';
 import '../../monitoring/providers/video_views_provider.dart';
 import '../../monitoring/widgets/live_desk.dart';
@@ -56,6 +57,7 @@ class _ToyMonitorState extends ConsumerState<ToyMonitor> with LiveDeskActions {
         .select((s) => (s.levelThreshold, s.batterySaverMode)));
     final dresses = ref.watchDresses();
     final views = ref.watch(videoViewsProvider);
+    final lowVolume = ref.watch(lowVolumeProvider);
     final startedAt = ref.watch(sessionHistoryProvider
         .select((history) => history.value?.current?.startedAt));
 
@@ -134,6 +136,8 @@ class _ToyMonitorState extends ConsumerState<ToyMonitor> with LiveDeskActions {
               ? null
               : () => props.onPictures(const {}),
           onStop: props.onStop,
+          lowVolume: lowVolume,
+          onVolume: () => ref.read(mediaVolumeSourceProvider).show(),
         ),
         cameras: cameras,
         status: props.status,

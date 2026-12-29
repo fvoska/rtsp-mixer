@@ -22,17 +22,22 @@ class DeskReading {
   /// that is still connecting. Never without [alert].
   final bool grave;
 
+  /// It is about the volume of the phone, so its slider helps.
+  final bool turnedDown;
+
   const DeskReading(this.title, this.line,
-      {this.alert = false, this.grave = false});
+      {this.alert = false, this.grave = false, this.turnedDown = false});
 
   /// Says "all rooms live" only when every room streams and none is
   /// suspiciously silent. [uptime] is left out when it is not known. [nameOf]
-  /// is how the look writes the name of a room.
+  /// is how the look writes the name of a room. [lowVolume] is the volume of
+  /// the phone while that is too low.
   factory DeskReading.of({
     required List<CameraAudioState> cameras,
     required SessionStatus status,
     String? uptime,
     String Function(CameraAudioState) nameOf = roomName,
+    double? lowVolume,
   }) {
     if (cameras.isEmpty) {
       return DeskReading(
@@ -77,6 +82,17 @@ class DeskReading {
               alert: true, grave: true);
     }
     final muted = cameras.where((c) => c.isInaudible).length;
+    if (lowVolume != null && muted < cameras.length) {
+      return DeskReading(
+        lowVolumeTitle(lowVolume),
+        lowVolume <= 0
+            ? 'Turn its volume up'
+            : 'Phone is at ${(lowVolume * 100).round()}%, turn it up',
+        alert: true,
+        grave: lowVolume <= 0,
+        turnedDown: true,
+      );
+    }
     final how = muted > 0 && !cameras.any((c) => c.isMuted)
         ? 'at volume 0'
         : 'muted';

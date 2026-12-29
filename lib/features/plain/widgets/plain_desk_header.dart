@@ -6,6 +6,7 @@ import '../../monitoring/helpers/desk_reading.dart';
 import '../../monitoring/helpers/session_status.dart';
 import '../../monitoring/models/player_state.dart';
 import '../../monitoring/widgets/fitted_line.dart';
+import '../../monitoring/widgets/volume_tap.dart';
 import '../../monitoring/widgets/session_uptime.dart';
 import '../models/plain_palette.dart';
 import '../models/plain_words.dart';
@@ -56,6 +57,8 @@ class PlainDeskHeader extends StatelessWidget {
     required this.onAddRoom,
     required this.onHidePictures,
     required this.onStop,
+    this.lowVolume,
+    this.onVolume,
   });
 
   final PlainDeskHeaderSize size;
@@ -70,6 +73,10 @@ class PlainDeskHeader extends StatelessWidget {
   /// Null while fewer than two pictures are on.
   final VoidCallback? onHidePictures;
   final VoidCallback onStop;
+
+  /// The volume of the phone while it is too low, and how to get at it.
+  final double? lowVolume;
+  final VoidCallback? onVolume;
 
   @override
   Widget build(BuildContext context) {
@@ -99,6 +106,7 @@ class PlainDeskHeader extends StatelessWidget {
                         status: status,
                         uptime: uptime,
                         nameOf: (c) => plainRoomName(c.cameraName),
+                        lowVolume: lowVolume,
                       ),
                     ),
                   ),
@@ -202,7 +210,7 @@ class PlainDeskHeader extends StatelessWidget {
     );
     final line = FittedLine(
         reading.line, plainText(size.line, color: palette.ink, height: 1.3));
-    return Semantics(
+    final words = Semantics(
       container: true,
       header: true,
       liveRegion: reading.alert,
@@ -222,5 +230,7 @@ class PlainDeskHeader extends StatelessWidget {
               children: [Flexible(child: title), Flexible(child: line)],
             ),
     );
+    return VolumeTap(
+        onTap: reading.turnedDown ? onVolume : null, child: words);
   }
 }

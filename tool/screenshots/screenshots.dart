@@ -19,6 +19,7 @@ import 'package:rtsp_mixer/features/cameras/models/protect_camera.dart';
 import 'package:rtsp_mixer/features/monitoring/models/health_event.dart';
 import 'package:rtsp_mixer/features/monitoring/models/player_state.dart';
 import 'package:rtsp_mixer/features/monitoring/models/session.dart';
+import 'package:rtsp_mixer/features/monitoring/providers/media_volume_provider.dart';
 import 'package:rtsp_mixer/features/monitoring/providers/session_history_provider.dart';
 import 'package:rtsp_mixer/features/monitoring/helpers/session_status.dart';
 import 'package:rtsp_mixer/features/toy/models/channel_contract.dart';
@@ -399,6 +400,9 @@ void main() {
 
   shot('playful-monitor', rooms: _evening);
   shot('playful-trouble', rooms: _trouble);
+  shot('playful-volume', rooms: _evening, then: (tester, app) async {
+    app.container.read(mediaVolumeProvider.notifier).state = 0.13;
+  });
   shot('playful-sessions', then: sessions);
   shot('playful-rooms');
   shot('playful-dress-up', rooms: _evening, then: (tester, app) async {

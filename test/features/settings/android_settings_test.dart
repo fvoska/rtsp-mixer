@@ -35,6 +35,12 @@ void main() {
   test('defaults and damaged values keep the sound on', () {
     expect(const AppSettings().outputLoss, OutputLoss.keepPlaying);
     expect(const AppSettings().matchLauncher, isTrue);
+    expect(const AppSettings().warnLowVolume, isTrue);
+    expect(
+        AppSettings.fromJson(
+                const AppSettings(warnLowVolume: false).toJson())
+            .warnLowVolume,
+        isFalse);
     for (final raw in [null, 3, 'loud']) {
       final s = AppSettings.fromJson({'outputLoss': raw, 'matchLauncher': raw});
       expect(s.outputLoss, OutputLoss.keepPlaying);

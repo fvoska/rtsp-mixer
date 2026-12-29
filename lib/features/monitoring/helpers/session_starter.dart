@@ -7,6 +7,7 @@ import '../../cameras/providers/camera_provider.dart';
 import '../providers/audio_player_provider.dart';
 import '../services/audio_handler.dart';
 import 'session_status.dart';
+import '../providers/media_volume_provider.dart';
 
 /// Starts a listening session with everything that keeps it alive around it:
 /// the foreground service, the resume flag and the media session.
@@ -63,7 +64,8 @@ class SessionStarter {
     // Seed both notifications with the health we already know: a camera that
     // failed to open must not spend its first second labelled "Listening".
     // Subsequent transitions are pushed by the notifier's own refresh.
-    final title = monitorTitle(cameras);
+    final title = monitorTitle(cameras,
+        lowVolume: _ref.read(lowVolumeProvider));
     await _try('foreground service', () => _keepAlive(names, title: title));
     await _try('resume flag',
         () => _ref.read(storageProvider).write('was_monitoring', 'true'));

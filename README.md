@@ -4,9 +4,9 @@
 
 **A baby monitor that streams live audio from two (or more) RTSP cameras at once and keeps listening all night.** It runs reliably overnight on Android with the screen off, per-camera volume mixing in your ear — something the UniFi app and VLC simply can't do.
 
-| Playful | Plain | When a room drops |
-| :---: | :---: | :---: |
-| <img src="docs/screenshots/playful-monitor.png" width="250" alt="The live monitor as a toy mixing desk: a red channel for the Nursery reads Loud, a yellow one for the Big kid room reads Quiet, and the Guest room is taped over as Muted"> | <img src="docs/screenshots/plain-monitor.png" width="250" alt="The same three rooms in the Plain look: a 60-second chart and a fader each, the muted room hatched"> | <img src="docs/screenshots/playful-trouble.png" width="250" alt="The display is yellow and reads Reconnecting, and the lost room has turned grey with its cable pulled out"> |
+| Playful | Plain | When a room drops | When the phone is turned down |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/playful-monitor.png" width="200" alt="The live monitor as a toy mixing desk: a red channel for the Nursery reads Loud, a yellow one for the Big kid room reads Quiet, and the Guest room is taped over as Muted"> | <img src="docs/screenshots/plain-monitor.png" width="200" alt="The same three rooms in the Plain look: a 60-second chart and a fader each, the muted room hatched"> | <img src="docs/screenshots/playful-trouble.png" width="200" alt="The display is yellow and reads Reconnecting, and the lost room has turned grey with its cable pulled out"> | <img src="docs/screenshots/playful-volume.png" width="200" alt="The display is yellow and reads Volume is low, phone is at 13%, turn it up"> |
 
 Built for nurseries, and just as happy listening to a dog's corner, a workshop or a relative's room.
 
@@ -60,7 +60,7 @@ One app, two faces, switchable during setup and in Settings.
 - **Stuff something into a muted speaker** — a sock, a teddy, a rubber duck, or your own picture.
 - **An editor for your own pictures**, for stickers and muted speakers alike — as they are, see-through parts included, round, or cut out of their background, with a brush to rub out and paint back. Pictures never leave the phone; Android fetches Google's model for finding the background the first time.
 - **Plain** — the same controls and layouts as charts and faders, and nothing that moves by itself.
-- **Any number of rooms** — one room fills the screen, more share it.
+- **Any number of rooms** — one room fills the screen, more share it. Speaker, sticker, sound of the last minute and all keys are there in every size; the volume slider is the first to give way.
 - **Phone, tablet and desktop** — the desk uses the space it gets.
 - **App icon and splash follow the look** (Android, can be turned off).
 
@@ -100,6 +100,7 @@ The whole point: you fall asleep trusting it's still listening.
 - **Lock-screen media controls** and a **wakelock** to keep the CPU alive through the night.
 - Guided **battery-optimization** and **notification permission** prompts to get past OEM power management.
 - **Auto-resume** monitoring after an app or device restart.
+- **Warns when the phone is turned down** — below 20% media volume the display and the notification say so, a tap brings up the phone's slider, and you get one alert if you are not looking.
 - **Tells you when Android ended the app** — a loud alert instead of a notification that still says "Listening".
 
 ## Health & observability

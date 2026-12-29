@@ -139,6 +139,46 @@ class LocalNotificationsManager {
     }
   }
 
+  static const _lowVolumeId = 258;
+
+  /// The phone was turned down while it is listening. A channel of its own, so
+  /// that Android can silence this one alone.
+  static Future<void> fireLowVolume(double volume) async {
+    try {
+      await init();
+      final percent = (volume * 100).round();
+      appLog('NOTIF', 'The phone is at $percent %');
+      await _plugin.show(
+        id: _lowVolumeId,
+        title: percent == 0 ? 'Phone is silent' : 'Phone volume is low',
+        body: percent == 0
+            ? 'You will not hear the rooms. Turn the media volume up.'
+            : 'Media volume is at $percent%. You may not hear the rooms.',
+        notificationDetails: const NotificationDetails(
+          android: AndroidNotificationDetails(
+            'low_volume',
+            'Phone turned down',
+            channelDescription:
+                'When the media volume is too low while listening',
+            importance: Importance.high,
+            priority: Priority.high,
+            ticker: 'Phone volume is low',
+          ),
+        ),
+      );
+    } catch (e) {
+      appLog('NOTIF', 'fireLowVolume failed: $e');
+    }
+  }
+
+  static Future<void> cancelLowVolume() async {
+    try {
+      await _plugin.cancel(id: _lowVolumeId);
+    } catch (e) {
+      appLog('NOTIF', 'cancelLowVolume failed: $e');
+    }
+  }
+
   /// The app listens again.
   static Future<void> cancelAppGone() async {
     try {

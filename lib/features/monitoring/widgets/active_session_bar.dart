@@ -14,6 +14,7 @@ import '../helpers/session_status.dart';
 import '../helpers/uptime_format.dart';
 import '../providers/audio_player_provider.dart';
 import '../providers/session_history_provider.dart';
+import '../providers/media_volume_provider.dart';
 
 /// Mini-bar shown above the bottom NavigationBar while monitoring is active
 /// and the user is NOT on the Monitor tab. Reassures the parent that audio
@@ -90,6 +91,10 @@ class _ActiveSessionBarState extends ConsumerState<ActiveSessionBar> {
     final unheard = session != null &&
         cameras.isNotEmpty &&
         cameras.every((c) => c.isInaudible);
+    final lowVolume = ref.watch(lowVolumeProvider);
+    // The clock alone would say that all is well.
+    final named = unheard ||
+        (session != null && cameras.isNotEmpty && lowVolume != null);
     final dress = _BarDress.of(theme, status, healthy: healthy);
     // One blink a second, on the tick that moves the clock along.
     final dim = dress.blinks &&
@@ -101,7 +106,7 @@ class _ActiveSessionBarState extends ConsumerState<ActiveSessionBar> {
         ? 'Resuming monitoring'
         : healthy
             ? 'Return to monitoring, '
-                '${unheard ? '${monitorTitle(cameras)}, ' : ''}'
+                '${named ? '${monitorTitle(cameras, lowVolume: lowVolume)}, ' : ''}'
                 'uptime $formatted'
             : 'Return to monitoring, ${sessionStatusLabel(status)}';
 
@@ -142,8 +147,8 @@ class _ActiveSessionBarState extends ConsumerState<ActiveSessionBar> {
                     child: Text.rich(
                       healthy
                           ? TextSpan(
-                              text: unheard
-                                  ? '${monitorTitle(cameras)} · '
+                              text: named
+                                  ? '${monitorTitle(cameras, lowVolume: lowVolume)} · '
                                   : 'Monitoring · ',
                               children: [
                                 TextSpan(

@@ -148,6 +148,10 @@ class AppSettings {
   /// Android: the launcher icon and the splash follow [look].
   final bool matchLauncher;
 
+  /// Android: say so when the media volume of the phone is too low to hear the
+  /// rooms.
+  final bool warnLowVolume;
+
   /// What happens to the sound when headphones or a car disconnect.
   final OutputLoss outputLoss;
 
@@ -172,6 +176,7 @@ class AppSettings {
     this.batterySaverMode = false,
     this.look = AppLook.toy,
     this.matchLauncher = true,
+    this.warnLowVolume = true,
     this.outputLoss = OutputLoss.keepPlaying,
     this.cameraSort = CameraSort.custom,
     this.cameraSortDays = kDefaultCameraSortDays,
@@ -189,6 +194,7 @@ class AppSettings {
     bool? batterySaverMode,
     AppLook? look,
     bool? matchLauncher,
+    bool? warnLowVolume,
     OutputLoss? outputLoss,
     CameraSort? cameraSort,
     int? cameraSortDays,
@@ -206,6 +212,7 @@ class AppSettings {
         batterySaverMode: batterySaverMode ?? this.batterySaverMode,
         look: look ?? this.look,
         matchLauncher: matchLauncher ?? this.matchLauncher,
+        warnLowVolume: warnLowVolume ?? this.warnLowVolume,
         outputLoss: outputLoss ?? this.outputLoss,
         cameraSort: cameraSort ?? this.cameraSort,
         cameraSortDays: cameraSortDays ?? this.cameraSortDays,
@@ -226,6 +233,7 @@ class AppSettings {
           batterySaverMode == other.batterySaverMode &&
           look == other.look &&
           matchLauncher == other.matchLauncher &&
+          warnLowVolume == other.warnLowVolume &&
           outputLoss == other.outputLoss &&
           cameraSort == other.cameraSort &&
           cameraSortDays == other.cameraSortDays &&
@@ -243,6 +251,7 @@ class AppSettings {
         batterySaverMode,
         look,
         matchLauncher,
+        warnLowVolume,
         outputLoss,
         cameraSort,
         cameraSortDays,
@@ -260,6 +269,7 @@ class AppSettings {
         'batterySaverMode': batterySaverMode,
         'look': appLookToName(look),
         'matchLauncher': matchLauncher,
+        'warnLowVolume': warnLowVolume,
         'outputLoss': outputLossToName(outputLoss),
         'cameraSort': cameraSortToName(cameraSort),
         'cameraSortDays': cameraSortDays,
@@ -288,6 +298,7 @@ class AppSettings {
         look: appLookFromName(json['look']),
         // On unless switched off: an older blob does not know it.
         matchLauncher: json['matchLauncher'] != false,
+        warnLowVolume: json['warnLowVolume'] != false,
         outputLoss: outputLossFromName(json['outputLoss']),
         cameraSort: cameraSortFromName(json['cameraSort']),
         cameraSortDays: _clampedDouble(
@@ -398,6 +409,12 @@ class SettingsNotifier extends Notifier<AppSettings> {
   void setMatchLauncher(bool value) {
     state = state.copyWith(matchLauncher: value);
     appLog('SETTINGS', 'Launcher follows the look: $value');
+    _save();
+  }
+
+  void setWarnLowVolume(bool value) {
+    state = state.copyWith(warnLowVolume: value);
+    appLog('SETTINGS', 'Low volume warning: $value');
     _save();
   }
 

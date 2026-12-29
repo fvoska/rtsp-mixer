@@ -17,6 +17,7 @@ class RoomtoneActivity : AudioServiceActivity() {
         super.configureFlutterEngine(flutterEngine)
         LookSwitch.attach(this, flutterEngine.dartExecutor.binaryMessenger)
         CutOut.attach(this, flutterEngine.dartExecutor.binaryMessenger)
+        MediaVolume.attach(this, flutterEngine.dartExecutor.binaryMessenger)
     }
 
     // Every startActivity call ends up here.

@@ -118,6 +118,14 @@ class SettingsScreen extends ConsumerWidget {
                 value: settings.outputLoss,
                 onChanged: notifier.setOutputLoss,
               ),
+            if (_onAndroid)
+              SwitchListTile(
+                title: const Text('Warn when the phone is turned down'),
+                subtitle: const Text(
+                    'When its media volume is below 20% while listening.'),
+                value: settings.warnLowVolume,
+                onChanged: notifier.setWarnLowVolume,
+              ),
             SwitchListTile(
               title: const Text('Battery saver'),
               subtitle: Text(settings.batterySaverMode
