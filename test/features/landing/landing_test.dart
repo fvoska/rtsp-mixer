@@ -321,7 +321,7 @@ void main() {
 
   testWidgets('the setting is remembered', (tester) async {
     var app = await open(tester, _stored());
-    app.router.go('/settings');
+    app.router.go('/settings/start');
     await settle(tester);
     final choice = find.text('To choose each time');
     await tester.ensureVisible(choice);

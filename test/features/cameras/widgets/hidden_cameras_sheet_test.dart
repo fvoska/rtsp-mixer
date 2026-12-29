@@ -96,7 +96,7 @@ void main() {
   testWidgets('a room that is listened to cannot be hidden', (tester) async {
     final app = await open(tester);
     await app.container.read(sessionStarterProvider).start();
-    app.router.push('/settings');
+    app.router.push('/settings/cameras');
     await settle(tester);
     await tester.tapOn('Cameras to show');
     await flip(tester, 'a');
