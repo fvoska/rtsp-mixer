@@ -77,6 +77,7 @@ One app, two faces, switchable during setup and in Settings.
 - Optional **video preview per room**, one tap on the room's camera key, for when you want to peek. It stays off unless you ask for it, and pauses while the app is in the background.
 - **Several pictures at once** — up to four are always on screen together, and only the channels below them scroll. In Playful a cable leads from a room to its picture.
 - **Zoom and position are remembered per camera** — pinch or double-tap a picture on the monitor or in full screen, and drag to move. The next session opens on the same spot.
+- **Full screen keeps an eye on the rest** — the other rooms stay at the edge of the picture and say how they are, also after the zoom keys have faded. Tap one to go to its picture.
 
 <img src="docs/screenshots/playful-pictures.png" width="780" alt="A phone held sideways: the pictures of three rooms side by side, each above its own controls">
 

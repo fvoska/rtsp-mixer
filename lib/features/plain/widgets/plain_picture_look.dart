@@ -67,11 +67,8 @@ class PlainPictureLook extends PictureLook {
       );
 
   @override
-  Widget tags(
-          {required List<TaggedRoom> rooms,
-          required bool shown,
-          bool upwards = false}) =>
-      PlainRoomTags(rooms: rooms, shown: shown, upwards: upwards);
+  Widget tags({required List<TaggedRoom> rooms, bool upwards = false}) =>
+      PlainRoomTags(rooms: rooms, upwards: upwards);
 
   @override
   Color get darkScreen => PlainOnPicture.screen;

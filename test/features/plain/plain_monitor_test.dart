@@ -539,6 +539,7 @@ void main() {
             onPressed: () => Navigator.of(context).push(ToyPictureScreen.route(
               cameraId: 'c0',
               picture: (_) => _pic,
+              onGoTo: (_) {},
               look: const PlainPictureLook(),
             )),
             child: const Text('open'),
@@ -595,6 +596,39 @@ void main() {
         expect(find.byType(ToyPictureScreen), findsNothing);
       });
     }
+
+    testWidgets('the other rooms stay, and a tap goes there', (tester) async {
+      await open(tester, [
+        ..._rooms(2),
+        _room(2, source: CameraSource.peer),
+      ]);
+      await tester.pump(const Duration(seconds: 4));
+      await _settle(tester);
+      for (final tag in tester
+          .elementList(find.byType(PlainRoomTag))
+          .map((e) => find.byElementPredicate((x) => x == e))) {
+        for (final fade in [
+          find.ancestor(of: tag, matching: find.byType(FadeTransition)),
+          find.descendant(of: tag, matching: find.byType(FadeTransition)),
+        ]) {
+          for (final f in tester.widgetList<FadeTransition>(fade)) {
+            expect(f.opacity.value, 1);
+          }
+        }
+        expect(tester.getSize(tag).height, greaterThanOrEqualTo(44));
+      }
+      // A paired phone has no picture to go to.
+      await tester.tapAt(
+          tester.getCenter(find.bySemanticsLabel('Guest room: quiet')));
+      await _settle(tester);
+      PlainChannel channel() => tester.widget(find.byType(PlainChannel));
+      expect(channel().camera.cameraId, 'c0');
+      await tester.tap(find.bySemanticsLabel('Big kid room: quiet'));
+      await _settle(tester);
+      expect(channel().camera.cameraId, 'c1');
+      expect(find.bySemanticsLabel('Nursery: quiet'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    });
 
     testWidgets('is dark by day too, and keeps the black of OLED',
         (tester) async {

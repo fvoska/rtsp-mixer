@@ -41,8 +41,12 @@ class _ToyMonitorState extends ConsumerState<ToyMonitor> with LiveDeskActions {
 
   @override
   Route<void> pictureRoute(
-          String cameraId, Widget? Function(String cameraId) picture) =>
-      ToyPictureScreen.route(cameraId: cameraId, picture: picture);
+    String cameraId, {
+    required Widget? Function(String cameraId) picture,
+    required ValueChanged<String> onGoTo,
+  }) =>
+      ToyPictureScreen.route(
+          cameraId: cameraId, picture: picture, onGoTo: onGoTo);
 
   @override
   void dressUp(String id) {

@@ -174,6 +174,8 @@ A live stream's demuxer packet cache can only grow: mpv reads as fast as the net
 
 Always build the picture with `cameraVideo()` (`CameraPicture` on the monitor): media_kit's `Video` pauses its player when the app goes to the background and never resumes it.
 
+The full screen names every other room at all times; only the keys fade. A tag leads to that room in place (`_id` in `ToyPictureScreen`), never by a new route, which would turn the phone upright and back. A room whose picture is off is lent one while it is looked at and gives it back when the screen moves on or begins to close (`LiveDeskActions.openPicture`), so that looking around leaves no traffic behind. A paired phone has no picture and its tag takes no touch.
+
 ### Looks
 
 Two looks over one app: `AppLook.toy` ("Playful", a toy mixing desk) and `AppLook.plain`. Design: `docs/superpowers/specs/2026-12-28-toy-mixer-design.md`. States and wording come from `ChannelMood`, layouts from `MonitorLayout`, both shared by the looks; a channel only gets state and `RoomActions` and never touches a provider or player. Grey plastic means lost, masking tape means muted, a yellow display means attention: use them for nothing else. Every part of a channel is there in every shape and size: speaker (with sticker and muffler), bars of the last minute, name, words, fader and keys. Where space is short the fader gives way first, as most people leave it at 100 and use the volume of the phone; `channel_geometry_test.dart` and `plain_geometry_test.dart` check it. Idle motion stays at or below 10 frames a second and stops with reduced motion, battery saver and a hidden screen.

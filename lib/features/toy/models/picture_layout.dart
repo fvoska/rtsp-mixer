@@ -19,6 +19,9 @@ class PictureLayout {
   /// Between everything on the screen, and around it.
   static const gap = 8.0;
 
+  /// To the tags, which bring the rest of [gap] themselves.
+  static const tagGap = gap - RoomTag.reach;
+
   /// The frame around the picture.
   static const border = 6.0;
 
@@ -56,8 +59,8 @@ class PictureLayout {
     if (others > 0 && frame.width - 2 * border < _tagsInside) {
       // Two rows hold four rooms; more would cost too much of the picture.
       final rows = math.min(2, (others + 1) ~/ 2);
-      frame = fit(maxHeight - gap - RoomTags.heightOf(rows));
-      final free = maxHeight - frame.height - gap;
+      frame = fit(maxHeight - tagGap - RoomTags.heightOf(rows));
+      final free = maxHeight - frame.height - tagGap;
       tagsUnder = RoomTags.heightOf(math.min(others, RoomTags.rowsIn(free)));
     }
     return PictureLayout._(

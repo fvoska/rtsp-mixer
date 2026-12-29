@@ -43,9 +43,16 @@ class _PlainMonitorState extends ConsumerState<PlainMonitor>
 
   @override
   Route<void> pictureRoute(
-          String cameraId, Widget? Function(String cameraId) picture) =>
+    String cameraId, {
+    required Widget? Function(String cameraId) picture,
+    required ValueChanged<String> onGoTo,
+  }) =>
       ToyPictureScreen.route(
-          cameraId: cameraId, picture: picture, look: const PlainPictureLook());
+        cameraId: cameraId,
+        picture: picture,
+        onGoTo: onGoTo,
+        look: const PlainPictureLook(),
+      );
 
   @override
   Widget build(BuildContext context) {

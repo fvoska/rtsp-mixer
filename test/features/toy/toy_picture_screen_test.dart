@@ -7,6 +7,7 @@ import 'package:rtsp_mixer/core/providers/settings_provider.dart';
 import 'package:rtsp_mixer/core/storage/storage_service.dart';
 import 'package:rtsp_mixer/core/theme/toy_theme.dart';
 import 'package:rtsp_mixer/features/auth/providers/auth_provider.dart';
+import 'package:rtsp_mixer/features/cameras/models/protect_camera.dart';
 import 'package:rtsp_mixer/features/monitoring/models/player_state.dart';
 import 'package:rtsp_mixer/features/monitoring/models/video_view.dart';
 import 'package:rtsp_mixer/features/monitoring/providers/audio_player_provider.dart';
@@ -67,9 +68,11 @@ CameraAudioState _cam(
   bool muted = false,
   double silence = 0,
   CameraConnectionStatus status = CameraConnectionStatus.playing,
+  CameraSource source = CameraSource.unifi,
 }) =>
     CameraAudioState(
       cameraId: id,
+      source: source,
       cameraName: name ?? id,
       volume: 60,
       audioLevel: level,
@@ -86,6 +89,7 @@ void main() {
   late ProviderContainer container;
   late NavigatorObserver observer;
   late int pops;
+  late List<String> visited;
 
   final nursery = _cam('nursery', name: 'Nursery');
   final bigKid = _cam('bigkid', name: 'Big kid room');
@@ -114,6 +118,7 @@ void main() {
     addTearDown(container.dispose);
     await container.read(audioPlayerProvider.future);
     pops = 0;
+    visited = [];
     observer = _Pops(() => pops++);
     await t.pumpWidget(
       UncontrolledProviderScope(
@@ -137,6 +142,7 @@ void main() {
             cameraId: 'nursery',
             picture: picture ??
                 (_) => const ColoredBox(key: Key('pic'), color: Colors.teal),
+            onGoTo: visited.add,
           ),
         );
     await t.pumpAndSettle();
@@ -153,12 +159,11 @@ void main() {
           find.ancestor(of: f, matching: find.byType(FadeTransition)))
       .fold(1.0, (o, w) => o * w.opacity.value);
 
+  /// With everything around it and inside it that could fade it.
   double tagOpacity(WidgetTester t, String id) => t
-      .widget<FadeTransition>(find
-          .descendant(of: tag(id), matching: find.byType(FadeTransition))
-          .first)
-      .opacity
-      .value;
+      .widgetList<FadeTransition>(
+          find.descendant(of: tag(id), matching: find.byType(FadeTransition)))
+      .fold(opacityOver(t, tag(id)), (o, w) => o * w.opacity.value);
 
   double keysOpacity(WidgetTester t) =>
       opacityOver(t, find.byTooltip('Zoom in'));
@@ -279,6 +284,8 @@ void main() {
             expect(screen.contains(box.topLeft), isTrue, reason: 'tag $id');
             expect(screen.contains(box.bottomRight), isTrue, reason: 'tag $id');
             expect(box.overlaps(keys), isFalse, reason: 'tag $id');
+            expect(box.shortestSide, greaterThanOrEqualTo(44),
+                reason: 'tag $id');
             expect(box.overlaps(t.getRect(find.byType(ToyChannel))), isFalse,
                 reason: 'tag $id');
           }
@@ -445,7 +452,7 @@ void main() {
       expect(keysOpacity(t), 1);
       await letKeysFade(t);
       expect(keysOpacity(t), 0);
-      expect(tagOpacity(t, 'bigkid'), 0);
+      expect(tagOpacity(t, 'bigkid'), 1, reason: 'the other rooms stay');
       await t.tapAt(t.getCenter(find.byKey(const Key('pic'))));
       await t.pump();
       await t.pump(const Duration(milliseconds: 400));
@@ -601,7 +608,7 @@ void main() {
       await leave(t);
     });
 
-    testWidgets('loud lights up and stays, muted does not', (t) async {
+    testWidgets('loud lights up, muted does not, and both stay', (t) async {
       await open(t);
       await change(t, [
         nursery,
@@ -613,7 +620,7 @@ void main() {
       await letKeysFade(t);
       expect(keysOpacity(t), 0);
       expect(tagOpacity(t, 'bigkid'), 1);
-      expect(tagOpacity(t, 'phone'), 0);
+      expect(tagOpacity(t, 'phone'), 1);
       await leave(t);
     });
 
@@ -632,6 +639,156 @@ void main() {
         await letKeysFade(t);
         expect(tagOpacity(t, 'bigkid'), 1);
       }
+      await leave(t);
+    });
+  });
+
+  group('tapping a tag', () {
+    Widget? picture(String id) =>
+        ColoredBox(key: ValueKey('pic-$id'), color: Colors.teal);
+
+    testWidgets('shows that room instead, on the same screen', (t) async {
+      storage.write(VideoViewsNotifier.storageKey,
+          '{"bigkid":{"scale":2.2,"x":0.4,"y":0.5}}');
+      await open(t, picture: picture);
+      expect(find.byKey(const ValueKey('pic-nursery')), findsOneWidget);
+      // Also after the keys are gone, with the first tap.
+      await letKeysFade(t);
+      await t.tap(tag('bigkid'));
+      await t.pumpAndSettle();
+      expect(visited, ['bigkid']);
+      expect(find.byKey(const ValueKey('pic-bigkid')), findsOneWidget);
+      expect(find.byKey(const ValueKey('pic-nursery')), findsNothing);
+      expect(channel(t).camera.cameraId, 'bigkid');
+      expect(channel(t).dress, ChannelDress.defaultFor(1));
+      expect(tag('bigkid'), findsNothing);
+      expect(tag('nursery'), findsOneWidget);
+      expect(find.text('2.2×'), findsOneWidget, reason: 'its own zoom');
+
+      // Everything is about the new room now.
+      channel(t).actions
+        ..onVolume(35)
+        ..onToggleMute();
+      expect(audio.volumes, [(1, 35)]);
+      expect(audio.mutes, [1]);
+      await t.pump(const Duration(milliseconds: 400));
+      await t.tap(find.byTooltip('Show all'));
+      await t.pumpAndSettle();
+      expect(container.read(videoViewsProvider)['bigkid'], isNull,
+          reason: 'whole again');
+      expect(view(), VideoView.whole);
+      expect(pops, 0);
+
+      // One way back, however many rooms were looked at.
+      await t.tap(find.byTooltip('Back to all rooms'));
+      await t.pumpAndSettle();
+      expect(find.text('the desk'), findsOneWidget);
+      expect(pops, 1);
+    });
+
+    testWidgets('twice goes there once, and later back again', (t) async {
+      await open(t, picture: picture, cameras: [nursery, bigKid]);
+      // The first room gets its tag where the other one was.
+      final at = t.getCenter(tag('bigkid'));
+      await t.tapAt(at);
+      await t.pump(const Duration(milliseconds: 80));
+      expect(t.getRect(tag('nursery')).contains(at), isTrue);
+      await t.tapAt(at);
+      await t.pumpAndSettle();
+      expect(channel(t).camera.cameraId, 'bigkid');
+      await t.pump(const Duration(milliseconds: 400));
+      await t.tap(tag('nursery'));
+      await t.pumpAndSettle();
+      expect(channel(t).camera.cameraId, 'nursery');
+      expect(visited, ['bigkid', 'nursery']);
+      await leave(t);
+    });
+
+    testWidgets('a little above it counts, between the tags does not',
+        (t) async {
+      await open(t);
+      final box = t.getRect(tag('bigkid'));
+      await t.tapAt(box.topRight + const Offset(3, 20));
+      await t.pumpAndSettle();
+      expect(visited, isEmpty);
+      await t.tapAt(box.topCenter + const Offset(0, 2));
+      await t.pumpAndSettle();
+      expect(visited, ['bigkid']);
+      await leave(t);
+    });
+
+    testWidgets('a lost room can be looked at, a paired phone cannot',
+        (t) async {
+      final semantics = t.ensureSemantics();
+      await open(t, cameras: [
+        nursery,
+        bigKid.copyWith(connectionStatus: CameraConnectionStatus.error),
+        _cam('phone', name: 'Phone', source: CameraSource.peer),
+      ]);
+      expect(t.getSemantics(find.bySemanticsLabel('Phone: quiet')),
+          isNot(isSemantics(isButton: true)));
+      expect(t.getSemantics(find.bySemanticsLabel('Big kid room: gone')),
+          isSemantics(isButton: true, hasTapAction: true));
+      await t.tapAt(t.getCenter(tag('phone')));
+      await t.pumpAndSettle();
+      expect(visited, isEmpty);
+      expect(channel(t).camera.cameraId, 'nursery');
+      await t.tap(tag('bigkid'));
+      await t.pumpAndSettle();
+      expect(visited, ['bigkid']);
+      expect(find.text('Camera unreachable'), findsWidgets);
+      expect(find.byKey(const Key('pic')), findsNothing);
+      await leave(t);
+      semantics.dispose();
+    });
+
+    testWidgets('closes with the room that is shown, not with the first',
+        (t) async {
+      await open(t);
+      await t.tap(tag('bigkid'));
+      await t.pumpAndSettle();
+      await change(t, [bigKid, phone]);
+      expect(find.byType(ToyPictureScreen), findsOneWidget);
+      audio.show([phone]);
+      await t.pumpAndSettle();
+      expect(find.text('the desk'), findsOneWidget);
+      expect(pops, 1);
+    });
+
+    testWidgets('works with the keyboard, and Escape still leaves',
+        (t) async {
+      await open(t);
+      Focus.of(t.element(find.descendant(
+              of: tag('bigkid'), matching: find.byType(GestureDetector)).last))
+          .requestFocus();
+      await t.pump();
+      await t.sendKeyEvent(LogicalKeyboardKey.enter);
+      await t.pumpAndSettle();
+      expect(visited, ['bigkid']);
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      await t.pumpAndSettle();
+      expect(find.byType(ToyPictureScreen), findsNothing);
+      expect(pops, 1);
+    });
+
+    testWidgets('a player that refuses still shows the room', (t) async {
+      await open(t);
+      final screen = t.widget<ToyPictureScreen>(find.byType(ToyPictureScreen));
+      expect(screen.onGoTo, isNotNull);
+      t.state<NavigatorState>(find.byType(Navigator)).pop();
+      await t.pumpAndSettle();
+      t.state<NavigatorState>(find.byType(Navigator)).push(
+            ToyPictureScreen.route(
+              cameraId: 'nursery',
+              picture: (_) => null,
+              onGoTo: (_) => throw StateError('no such track'),
+            ),
+          );
+      await t.pumpAndSettle();
+      await t.tap(tag('bigkid'));
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+      expect(channel(t).camera.cameraId, 'bigkid');
       await leave(t);
     });
   });
@@ -721,6 +878,21 @@ void main() {
         expect(find.text('the desk'), findsOneWidget);
         expect(pops, 1);
         expect(t.takeException(), isNull);
+      });
+
+      testWidgets('removes the room it went to', (t) async {
+        await open(t);
+        await t.tap(tag('bigkid'));
+        await t.pumpAndSettle();
+        await t.tap(find.bySemanticsLabel('More options for Big kid room'));
+        await t.pumpAndSettle();
+        await t.tap(find.text('Remove'));
+        await t.pumpAndSettle();
+        expect(find.text('Remove Big kid room?'), findsOneWidget);
+        await t.tap(answer('Remove'));
+        await t.pumpAndSettle();
+        expect(audio.removed, ['bigkid']);
+        expect(find.byType(ToyPictureScreen), findsNothing);
       });
 
       testWidgets('is dropped when the room leaves during the question',

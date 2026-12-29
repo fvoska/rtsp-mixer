@@ -12,16 +12,12 @@ class PlainRoomTag extends StatelessWidget {
   const PlainRoomTag({
     super.key,
     required this.room,
-    required this.shown,
     this.maxWidth = double.infinity,
   });
 
-  static const _pad = 10.0;
+  static const _pad = 10.0, _radius = 4.0;
 
   final TaggedRoom room;
-
-  /// Whether an ordinary tag shows. One with something to tell always does.
-  final bool shown;
   final double maxWidth;
 
   @override
@@ -29,39 +25,34 @@ class PlainRoomTag extends StatelessWidget {
     final name = plainRoomName(room.name), words = roomTagWords(room.mood);
     final tone = PlainTone.of(room.mood);
     final style = plainText(14, color: tone.ink, height: 1);
-    return AnimatedOpacity(
-      opacity: shown || tone != PlainTone.ordinary ? 1 : 0,
-      duration: MediaQuery.disableAnimationsOf(context)
-          ? Duration.zero
-          : const Duration(milliseconds: 300),
-      child: Semantics(
-        container: true,
-        label: '$name: $words',
-        excludeSemantics: true,
-        child: Container(
-          height: RoomTag.height,
-          constraints: BoxConstraints(maxWidth: math.max(0, maxWidth)),
-          padding: const EdgeInsets.symmetric(horizontal: _pad),
-          decoration: BoxDecoration(
-            color: tone.fill,
-            borderRadius: BorderRadius.circular(4),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // A long name gives way, never the state.
-              Flexible(
-                child: Text(name,
-                    style: style, maxLines: 1, overflow: TextOverflow.ellipsis),
-              ),
-              ConstrainedBox(
-                constraints: BoxConstraints(
-                    maxWidth: math.max(0, maxWidth - 2 * _pad)),
-                child: Text(': $words',
-                    style: style, maxLines: 1, overflow: TextOverflow.ellipsis),
-              ),
-            ],
-          ),
+    return TagKey(
+      label: '$name: $words',
+      radius: _radius,
+      highlight: tone.ink.withValues(alpha: 0.3),
+      onTap: room.onTap,
+      child: Container(
+        height: RoomTag.height,
+        constraints: BoxConstraints(maxWidth: math.max(0, maxWidth)),
+        padding: const EdgeInsets.symmetric(horizontal: _pad),
+        decoration: BoxDecoration(
+          color: tone.fill,
+          borderRadius: BorderRadius.circular(_radius),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // A long name gives way, never the state.
+            Flexible(
+              child: Text(name,
+                  style: style, maxLines: 1, overflow: TextOverflow.ellipsis),
+            ),
+            ConstrainedBox(
+              constraints:
+                  BoxConstraints(maxWidth: math.max(0, maxWidth - 2 * _pad)),
+              child: Text(': $words',
+                  style: style, maxLines: 1, overflow: TextOverflow.ellipsis),
+            ),
+          ],
         ),
       ),
     );
@@ -69,51 +60,45 @@ class PlainRoomTag extends StatelessWidget {
 }
 
 /// The tags of all other rooms, in as many rows as the space it is given has.
-/// Never takes a touch.
+/// They stay when the keys fade.
 class PlainRoomTags extends StatelessWidget {
   const PlainRoomTags({
     super.key,
     required this.rooms,
-    required this.shown,
     this.upwards = false,
   });
 
   static const _gap = 6.0;
 
   final List<TaggedRoom> rooms;
-  final bool shown;
 
   /// Starts at the bottom left instead of the top left.
   final bool upwards;
 
   @override
-  Widget build(BuildContext context) => IgnorePointer(
-        child: LayoutBuilder(builder: (context, box) {
-          final rows = math.max(1, RoomTags.rowsIn(box.maxHeight));
-          final columns = rooms.length > rows ? 2 : 1;
-          // Whole pixels: a rounding error would push the second column down.
-          final width =
-              ((box.maxWidth - (columns - 1) * _gap) / columns).floorToDouble();
-          return Align(
-            alignment: upwards ? Alignment.bottomLeft : Alignment.topLeft,
-            child: Wrap(
-              spacing: _gap,
-              runSpacing: _gap,
-              verticalDirection:
-                  upwards ? VerticalDirection.up : VerticalDirection.down,
-              children: [
-                for (final room in _fitting(rows * columns))
-                  PlainRoomTag(
-                    key: ValueKey('tag-${room.id}'),
-                    room: room,
-                    shown: shown,
-                    maxWidth: width,
-                  ),
-              ],
-            ),
-          );
-        }),
-      );
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        final rows = math.max(1, RoomTags.rowsIn(box.maxHeight));
+        final columns = rooms.length > rows ? 2 : 1;
+        // Whole pixels: a rounding error would push the second column down.
+        final width =
+            ((box.maxWidth - (columns - 1) * _gap) / columns).floorToDouble();
+        return Align(
+          alignment: upwards ? Alignment.bottomLeft : Alignment.topLeft,
+          child: Wrap(
+            spacing: _gap,
+            verticalDirection:
+                upwards ? VerticalDirection.up : VerticalDirection.down,
+            children: [
+              for (final room in _fitting(rows * columns))
+                PlainRoomTag(
+                  key: ValueKey('tag-${room.id}'),
+                  room: room,
+                  maxWidth: width,
+                ),
+            ],
+          ),
+        );
+      });
 
   /// Rooms keep their place, so a tag never moves under the eye. Only when
   /// there is no space for all do the quiet ones drop out.

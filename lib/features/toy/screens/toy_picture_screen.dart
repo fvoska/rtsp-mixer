@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,6 +12,7 @@ import '../../monitoring/models/player_state.dart';
 import '../../monitoring/models/video_view.dart';
 import '../../monitoring/providers/audio_player_provider.dart';
 import '../../monitoring/providers/video_views_provider.dart';
+import '../../monitoring/widgets/camera_video.dart';
 import '../../monitoring/widgets/picture_look.dart';
 import '../../monitoring/widgets/zoom_surface.dart';
 import '../helpers/phone_takeover.dart';
@@ -30,31 +32,43 @@ import 'dress_up_screen.dart';
 /// How long the keys over the picture stay after the last touch.
 const _keysRest = Duration(seconds: 4);
 
-/// One camera's picture over the whole screen, beside its own fader. For both
-/// looks; [look] draws the parts.
+const _waiting = 'Waiting for the picture…';
+
+/// One camera's picture over the whole screen, beside its own fader. The tags
+/// of the other rooms lead to theirs. For both looks; [look] draws the parts.
 class ToyPictureScreen extends ConsumerStatefulWidget {
   const ToyPictureScreen({
     super.key,
     required this.cameraId,
     required this.picture,
+    required this.onGoTo,
     this.look = const ToyPictureLook(),
   });
 
+  /// The room it opens on.
   final String cameraId;
   final PictureLook look;
 
   /// Same function as `LiveDeskProps.picture`.
   final Widget? Function(String cameraId) picture;
 
+  /// The screen goes to another room, whose picture may be off.
+  final ValueChanged<String> onGoTo;
+
   static Route<void> route({
     required String cameraId,
     required Widget? Function(String cameraId) picture,
+    required ValueChanged<String> onGoTo,
     PictureLook look = const ToyPictureLook(),
   }) =>
       MaterialPageRoute<void>(
         fullscreenDialog: true,
         builder: (_) => ToyPictureScreen(
-            cameraId: cameraId, picture: picture, look: look),
+          cameraId: cameraId,
+          picture: picture,
+          onGoTo: onGoTo,
+          look: look,
+        ),
       );
 
   @override
@@ -66,9 +80,21 @@ class _ToyPictureScreenState extends ConsumerState<ToyPictureScreen> {
 
   PictureLook get _look => widget.look;
 
+  /// The room on screen. It changes in place: another route would turn the
+  /// phone upright and back, and there would be more than one to close.
+  late String _id = widget.cameraId;
+
+  /// Runs while a second tap may still belong to the one that led here. The
+  /// room just left has its tag where the finger is.
+  Timer? _arriving;
+
   /// Kept so the screen has something to show while it closes itself.
   CameraAudioState? _camera;
   int _index = 0;
+
+  /// Kept while the screen closes: a picture that was only on for this screen
+  /// goes off as soon as that begins.
+  Widget? _picture;
   bool _closing = false;
 
   /// Another screen is on top and has the phone as it was.
@@ -107,6 +133,7 @@ class _ToyPictureScreenState extends ConsumerState<ToyPictureScreen> {
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_onKey);
     _rest?.cancel();
+    _arriving?.cancel();
     _phone.giveBack();
     super.dispose();
   }
@@ -129,6 +156,21 @@ class _ToyPictureScreenState extends ConsumerState<ToyPictureScreen> {
     _phone.giveBack();
   }
 
+  // --- going to another room ---------------------------------------------------
+
+  void _goTo(String id) {
+    if (_closing || (_arriving?.isActive ?? false)) return;
+    final cameras = ref.read(audioPlayerProvider).value?.cameras ?? const [];
+    if (!cameras.any((c) => c.cameraId == id)) return;
+    _arriving = Timer(kDoubleTapTimeout, () {});
+    try {
+      widget.onGoTo(id);
+    } catch (e) {
+      appLog('UI', 'No picture for the room to go to: $e');
+    }
+    setState(() => _id = id);
+  }
+
   // --- the room's own actions --------------------------------------------------
 
   /// Looks the room up at the moment of the action: indexes shift when a room
@@ -136,7 +178,7 @@ class _ToyPictureScreenState extends ConsumerState<ToyPictureScreen> {
   void _onRoom(void Function(AudioPlayerNotifier audio, int index) act) {
     try {
       final cameras = ref.read(audioPlayerProvider).value?.cameras ?? const [];
-      final index = cameras.indexWhere((c) => c.cameraId == widget.cameraId);
+      final index = cameras.indexWhere((c) => c.cameraId == _id);
       if (index >= 0) act(ref.read(audioPlayerProvider.notifier), index);
     } catch (e) {
       appLog('UI', 'Picture screen action failed: $e');
@@ -147,7 +189,7 @@ class _ToyPictureScreenState extends ConsumerState<ToyPictureScreen> {
     _away = true;
     _phone.giveBack();
     await Navigator.of(context).push(
-      DressUpScreen.route(cameraId: widget.cameraId, index: _index),
+      DressUpScreen.route(cameraId: _id, index: _index),
     );
     _away = false;
     if (!mounted || _closing) return;
@@ -156,7 +198,7 @@ class _ToyPictureScreenState extends ConsumerState<ToyPictureScreen> {
   }
 
   void _details() {
-    showRoomDetails(context, cameraId: widget.cameraId, pictureOn: true);
+    showRoomDetails(context, cameraId: _id, pictureOn: true);
   }
 
   /// The screen closes by itself once the room is out of the session.
@@ -166,7 +208,9 @@ class _ToyPictureScreenState extends ConsumerState<ToyPictureScreen> {
     try {
       final sure = await confirmRemoveRoom(context, camera);
       if (!sure || !mounted || _closing) return;
-      await ref.read(audioPlayerProvider.notifier).removeCamera(widget.cameraId);
+      await ref
+          .read(audioPlayerProvider.notifier)
+          .removeCamera(camera.cameraId);
     } catch (e) {
       appLog('UI', 'Could not remove the room: $e');
     }
@@ -218,10 +262,11 @@ class _ToyPictureScreenState extends ConsumerState<ToyPictureScreen> {
     final (threshold, saver) = ref.watch(settingsProvider
         .select((s) => (s.levelThreshold, s.batterySaverMode)));
     final view = ref.watch(videoViewsProvider
-        .select((views) => views[widget.cameraId] ?? VideoView.whole));
+        .select((views) => views[_id] ?? VideoView.whole));
+    if (!_closing) _picture = widget.picture(_id);
 
     if (cameras != null) {
-      final index = cameras.indexWhere((c) => c.cameraId == widget.cameraId);
+      final index = cameras.indexWhere((c) => c.cameraId == _id);
       if (index >= 0) {
         _index = index;
         _camera = cameras[index];
@@ -238,12 +283,13 @@ class _ToyPictureScreenState extends ConsumerState<ToyPictureScreen> {
     final camera = _camera;
     final others = <TaggedRoom>[
       for (final (i, c) in (cameras ?? const <CameraAudioState>[]).indexed)
-        if (c.cameraId != widget.cameraId)
+        if (c.cameraId != _id)
           (
             id: c.cameraId,
             name: roomName(c),
             plastic: dressOf(c.cameraId, i).plastic,
             mood: moodOf(c),
+            onTap: c.isPeer ? null : () => _goTo(c.cameraId),
           ),
     ];
 
@@ -317,11 +363,12 @@ class _ToyPictureScreenState extends ConsumerState<ToyPictureScreen> {
         awake: awake,
         tags: layout.tagsUnder > 0 || others.isEmpty
             ? null
-            : _look.tags(rooms: others, shown: awake, upwards: true),
+            : _look.tags(rooms: others, upwards: true),
       ),
     );
     final channel = SizedBox.fromSize(
       size: layout.channel,
+      key: ValueKey('channel-$_id'),
       child: _look.channel(
         camera: camera,
         form: layout.upright ? ChannelForm.slim : ChannelForm.strip,
@@ -334,11 +381,11 @@ class _ToyPictureScreenState extends ConsumerState<ToyPictureScreen> {
     const gap = SizedBox.square(dimension: PictureLayout.gap);
     final tagsUnder = [
       if (layout.tagsUnder > 0) ...[
-        gap,
+        const SizedBox(height: PictureLayout.tagGap),
         SizedBox(
           width: layout.frame.width,
           height: layout.tagsUnder,
-          child: _look.tags(rooms: others, shown: awake),
+          child: _look.tags(rooms: others),
         ),
       ],
     ];
@@ -372,9 +419,13 @@ class _ToyPictureScreenState extends ConsumerState<ToyPictureScreen> {
     // A room that only sends no sound keeps its picture: with a dead
     // microphone it is the one way left to look after the room.
     final silent = mood.state == ChannelState.silent;
-    final picture = mood.isLive || silent
-        ? widget.picture(widget.cameraId)
-        : null;
+    final picture = mood.isLive || silent ? _picture : null;
+    Widget words(String words) => Center(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 64),
+            child: _look.note(words, mood: mood),
+          ),
+        );
     if (picture == null) {
       // A last frame would pass for a sleeping child.
       return ColoredBox(
@@ -382,27 +433,20 @@ class _ToyPictureScreenState extends ConsumerState<ToyPictureScreen> {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            Center(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 64),
-                child: _look.note(
-                  mood.isGone ? mood.words : 'Waiting for the picture…',
-                  mood: mood,
-                ),
-              ),
-            ),
+            words(mood.isGone ? mood.words : _waiting),
             _overPicture(tags: tags, awake: awake),
           ],
         ),
       );
     }
     return ZoomSurface(
+      key: ValueKey('zoom-$_id'),
       view: view,
       onViewChanged: (view) {
         try {
           ref
               .read(videoViewsProvider.notifier)
-              .setView(widget.cameraId, view);
+              .setView(camera.cameraId, view);
         } catch (e) {
           appLog('VIDEO', 'Could not remember picture zoom: $e');
         }
@@ -412,6 +456,14 @@ class _ToyPictureScreenState extends ConsumerState<ToyPictureScreen> {
       builder: (context, zoom, surface) => Stack(
         fit: StackFit.expand,
         children: [
+          // The player needs a moment to deliver its first frame.
+          PictureOnItsWay(
+            picture: picture,
+            child: ColoredBox(
+              color: _look.darkScreen,
+              child: ExcludeSemantics(child: words(_waiting)),
+            ),
+          ),
           surface,
           _overPicture(
             tags: tags,
@@ -447,7 +499,7 @@ class _ToyPictureScreenState extends ConsumerState<ToyPictureScreen> {
               left: PictureLayout.gap,
               top: 64,
               right: ZoomKeys.width + 2 * PictureLayout.gap,
-              bottom: PictureLayout.gap,
+              bottom: PictureLayout.tagGap,
               child: tags,
             ),
           if (note != null)
@@ -571,11 +623,8 @@ class ToyPictureLook extends PictureLook {
       );
 
   @override
-  Widget tags(
-          {required List<TaggedRoom> rooms,
-          required bool shown,
-          bool upwards = false}) =>
-      RoomTags(rooms: rooms, shown: shown, upwards: upwards);
+  Widget tags({required List<TaggedRoom> rooms, bool upwards = false}) =>
+      RoomTags(rooms: rooms, upwards: upwards);
 
   @override
   Color get darkScreen => const Color(0xFF23292A);
