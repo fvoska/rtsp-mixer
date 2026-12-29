@@ -1,5 +1,24 @@
 # Changelog
 
+## [2.1.0](https://github.com/fvoska/rtsp-mixer/compare/v2.0.0...v2.1.0) (2026-12-29)
+
+
+### Features
+
+* **look:** play sample sound in the dress-up preview and let its cable be unplugged ([#69](https://github.com/fvoska/rtsp-mixer/issues/69)) ([a02664a](https://github.com/fvoska/rtsp-mixer/commit/a02664a6544cefe522d6a210f45912e1e360f624))
+* **monitoring:** automatic, remembered picture quality and a level meter that survives reconnects ([#67](https://github.com/fvoska/rtsp-mixer/issues/67)) ([ec9eb93](https://github.com/fvoska/rtsp-mixer/commit/ec9eb93c65471d40e38da3dc801a5da0d4f78c9b))
+* **monitoring:** keep the other rooms on the full-screen picture and go to them with a tap ([#71](https://github.com/fvoska/rtsp-mixer/issues/71)) ([947d090](https://github.com/fvoska/rtsp-mixer/commit/947d090dbebf44b0102972bad774dbb78b275a6e))
+
+
+### Bug Fixes
+
+* **look:** keep the update strip in line on narrow phones ([#68](https://github.com/fvoska/rtsp-mixer/issues/68)) ([b4ba7cd](https://github.com/fvoska/rtsp-mixer/commit/b4ba7cd89c029ec8e760e92449d647fef0553fd6))
+
+
+### Chores
+
+* remove GSD and stop downloading Flutter in every cloud session ([#72](https://github.com/fvoska/rtsp-mixer/issues/72)) ([ea60cbf](https://github.com/fvoska/rtsp-mixer/commit/ea60cbfb917414a85ff882a19d44189ff45f2666))
+
 ## [2.0.0](https://github.com/fvoska/rtsp-mixer/compare/v1.16.1...v2.0.0) (2026-12-29)
 
 
