@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.4.0](https://github.com/fvoska/rtsp-mixer/compare/v2.3.0...v2.4.0) (2026-12-29)
+
+
+### Features
+
+* **cameras:** hide UniFi cameras you never listen to ([#80](https://github.com/fvoska/rtsp-mixer/issues/80)) ([4ce8504](https://github.com/fvoska/rtsp-mixer/commit/4ce8504338497c83f3e1c50ba2c498bbe7abd166))
+
 ## [2.3.0](https://github.com/fvoska/rtsp-mixer/compare/v2.2.1...v2.3.0) (2026-12-29)
 
 
