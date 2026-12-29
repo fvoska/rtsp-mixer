@@ -102,6 +102,23 @@ class ChannelGeometry {
   double get plugRadius => standing ? 13 : 10;
   double get plugScale => standing ? 1 : 0.8;
 
+  /// From the middle of the socket to the edge the cable goes over, in the
+  /// measure of the plug's drawing.
+  double get plugEdge =>
+      (standing ? plug.dy - body.top : plug.dx - body.left) / plugScale;
+
+  /// Where plug and cable can be seen, in the socket or hanging loose, with the
+  /// bow over the edge, which is outside of the channel.
+  Rect get plugReach {
+    // As drawn by `ToyArt`, with up being where the cable leaves.
+    final r = Rect.fromLTRB(-54, -plugEdge - 14, 31, 48 - plugEdge);
+    final s = plugScale;
+    return (standing
+            ? r
+            : Rect.fromLTRB(r.top * s, -r.right * s, r.bottom * s, -r.left * s))
+        .shift(plug);
+  }
+
   double get batteryScale => form == ChannelForm.slim ? 0.7 : 1;
   Rect get battery => Rect.fromLTRB(
         batteryAt.dx - 13 * batteryScale,

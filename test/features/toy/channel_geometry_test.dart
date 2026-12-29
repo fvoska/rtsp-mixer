@@ -95,6 +95,26 @@ void main() {
       }
     });
 
+    test('the plug can be reached with its cable, and nothing else with it', () {
+      for (final (why, g) in _all()) {
+        final reach = g.plugReach;
+        final socket = Rect.fromCircle(center: g.plug, radius: g.plugRadius);
+        expect(reach.expandToInclude(socket), reach, reason: why);
+        // The bow over the edge.
+        expect(
+            reach.contains(_standing(g.form)
+                ? Offset(g.plug.dx, g.body.top - 10)
+                : Offset(-8, g.plug.dy)),
+            isTrue,
+            reason: why);
+        // Never used on a slim one, where all is close together.
+        if (g.form == ChannelForm.slim) continue;
+        for (final other in [g.grip, g.mute, g.more!]) {
+          expect(reach.overlaps(other), isFalse, reason: '$why: $other');
+        }
+      }
+    });
+
     test('the fader always keeps 90 dp of slot and its cap inside', () {
       for (final (why, g) in _all()) {
         final length = _standing(g.form) ? g.slot.height : g.slot.width;

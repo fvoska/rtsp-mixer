@@ -187,6 +187,8 @@ A `cover` is a picture in place of the `muffler`, made in `PictureEditorScreen` 
 
 Cables to pictures come from `pictureWires`, which routes them clear of every other channel (`picture_wires_test.dart` checks all combinations). A channel draws only its own end (`wired`). Without a wire the cable bows over the edge and goes behind the channel (`ToyArt.cableLoop`, `looseLoop`): painted before the body, its rising half once more after it. No cable ends in the air.
 
+The preview on the dress-up screen never shows the real room, only its volume and mute to begin with: its sound is made up (`sampleLevel`), and its plug can be pulled (`ChannelGeometry.plugReach`), which draws it as a lost room and says "Just a preview". Nothing done to the preview may reach a stream. On the monitor a cable shows the connection and is never a button.
+
 ### Order of the rooms
 
 The live monitor always shows rooms in the user's own order (`AppSettings.cameraOrder`), whatever the picker sorts by: sorted by use, faders would change places from night to night. Only the view is ordered (`MonitoringScreen._roomsOf`); the notifier's list keeps the order rooms were started in, so look a room up by id, never by its place on screen. `LiveDesk` moves channels; a channel puts the `lift` it is given behind its keys and fader, so that holding one of those never lifts it.
