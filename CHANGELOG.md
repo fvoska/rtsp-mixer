@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.3.0](https://github.com/fvoska/rtsp-mixer/compare/v2.2.1...v2.3.0) (2026-12-29)
+
+
+### Features
+
+* **landing:** show how loud each room is on the running session ([#78](https://github.com/fvoska/rtsp-mixer/issues/78)) ([378cada](https://github.com/fvoska/rtsp-mixer/commit/378cada611421e0f6338f7a6d0abf6f1c6997aed))
+
 ## [2.2.1](https://github.com/fvoska/rtsp-mixer/compare/v2.2.0...v2.2.1) (2026-12-29)
 
 
