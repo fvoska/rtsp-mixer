@@ -26,6 +26,13 @@ import '../../toy/models/channel_dress.dart';
 import '../../toy/models/channel_palette.dart';
 import '../providers/landing_checks.dart';
 
+/// What the page says at [now], in the time of the phone.
+String landingGreeting(DateTime now) => switch (now.hour) {
+      >= 5 && < 12 => 'Good morning',
+      >= 12 && < 17 => 'Ready for nap time?',
+      _ => 'Ready for tonight?',
+    };
+
 /// The first tab: what this phone does tonight, one tap away, and what stands
 /// in the way of a good night.
 ///
@@ -70,6 +77,8 @@ class _LandingScreenState extends ConsumerState<LandingScreen>
 
   void _look() {
     if (!mounted) return;
+    // The greeting goes with the time of day.
+    setState(() {});
     try {
       ref.invalidate(thisPhoneProvider);
       ref.read(mediaVolumeProvider.notifier).refresh();
@@ -126,7 +135,7 @@ class _LandingScreenState extends ConsumerState<LandingScreen>
       // The name of the app. The tab says Home, the settings landing page.
       title: 'Roomtone',
       children: [
-        if (idle) const LookText('Ready for tonight?'),
+        if (idle) LookText(landingGreeting(DateTime.now())),
         if (running != null)
           _Running(session: running)
         else if (resuming)
