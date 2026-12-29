@@ -217,6 +217,28 @@ class SessionHistoryNotifier extends AsyncNotifier<SessionHistory> {
     }
   }
 
+  /// Adds finished sessions from a backup. What is here already stays as it is.
+  Future<void> adoptPast(List<Session> sessions) async {
+    try {
+      await future;
+      final cur = _latest ?? const SessionHistory();
+      final known = {cur.current?.id, for (final s in cur.past) s.id};
+      final added = [
+        for (final s in sessions)
+          if (s.endedAt != null && known.add(s.id)) s,
+      ];
+      if (added.isEmpty) return;
+      final past = [...cur.past, ...added]
+        ..sort((a, b) => b.startedAt.compareTo(a.startedAt));
+      appLog('SESSION', 'adoptPast: ${added.length} from a backup');
+      _setState(cur.copyWith(
+          past: past.take(SessionHistoryRepository.maxPast).toList()));
+      await flush();
+    } catch (e, st) {
+      appLog('SESSION', 'adoptPast failed: $e; stack=$st');
+    }
+  }
+
   /// Cancel any pending debounce and write the current state to disk.
   /// Never throws — repository swallows IO errors and logs them.
   Future<void> flush() async {

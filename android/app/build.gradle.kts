@@ -70,6 +70,8 @@ dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
     // Removes the background of a picture on the phone itself; see CutOut.kt.
     implementation("com.google.android.gms:play-services-mlkit-subject-segmentation:16.0.0-beta1")
+    // Google backup of settings; see GoogleAccess.kt.
+    implementation("com.google.android.gms:play-services-auth:22.0.0")
 }
 
 flutter {

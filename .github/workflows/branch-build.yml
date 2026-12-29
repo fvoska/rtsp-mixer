@@ -38,6 +38,12 @@ concurrency:
   group: branch-build-${{ github.ref }}
   cancel-in-progress: true
 
+# For "Google backup" (docs/google-backup-setup.md). Without them the build is
+# fine and does not show it. Both end up in the app, so neither is a real secret.
+env:
+  GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
+  GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+
 jobs:
   build-apk:
     runs-on: ubuntu-latest
@@ -108,6 +114,8 @@ jobs:
       - name: Build APK
         run: |
           flutter build apk --release \
+            --dart-define=GOOGLE_CLIENT_ID="$GOOGLE_CLIENT_ID" \
+            --dart-define=GOOGLE_CLIENT_SECRET="$GOOGLE_CLIENT_SECRET" \
             --build-name="$APP_VERSION" \
             --build-number="$BUILD_NUMBER"
 

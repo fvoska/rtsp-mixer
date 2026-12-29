@@ -7,6 +7,7 @@ import '../../../core/providers/settings_provider.dart';
 import '../../../core/widgets/look_page.dart';
 import '../../auth/models/auth_state.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../backup/providers/google_backup_provider.dart';
 import '../../cameras/helpers/camera_subtitle.dart';
 import '../../cameras/models/protect_camera.dart';
 import '../../cameras/providers/camera_provider.dart';
@@ -40,6 +41,7 @@ class SettingsScreen extends ConsumerWidget {
         .toList();
     final showConnectionSection = isUnifiMode || manualCameras.isNotEmpty;
     final hostState = ref.watch(peerHostProvider);
+    final backup = ref.watch(googleBackupProvider);
 
     return LookPage(
       title: 'Settings',
@@ -273,6 +275,17 @@ class SettingsScreen extends ConsumerWidget {
                   'them to a file.',
               onTap: () => context.push('/copy'),
             ),
+            if (backup.available)
+              LookLink(
+                icon: Icons.cloud_outlined,
+                title: 'Google backup',
+                subtitle: !backup.connected
+                    ? 'Keep settings and past sessions in your Google account.'
+                    : backup.problem == null
+                        ? 'On'
+                        : 'The last backup did not work.',
+                onTap: () => context.push('/backup'),
+              ),
             LookLink(
               icon: Icons.replay_rounded,
               title: 'Run setup again',

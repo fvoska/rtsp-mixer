@@ -121,3 +121,13 @@ class SettingsTransfer {
 
 final settingsTransferProvider =
     Provider<SettingsTransfer>((ref) => SettingsTransfer(ref));
+
+/// Whether the app listens, kept up to date: pages switch their buttons off
+/// and on with it.
+bool watchListening(WidgetRef ref) {
+  ref
+    ..watch(audioPlayerProvider
+        .select((s) => s.value?.cameras.isNotEmpty ?? false))
+    ..watch(sessionHistoryProvider.select((s) => s.value?.current != null));
+  return ref.watch(settingsTransferProvider).isListening;
+}

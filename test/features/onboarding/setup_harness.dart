@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show FontLoader;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:rtsp_mixer/core/api/protect_api_client.dart';
@@ -189,8 +190,17 @@ class _FakeMic implements AudioCaptureSource {
 class _Storage extends StorageService {
   _Storage() : super.inMemory();
 
+  /// How long writing takes, as on a real device.
+  Duration? slow;
+
   @override
   Future<void> ensureFreshInstallChecked() async {}
+
+  @override
+  Future<void> write(String key, String value) async {
+    if (slow case final slow?) await Future<void>.delayed(slow);
+    await super.write(key, value);
+  }
 }
 
 /// The whole app but its sound: the real router, storage in memory.
@@ -247,7 +257,7 @@ class SetupHarness {
           audio.add(FakeAudio());
           return audio.last;
         }),
-        sessionHistoryProvider.overrideWith(FakeHistory.new),
+        sessionHistoryProvider.overrideWith(history),
         setupPermissionsProvider.overrideWithValue(permissions),
         settingsLinkProvider.overrideWithValue(link),
         sessionStarterProvider.overrideWith((ref) => SessionStarter(
@@ -261,11 +271,17 @@ class SetupHarness {
           discoveryPort: 0,
           useForegroundService: false,
         )),
+        ...more,
       ]);
+
+  /// What a test adds.
+  List<Override> get more => const [];
+  SessionHistoryNotifier history() => FakeHistory();
 
   GoRouter get router => container.read(appRouterProvider);
   String get location =>
       router.routerDelegate.currentConfiguration.last.matchedLocation;
+  set slowStorage(Duration slow) => (storage as _Storage).slow = slow;
   Future<String?> get flag => storage.read('onboarding_done');
 
   Future<void> open(

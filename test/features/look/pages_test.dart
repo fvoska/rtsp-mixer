@@ -17,6 +17,11 @@ import 'package:rtsp_mixer/core/widgets/update_banner.dart';
 import 'package:rtsp_mixer/features/about/screens/about_screen.dart';
 import 'package:rtsp_mixer/features/auth/models/auth_state.dart';
 import 'package:rtsp_mixer/features/auth/providers/auth_provider.dart';
+import 'package:rtsp_mixer/features/backup/models/google_backup_state.dart';
+import 'package:rtsp_mixer/features/backup/providers/google_backup_provider.dart';
+import 'package:rtsp_mixer/features/backup/screens/google_backup_screen.dart';
+import 'package:rtsp_mixer/features/backup/screens/restore_backup_screen.dart';
+import 'package:rtsp_mixer/features/backup/services/drive_backups.dart';
 import 'package:rtsp_mixer/features/cameras/models/protect_camera.dart';
 import 'package:rtsp_mixer/features/cameras/providers/camera_provider.dart';
 import 'package:rtsp_mixer/features/cameras/providers/camera_state.dart';
@@ -122,6 +127,35 @@ class _Pairing extends PeerPairingNotifier {
   Future<void> startScan() async {}
 }
 
+class _Backup extends GoogleBackupNotifier {
+  @override
+  GoogleBackupState build() => GoogleBackupState(
+        available: true,
+        connected: true,
+        withCameras: true,
+        account: 'a.parent.with.a.very.long.address@example.com',
+        deviceId: 'd',
+        lastAt: DateTime(2026, 12, 29, 21, 41),
+        problem: BackupProblem.notAllowed,
+      );
+
+  @override
+  Future<List<StoredBackup>> list() async => [
+        for (final id in ['d', 'e'])
+          StoredBackup(
+              id: id,
+              device: _long,
+              deviceId: id,
+              at: DateTime(2026, 12, 29, 21, 41)),
+      ];
+}
+
+class _NoBackup extends GoogleBackupNotifier {
+  @override
+  GoogleBackupState build() =>
+      const GoogleBackupState(available: true, connecting: true);
+}
+
 final _started = DateTime(2026, 12, 27, 22, 48);
 
 Session _session({bool ended = true, bool logged = true}) => Session(
@@ -154,6 +188,12 @@ final _pages = <String, Widget Function()>{
   'microphone': () => const HostScreen(),
   'pairing': () => const PairScreen(),
   'copy settings': () => const CopySettingsScreen(),
+  'google backup': () => const GoogleBackupScreen(),
+  'restore': () => const RestoreBackupScreen(),
+  'waiting for google': () => ProviderScope(
+        overrides: [googleBackupProvider.overrideWith(_NoBackup.new)],
+        child: const GoogleBackupScreen(),
+      ),
   'update strip': () =>
       const Scaffold(body: Column(children: [Spacer(), UpdateBanner()])),
   'add camera': () => Scaffold(
@@ -191,6 +231,7 @@ Future<void> _pump(
           .overrideWith(() => _Settings(toy ? AppLook.toy : AppLook.plain)),
       peerHostProvider.overrideWith(_Host.new),
       peerPairingProvider.overrideWith(_Pairing.new),
+      googleBackupProvider.overrideWith(_Backup.new),
       updateCheckProvider.overrideWith((ref) async => const AppUpdate(
           version: '1.18.0',
           releaseUrl: 'https://github.com/x/y/releases/tag/v1.18.0')),

@@ -19,6 +19,7 @@ class SourceStep extends ConsumerWidget {
     required this.onPick,
     required this.onRooms,
     required this.onCopy,
+    this.onRestore,
   });
 
   final SetupPlace place;
@@ -30,6 +31,9 @@ class SourceStep extends ConsumerWidget {
 
   /// Take everything over from a phone that is set up already.
   final VoidCallback onCopy;
+
+  /// Get everything back from Google; null where there is no such backup.
+  final VoidCallback? onRestore;
 
   static const _icons = {
     SoundSource.unifi: Icons.dns_outlined,
@@ -92,6 +96,16 @@ class SourceStep extends ConsumerWidget {
                 textStyle: style.label(16),
               ),
             ),
+            if (onRestore case final onRestore?)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(8, 6, 8, 0),
+                child: SetupLink(
+                  label: 'Restore from Google',
+                  icon: Icons.settings_backup_restore_rounded,
+                  onPressed: onRestore,
+                  textStyle: style.label(16),
+                ),
+              ),
           ],
         ),
       ),

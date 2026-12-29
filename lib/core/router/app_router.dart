@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/about/screens/about_screen.dart';
+import '../../features/backup/screens/google_backup_screen.dart';
+import '../../features/backup/screens/restore_backup_screen.dart';
 import '../../features/help/screens/help_screen.dart';
 import '../../features/monitoring/providers/session_history_provider.dart';
 import '../../features/monitoring/screens/health_summary_screen.dart';
@@ -34,6 +36,7 @@ String? redirectFor(SetupPhase phase, Uri uri) {
       path == '/host' ||
       path.startsWith('/pair') ||
       path.startsWith('/copy') ||
+      path.startsWith('/backup') ||
       path.startsWith('/welcome');
   switch (phase) {
     case SetupPhase.deciding:
@@ -94,6 +97,18 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: 'scan',
             builder: (_, _) => const ScanSettingsScreen(),
+          ),
+        ],
+      ),
+      // Settings in the person's Google account; also the first run may
+      // restore them.
+      GoRoute(
+        path: '/backup',
+        builder: (_, _) => const GoogleBackupScreen(),
+        routes: [
+          GoRoute(
+            path: 'restore',
+            builder: (_, _) => const RestoreBackupScreen(),
           ),
         ],
       ),

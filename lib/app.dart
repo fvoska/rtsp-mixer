@@ -14,6 +14,7 @@ import 'core/router/app_router.dart';
 import 'core/services/foreground_service.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/toy_theme.dart';
+import 'features/backup/providers/google_backup_provider.dart';
 import 'features/desktop_control/control_protocol.dart';
 import 'features/desktop_control/control_server.dart';
 import 'features/desktop_control/monitoring_control_target.dart';
@@ -182,6 +183,8 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
       settingsProvider.select((s) => (s.look, s.matchLauncher)),
       (_, _) => _syncLauncher(),
     );
+    // Keeps it at work; it shows itself only on its own page.
+    ref.listen(googleBackupProvider, (_, _) {});
     final isToy = settings.look == AppLook.toy;
     final Widget app = MaterialApp.router(
       title: 'Roomtone',

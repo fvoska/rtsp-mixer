@@ -15,8 +15,14 @@ import 'key_value_backend.dart';
 /// clobber another, and plain configuration lives in an XDG config file.
 
 /// Keys whose values can carry credentials: the Unifi API key, manual RTSP
-/// URLs (may embed `user:password@`) and paired-phone URLs (bearer token).
-const sensitiveStorageKeys = {'api_key', 'manual_cameras', 'peer_cameras'};
+/// URLs (may embed `user:password@`), paired-phone URLs (bearer token), and the
+/// Google token with the key of the backups.
+const sensitiveStorageKeys = {
+  'api_key',
+  'manual_cameras',
+  'peer_cameras',
+  'google_backup',
+};
 
 /// `$XDG_CONFIG_HOME/roomtone`, falling back to `~/.config/roomtone`.
 Directory linuxConfigDirectory([Map<String, String>? env]) {

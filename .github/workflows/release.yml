@@ -9,6 +9,12 @@ permissions:
   contents: write
   pull-requests: write
 
+# For "Google backup" (docs/google-backup-setup.md). Without them the build is
+# fine and does not show it. Both end up in the app, so neither is a real secret.
+env:
+  GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
+  GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+
 jobs:
   release-please:
     runs-on: ubuntu-latest
@@ -111,6 +117,8 @@ jobs:
       - name: Build signed APK
         run: |
           flutter build apk --release \
+            --dart-define=GOOGLE_CLIENT_ID="$GOOGLE_CLIENT_ID" \
+            --dart-define=GOOGLE_CLIENT_SECRET="$GOOGLE_CLIENT_SECRET" \
             --build-name="$APP_VERSION" \
             --build-number=${{ github.run_number }}
 
@@ -161,6 +169,8 @@ jobs:
       - name: Build macOS app
         run: |
           flutter build macos --release \
+            --dart-define=GOOGLE_CLIENT_ID="$GOOGLE_CLIENT_ID" \
+            --dart-define=GOOGLE_CLIENT_SECRET="$GOOGLE_CLIENT_SECRET" \
             --build-name=${{ needs.release-please.outputs.version }} \
             --build-number=${{ github.run_number }}
 
@@ -208,6 +218,8 @@ jobs:
       - name: Build Windows app
         run: |
           flutter build windows --release `
+            --dart-define=GOOGLE_CLIENT_ID="$env:GOOGLE_CLIENT_ID" `
+            --dart-define=GOOGLE_CLIENT_SECRET="$env:GOOGLE_CLIENT_SECRET" `
             --build-name=${{ needs.release-please.outputs.version }} `
             --build-number=${{ github.run_number }}
 
@@ -255,6 +267,8 @@ jobs:
       - name: Build Linux app
         run: |
           flutter build linux --release \
+            --dart-define=GOOGLE_CLIENT_ID="$GOOGLE_CLIENT_ID" \
+            --dart-define=GOOGLE_CLIENT_SECRET="$GOOGLE_CLIENT_SECRET" \
             --build-name=${{ needs.release-please.outputs.version }} \
             --build-number=${{ github.run_number }}
 

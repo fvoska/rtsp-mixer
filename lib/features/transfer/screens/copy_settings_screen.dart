@@ -9,8 +9,6 @@ import '../../../core/logging/app_logger.dart';
 import '../../../core/widgets/look_page.dart';
 import '../../../core/widgets/scan_code.dart';
 import '../../cameras/providers/camera_provider.dart';
-import '../../monitoring/providers/audio_player_provider.dart';
-import '../../monitoring/providers/session_history_provider.dart';
 import '../models/settings_bundle.dart';
 import '../services/settings_link.dart';
 import '../services/settings_transfer.dart';
@@ -132,12 +130,7 @@ class _CopySettingsScreenState extends ConsumerState<CopySettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // Watched, so that the buttons wake up when a session ends.
-    ref.watch(audioPlayerProvider
-        .select((s) => s.value?.cameras.isNotEmpty ?? false));
-    ref.watch(
-        sessionHistoryProvider.select((s) => s.value?.current != null));
-    final listening = ref.watch(settingsTransferProvider).isListening;
+    final listening = watchListening(ref);
     final hasPhones = ref.watch(cameraNotifierProvider
         .select((s) => s.value?.hasPeerCameras ?? false));
     final offer = _offer;

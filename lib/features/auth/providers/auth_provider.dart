@@ -29,6 +29,18 @@ String? normalizeHostInput(String? raw) {
   }
 }
 
+/// Counts sign-outs, for those that keep something in memory which has to go.
+/// Watching [authNotifierProvider] is not enough: a key the console refuses
+/// looks the same there, and then everything else stays.
+class SignOuts extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  void count() => state++;
+}
+
+final signOutsProvider = NotifierProvider<SignOuts, int>(SignOuts.new);
+
 class AuthNotifier extends AsyncNotifier<AuthState> {
   @override
   Future<AuthState> build() async {
@@ -329,6 +341,8 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
   Future<void> logout() async {
     appLog('AUTH', 'Logging out');
     final storage = ref.read(storageProvider);
+    // Before storage is empty: whoever is about to write must not fill it again.
+    ref.read(signOutsProvider.notifier).count();
     await storage.clearAll();
     // What is gone from storage must not live on in memory: a session with the
     // old rooms would play, and never resume.

@@ -41,7 +41,7 @@ A baby monitor app that connects to Unifi Protect cameras, extracts audio from R
 |------------|---------|---------|-----|
 | dio | ^5.11+ | HTTP client for Protect API | Industry-standard Flutter HTTP client. Supports interceptors for auth token refresh, cookie management, and self-signed certificate handling (Unifi consoles use self-signed certs). |
 | web_socket_channel | ^3.0+ | WebSocket client for real-time events | Dart-native WebSocket implementation. Connects to Protect's `wss://` updates endpoint for smart detection events (baby crying). |
-| flutter_secure_storage | ^11.2+ | Credential storage | Stores Unifi Protect API key. On macOS without signing, falls back to in-memory storage (see memory note). **Not used on Linux**: its Linux backend keeps every value in one keyring blob and lost the login on rewrite, so `LinuxStorageBackend` (`lib/core/storage/linux_storage.dart`) puts `api_key`/`manual_cameras`/`peer_cameras` in the keyring (one item each, via `secret-tool`) and everything else in `~/.config/roomtone/config.json`. Under `flutter test` Linux keeps the plugin so tests never touch the real config/keyring. |
+| flutter_secure_storage | ^11.2+ | Credential storage | Stores Unifi Protect API key. On macOS without signing, falls back to in-memory storage (see memory note). **Not used on Linux**: its Linux backend keeps every value in one keyring blob and lost the login on rewrite, so `LinuxStorageBackend` (`lib/core/storage/linux_storage.dart`) puts `api_key`/`manual_cameras`/`peer_cameras`/`google_backup` in the keyring (one item each, via `secret-tool`) and everything else in `~/.config/roomtone/config.json`. Under `flutter test` Linux keeps the plugin so tests never touch the real config/keyring. |
 | Endpoint | Method | Purpose |
 |----------|--------|---------|
 | `/proxy/protect/integration/v1/cameras` | GET | List cameras (X-API-Key auth) |
@@ -198,7 +198,18 @@ The live monitor always shows rooms in the user's own order (`AppSettings.camera
 
 ### Copying settings
 
-`lib/features/transfer/`: `SettingsBundle` is what goes to another phone, as a JSON file or directly over the WiFi (`SettingsLink`). For the latter one QR code (`SettingsTicket`) holds the addresses of the phone that gives, a port, an id and a fresh AES-256-GCM key; the other phone fetches the whole file from there, sealed with that key, which never crosses the network. The offer lasts as long as the code is on screen, until it was fetched. Never log a ticket or a code, and never put settings into the code itself: they do not fit. A bundle is input from outside: `tryParse` never throws, limits the size, and takes only addresses a camera can have. A new setting travels with `AppSettings` by itself; anything else that is worth copying has to be added to the bundle. Never include sessions, paired phones (their token is for one phone) or volumes, and never log a bundle: it can hold the API key. `SettingsTransfer.apply` refuses while listening.
+`lib/features/transfer/`: `SettingsBundle` is what goes to another phone, as a JSON file or directly over the WiFi (`SettingsLink`). For the latter one QR code (`SettingsTicket`) holds the addresses of the phone that gives, a port, an id and a fresh AES-256-GCM key; the other phone fetches the whole file from there, sealed with that key, which never crosses the network. The offer lasts as long as the code is on screen, until it was fetched. Never log a ticket or a code, and never put settings into the code itself: they do not fit. A bundle is input from outside: `tryParse` never throws, limits the size, and takes only addresses a camera can have. A new setting travels with `AppSettings` by itself; anything else that is worth copying has to be added to the bundle. Never include sessions (the Google backup carries them beside the bundle), paired phones (their token is for one phone) or volumes, and never log a bundle: it can hold the API key. `SettingsTransfer.apply` refuses while listening.
+
+### Google backup
+
+`lib/features/backup/`: a `SettingsBundle` plus past sessions in the hidden app folder of the person's Google Drive, one file per device. It needs `--dart-define=GOOGLE_CLIENT_ID`; without one `googleAccessProvider` is null and nothing of it is shown (`docs/google-backup-setup.md`). Rules:
+
+- Whatever says where a camera is or lets somebody in is only in `locked` (`BackupKey`: Argon2id, AES-256-GCM). Without a password the cameras stay out. Event details of sessions quote stream addresses, so sessions go through `withoutAddresses`; anything new in the open part has to be free of them too (`settings_backup_test.dart` looks for them in the unpacked bytes).
+- Never while listening, and only by itself when the content changed (`digest`). A failure is noted for its own page and never interrupts.
+- A backup is input from outside: `SettingsBackup.tryParse` limits it also after unpacking, `LockCost.isSane` bounds the key, and the id of a session is checked because it names a file. Sessions are added (`adoptPast`), never replaced. Session logs are not in it.
+- "Disconnect" must not revoke at Google: that hits every device and may delete the folder.
+- Desktops use a port on 127.0.0.1, as Google refuses custom URI schemes for desktop clients. Do not register one.
+- The notifier watches the sign-in, so the sign-in must not read the notifier: signing out goes through `signOutsProvider`, counted before storage is wiped.
 
 ### The bars of the last minute
 

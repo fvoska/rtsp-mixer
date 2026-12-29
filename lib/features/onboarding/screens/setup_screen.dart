@@ -9,6 +9,7 @@ import '../../../core/logging/app_logger.dart';
 import '../../../core/look/app_look.dart';
 import '../../../core/providers/settings_provider.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../backup/providers/google_backup_provider.dart';
 import '../../cameras/providers/camera_provider.dart';
 import '../../transfer/models/settings_bundle.dart';
 import '../../transfer/widgets/take_over_dialog.dart';
@@ -207,13 +208,27 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
     try {
       final bundle = await context.push<SettingsBundle?>('/copy/scan');
       if (bundle == null || !mounted) return;
-      if (!await takeOverSettings(context, ref, bundle) || !mounted) return;
-      if (bundle.access == null) return;
-      if (!widget.again) ref.read(setupGateProvider.notifier).begin();
-      _go(SetupStep.rooms);
+      if (!await takeOverSettings(context, ref, bundle)) return;
+      _tookOver(bundle);
     } catch (e) {
       appLog('SETUP', 'Copying settings did not finish: $e');
     }
+  }
+
+  /// Settings from a backup in the person's Google account.
+  Future<void> _restore() async {
+    try {
+      final bundle = await context.push<SettingsBundle?>('/backup/restore');
+      if (bundle != null) _tookOver(bundle);
+    } catch (e) {
+      appLog('SETUP', 'Restoring settings did not finish: $e');
+    }
+  }
+
+  void _tookOver(SettingsBundle bundle) {
+    if (!mounted || bundle.access == null) return;
+    if (!widget.again) ref.read(setupGateProvider.notifier).begin();
+    _go(SetupStep.rooms);
   }
 
   void _onConnected() {
@@ -271,6 +286,10 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
             onPick: _pickSource,
             onRooms: () => _go(SetupStep.rooms),
             onCopy: _copy,
+            onRestore: ref.watch(
+                    googleBackupProvider.select((s) => s.available))
+                ? _restore
+                : null,
           ),
         SetupStep.connect => ConnectStep(
             key: ValueKey((_source, _refused)),

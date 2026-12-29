@@ -3,11 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/logging/app_logger.dart';
 import '../../../core/theme/spacing.dart';
+import '../../monitoring/models/session.dart';
+import '../../monitoring/providers/session_history_provider.dart';
 import '../models/settings_bundle.dart';
 import '../services/settings_transfer.dart';
 
 /// What is in [bundle], in words.
-List<String> describeSettings(SettingsBundle bundle) {
+List<String> describeSettings(SettingsBundle bundle, {int sessions = 0}) {
   final access = bundle.access, dressed = bundle.dresses.length;
   final byAddress = access?.cameras.length ?? 0;
   return [
@@ -21,14 +23,21 @@ List<String> describeSettings(SettingsBundle bundle) {
           ? '1 camera with its address'
           : '$byAddress cameras with their addresses',
     if (access != null && bundle.selected.isNotEmpty) 'Which rooms are on',
+    if (sessions > 0)
+      sessions == 1
+          ? '1 past session, added to those here'
+          : '$sessions past sessions, added to those here',
   ];
 }
 
 /// Says what [bundle] brings and puts it in place when the person agrees.
-/// True when it did.
+/// True when it did. A backup of one's own brings [sessions] as well.
 Future<bool> takeOverSettings(
-    BuildContext context, WidgetRef ref, SettingsBundle bundle) async {
+    BuildContext context, WidgetRef ref, SettingsBundle bundle,
+    {List<Session> sessions = const []}) async {
   final transfer = ref.read(settingsTransferProvider);
+  // The page may be gone before everything is in place.
+  final history = ref.read(sessionHistoryProvider.notifier);
   final messenger = ScaffoldMessenger.maybeOf(context);
   void say(String words) =>
       messenger?.showSnackBar(SnackBar(content: Text(words)));
@@ -42,7 +51,7 @@ Future<bool> takeOverSettings(
         mainAxisSize: MainAxisSize.min,
         spacing: Spacing.sm,
         children: [
-          for (final line in describeSettings(bundle))
+          for (final line in describeSettings(bundle, sessions: sessions.length))
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: Spacing.sm,
@@ -75,6 +84,7 @@ Future<bool> takeOverSettings(
   if (sure != true) return false;
   try {
     if (await transfer.apply(bundle)) {
+      await history.adoptPast(sessions);
       say('Settings copied to this phone');
       return true;
     }

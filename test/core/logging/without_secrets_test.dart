@@ -51,4 +51,9 @@ void main() {
     appLog('AUDIO', 'still here');
     expect(AppLogger.instance.lines.last, contains('still here'));
   });
+
+  test('hides the tokens of the Google backup', () {
+    const text = 'got ya29.a0AfB_byC-1234567890 and 1//0gAbCdEfGhIjKl-MnOp';
+    expect(withoutSecrets(text), 'got *** and ***');
+  });
 }
