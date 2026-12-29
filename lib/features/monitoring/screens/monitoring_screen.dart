@@ -215,11 +215,7 @@ class _MonitoringScreenState extends ConsumerState<MonitoringScreen>
     try {
       final controller =
           ref.read(audioPlayerProvider.notifier).getVideoController(cameraId);
-      // See-through until the first frame, so what is behind it can say that
-      // the picture is on its way.
-      return controller == null
-          ? null
-          : cameraVideo(controller, fill: Colors.transparent);
+      return controller == null ? null : CameraPicture(controller);
     } catch (e) {
       appLog('UI', 'No picture for $cameraId: $e');
       return null;

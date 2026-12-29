@@ -4,10 +4,12 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:media_kit_video/media_kit_video.dart';
+import 'package:rtsp_mixer/core/theme/app_theme.dart';
 import 'package:rtsp_mixer/core/theme/toy_theme.dart';
 import 'package:rtsp_mixer/features/monitoring/models/player_state.dart';
 import 'package:rtsp_mixer/features/monitoring/models/video_view.dart';
 import 'package:rtsp_mixer/features/monitoring/widgets/camera_video.dart';
+import 'package:rtsp_mixer/features/plain/widgets/plain_picture_tile.dart';
 import 'package:rtsp_mixer/features/toy/models/channel_dress.dart';
 import 'package:rtsp_mixer/features/toy/models/channel_mood.dart';
 import 'package:rtsp_mixer/features/toy/models/monitor_layout.dart';
@@ -17,7 +19,20 @@ const _big = Size(366, 206);
 const _small = Size(180, 101);
 const _picture = ColoredBox(key: ValueKey('picture'), color: Colors.blueGrey);
 
-class _FakeController extends Fake implements VideoController {}
+class _FakeController extends Fake implements VideoController {
+  @override
+  final notifier = ValueNotifier<PlatformVideoController?>(null);
+  @override
+  final rect = ValueNotifier<Rect?>(null);
+}
+
+/// Without the player that a real one needs.
+class _NoPlayer extends CameraPicture {
+  const _NoPlayer(super.controller);
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.expand();
+}
 
 CameraAudioState _camera({
   CameraConnectionStatus status = CameraConnectionStatus.playing,
@@ -162,6 +177,56 @@ void main() {
           camera: _camera(status: CameraConnectionStatus.connecting));
       expect(find.byKey(const ValueKey('picture')), findsNothing);
       expect(_frame(tester), const Color(0xFF6A7273));
+    });
+
+    testWidgets('says "Connecting…" only until the first frame, in both looks',
+        (tester) async {
+      for (final plain in [false, true]) {
+        final controller = _FakeController();
+        Widget tile() => plain
+            ? PlainPictureTile(
+                camera: _camera(),
+                kind: TileKind.picture,
+                mood: ChannelMood.of(_camera(), threshold: 0.35),
+                picture: _NoPlayer(controller),
+                view: VideoView.whole,
+                named: true,
+                onOpen: () {},
+                onHide: () {},
+                onShow: () {},
+                onView: (_) {},
+              )
+            : PictureTile(
+                camera: _camera(),
+                kind: TileKind.picture,
+                dress: const ChannelDress(),
+                mood: ChannelMood.of(_camera(), threshold: 0.35),
+                picture: _NoPlayer(controller),
+                view: VideoView.whole,
+                named: true,
+                still: true,
+                onOpen: () {},
+                onHide: () {},
+                onShow: () {},
+                onView: (_) {},
+              );
+        await tester.pumpWidget(MaterialApp(
+          theme: plain ? AppTheme.dark : ToyTheme.night,
+          home: Center(child: SizedBox.fromSize(size: _big, child: tile())),
+        ));
+        expect(find.text('Connecting…'), findsOneWidget);
+        controller.rect.value = const Rect.fromLTWH(0, 0, 1, 1);
+        await tester.pump();
+        expect(find.text('Connecting…'), findsOneWidget);
+        // An upright picture leaves room at its sides.
+        controller.rect.value = const Rect.fromLTWH(0, 0, 720, 1280);
+        await tester.pump();
+        expect(find.text('Connecting…'), findsNothing, reason: 'plain: $plain');
+        controller.rect.value = null;
+        await tester.pump();
+        expect(find.text('Connecting…'), findsOneWidget);
+        await tester.pumpWidget(const SizedBox());
+      }
     });
 
     testWidgets('keeps the picture of a camera that only lost its sound',

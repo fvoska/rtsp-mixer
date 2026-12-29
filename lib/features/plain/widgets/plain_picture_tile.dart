@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../monitoring/models/player_state.dart';
 import '../../monitoring/models/video_view.dart';
+import '../../monitoring/widgets/camera_video.dart';
 import '../../monitoring/widgets/cropped_picture.dart';
 import '../../toy/models/channel_mood.dart';
 import '../../toy/models/monitor_layout.dart';
@@ -216,9 +217,11 @@ class PlainPictureTile extends StatelessWidget {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          // Stays under the picture: the player needs a moment to deliver its
-          // first frame.
-          const _KeyText('Connecting…'),
+          // The player needs a moment to deliver its first frame.
+          PictureOnItsWay(
+            picture: _live,
+            child: const _KeyText('Connecting…'),
+          ),
           if (_live case final picture?)
             CroppedPicture(
               label: _openLabel,

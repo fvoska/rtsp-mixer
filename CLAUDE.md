@@ -167,7 +167,7 @@ A live stream's demuxer packet cache can only grow: mpv reads as fast as the net
 
 `ZoomSurface` (`lib/features/monitoring/widgets/zoom_surface.dart`; used by `ToyPictureScreen`, the full screen of both looks, and by `CroppedPicture`, the pictures on the monitor) replaces `InteractiveViewer`, which loses to the page around it: `Scrollable` claims a vertical drag after 18 px (a scale needs 36), and while it moves it ignores new pointers on its content, so the second finger of a pinch never arrives. Hence the pinch follows raw touches through a global pointer route and holds the page; one finger pans only while the picture is zoomed and not at that edge. The view is stored as a scale plus a centre in fractions of the picture (`VideoView`), per camera id, under the storage key `video_views`. Never store pixels: the frame size differs between phone, tablet and orientation.
 
-Always build the picture with `cameraVideo()`: media_kit's `Video` pauses its player when the app goes to the background (and never resumes it), and that player is also the sound of the room.
+Always build the picture with `cameraVideo()` (`CameraPicture` on the monitor): media_kit's `Video` pauses its player when the app goes to the background (and never resumes it), and that player is also the sound of the room.
 
 ### Looks
 

@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/toy_theme.dart';
 import '../../monitoring/models/player_state.dart';
 import '../../monitoring/models/video_view.dart';
+import '../../monitoring/widgets/camera_video.dart';
 import '../../monitoring/widgets/cropped_picture.dart';
 import '../models/channel_dress.dart';
 import '../models/channel_mood.dart';
@@ -153,20 +154,22 @@ class PictureTile extends StatelessWidget {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              // Stays under the picture: the player needs a moment to deliver
-              // its first frame.
-              const Center(
-                child: Padding(
-                  padding: EdgeInsets.all(4),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      'Connecting…',
-                      style: TextStyle(
-                        fontFamily: ToyTheme.family,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w800,
-                        color: ToyColors.cream,
+              // The player needs a moment to deliver its first frame.
+              PictureOnItsWay(
+                picture: _live,
+                child: const Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(4),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        'Connecting…',
+                        style: TextStyle(
+                          fontFamily: ToyTheme.family,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                          color: ToyColors.cream,
+                        ),
                       ),
                     ),
                   ),
