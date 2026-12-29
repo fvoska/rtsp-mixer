@@ -155,7 +155,8 @@ class SettingsBundle {
         // As far as the sliders go: the player gets these as they are.
         settings: stored.copyWith(
           audioBufferSeconds: stored.audioBufferSeconds.clamp(0.1, 1.0),
-          levelThreshold: stored.levelThreshold.clamp(0.05, 0.6),
+          levelThreshold: stored.levelThreshold
+              .clamp(kMinLevelThreshold, kMaxLevelThreshold),
         ),
         dresses: byId(json['dresses'], ChannelDress.fromJson),
         views: byId(json['views'], VideoView.fromJson),
