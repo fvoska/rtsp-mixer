@@ -58,6 +58,12 @@ class PcmLevelTap {
   /// How long an open may take before the tap is declared failed.
   static const openTimeout = Duration(seconds: 15);
 
+  /// Every tap has a pipe of its own. The one it replaces is still shutting
+  /// down when it starts, and deletes its pipe at the end: under a shared name
+  /// that was the new one, mpv then wrote into a plain file, and the meter
+  /// stayed blind.
+  static int _pipes = 0;
+
   final PcmLevelMeter _meter = PcmLevelMeter();
   Player? _player;
   PcmFifo? _fifo;
@@ -86,7 +92,8 @@ class PcmLevelTap {
     try {
       final dir = await _tempDir();
       final safeId = cameraId.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
-      final fifo = PcmFifo.open(PcmFifo.pathFor(dir.path, 'tap-$safeId'));
+      final fifo = PcmFifo.open(
+          PcmFifo.pathFor(dir.path, 'tap-$safeId-${_pipes++}'));
       if (fifo == null) {
         _fail('named pipe unavailable');
         return;

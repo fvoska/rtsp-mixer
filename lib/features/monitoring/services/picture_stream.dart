@@ -19,6 +19,8 @@ class PictureStream {
     required this.cameraName,
     required this.url,
     required this.tune,
+    required this.onLate,
+    required this.onStill,
   })  : _player = player,
         controller = VideoController(player);
 
@@ -30,6 +32,10 @@ class PictureStream {
   final Future<void> Function(NativePlayer, {required bool pictureOnly}) tune;
   final VideoController controller;
 
+  /// It had fallen behind, or no longer moves: more than the network can take,
+  /// maybe.
+  final void Function() onLate, onStill;
+
   NativePlayer get native => _player.platform as NativePlayer;
 
   /// This far behind it is more use to see what is going on now.
@@ -38,17 +44,21 @@ class PictureStream {
   /// Without a new frame for this long it is opened again.
   static const _patience = Duration(seconds: 12);
 
-  /// Where it comes from; follows the sound, see [look].
+  /// A console sends the last seconds at once to begin with, so being behind
+  /// says nothing about the network yet.
+  static const _settling = Duration(seconds: 8);
+
+  /// Where it comes from; follows the sound and the quality, see [look].
   String url;
   bool _pictureOnly = true, _hasMoved = false;
   bool _opening = false, _looking = false, _disposed = false;
   double _position = -1;
-  DateTime _movedAt = DateTime.now();
+  DateTime _movedAt = DateTime.now(), _openedAt = DateTime.now();
 
   Future<void> open() async {
     if (_opening || _disposed) return;
     _opening = true;
-    _movedAt = DateTime.now();
+    _movedAt = _openedAt = DateTime.now();
     _position = -1;
     try {
       await tune(native, pictureOnly: _pictureOnly);
@@ -64,11 +74,12 @@ class PictureStream {
   }
 
   /// Once a second: stays at the live edge and comes back after an outage.
-  /// [from] is where the room is heard from now.
-  Future<void> look(String? from) async {
+  /// [source] says where the picture should come from now.
+  Future<void> look(String? Function() source) async {
     if (_opening || _looking || _disposed) return;
     _looking = true;
     try {
+      final from = source();
       if (from != null && from != url) {
         url = from;
         await open();
@@ -87,10 +98,13 @@ class PictureStream {
           0;
       if (behind > _mostBehind) {
         await native.command(['drop-buffers']);
+        if (now.difference(_openedAt) > _settling) onLate();
       } else if (now.difference(_movedAt) > _patience) {
         appLog('PICTURE', '$cameraName: stands still, opening it again');
         // Some cameras may not like to be asked for the picture alone.
         if (!_hasMoved) _pictureOnly = !_pictureOnly;
+        onStill();
+        url = source() ?? url;
         await open();
       }
     } catch (e) {

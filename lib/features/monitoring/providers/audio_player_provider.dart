@@ -21,6 +21,7 @@ import '../../peer/services/peer_level_poller.dart';
 import '../helpers/audio_level_meter.dart';
 import '../services/pcm_fifo.dart';
 import '../services/pcm_level_tap.dart';
+import '../helpers/picture_quality.dart';
 import '../helpers/rtsp_url.dart';
 import '../helpers/session_status.dart';
 import '../helpers/stream_candidates.dart';
@@ -29,6 +30,7 @@ import '../models/health_event.dart';
 import '../models/player_state.dart';
 import '../services/alert_policy.dart';
 import '../services/audio_handler.dart';
+import '../services/auto_quality.dart';
 import '../services/connectivity_listener.dart';
 import '../services/drift_watchdog.dart';
 import '../services/picture_stream.dart';
@@ -48,6 +50,14 @@ final audioPlayerProvider =
 class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
   final Map<String, Player> _players = {};
   final Map<String, PictureStream> _pictures = {};
+
+  /// What Auto has found out this session about the pictures shown so far.
+  final Map<String, AutoQuality> _autoQualities = {};
+
+  /// When sound was last lost in any room. Pictures switched on this soon after
+  /// begin small.
+  DateTime? _soundLostAt;
+  static const _soundLostLately = Duration(minutes: 2);
 
   /// Cameras that could not be opened for their sound alone, which some do not
   /// support or do not have: these are asked for everything.
@@ -249,14 +259,21 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
   /// While a room stands still: see [StallBreaker].
   late final StallBreaker _stallBreaker = StallBreaker(
     onBack: (cameraId, quiet) {
-      _recordMissed(cameraId, quiet.inMilliseconds / 1000);
+      recordMissed(cameraId, quiet.inMilliseconds / 1000);
       _reconnectSupervisor.requestReconnect(cameraId,
           cause: 'stalled', immediate: true);
       unawaited(_pictures[cameraId]?.open());
     },
   );
 
-  void _recordMissed(String cameraId, double seconds) {
+  /// [seconds] of the sound of a room were never heard.
+  @visibleForTesting
+  void recordMissed(String cameraId, double seconds) {
+    // Pictures of any room may be what took the place of this sound.
+    final now = _soundLostAt = DateTime.now();
+    for (final auto in _autoQualities.values) {
+      auto.soundLost(now);
+    }
     try {
       ref.read(healthEventsProvider.notifier).record(HealthEvent(
             timestamp: DateTime.now(),
@@ -298,7 +315,7 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
     } catch (e) {
       appLog('DRIFT', '$cameraId: gaps not logged (continuing): $e');
     }
-    _recordMissed(cameraId, seconds);
+    recordMissed(cameraId, seconds);
   }
 
   /// How long the meter of a room went without sound at most, since the last
@@ -610,7 +627,7 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
         ),
       );
 
-  /// Per-candidate open timeout for initial opens and quality switches.
+  /// Per-candidate open timeout for initial opens.
   /// player.open() has no timeout of its own and mpv's network-timeout is
   /// broken for RTSP, so an unreachable local address would otherwise hang
   /// the whole start sequence.
@@ -1298,7 +1315,10 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
 
     for (final cam in current.cameras) {
       if (_pollTick % _pictureEveryNthTick == 0) {
-        unawaited(_pictures[cam.cameraId]?.look(cam.activeStreamUrl));
+        final picture = _pictures[cam.cameraId];
+        if (picture != null) {
+          unawaited(picture.look(() => pictureSource(cam.cameraId)));
+        }
       }
       if (!cam.isLive) {
         _stallBreaker.reset(cam.cameraId);
@@ -1437,8 +1457,8 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
             final audioChannels = await _tryGetProperty(np, 'audio-params/hr-channels');
             final width = int.tryParse(await _tryGetProperty(seen, 'video-params/w') ?? '');
             final height = int.tryParse(await _tryGetProperty(seen, 'video-params/h') ?? '');
-            final fps = double.tryParse(await _tryGetProperty(np, 'container-fps') ?? '');
-            final videoBitrate = double.tryParse(await _tryGetProperty(np, 'video-bitrate') ?? '');
+            final fps = double.tryParse(await _tryGetProperty(seen, 'container-fps') ?? '');
+            final videoBitrate = double.tryParse(await _tryGetProperty(seen, 'video-bitrate') ?? '');
 
             newInfo = cam.streamInfo.merge(
               audioCodec: audioCodec,
@@ -1529,8 +1549,8 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
 
     // Notification refresh runs on EVERY tick, not only when the poll saw a
     // level change: connection-status transitions are written by the reconnect
-    // supervisor, the buffering listener and switchQuality, none of which
-    // go through this pass. Polling the current state here is what keeps the notification
+    // supervisor and the buffering listener, neither of which
+    // goes through this pass. Polling the current state here is what keeps the notification
     // title honest no matter which path flipped a camera. Cheap — it no-ops
     // unless the (title, text) pair actually moved.
     // ignore: unawaited_futures
@@ -1631,7 +1651,7 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
         }
         if (drop != null) {
           if (tap.url != url) {
-            // Not a failure (quality switch): meter the new stream at once.
+            // Not a failure (another address): meter the new stream at once.
             _lastTapAttempt.remove(id);
           } else if (!tap.hasDelivered) {
             _tapNeedsFullProbe.add(id);
@@ -1827,9 +1847,8 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
     // A paired phone that dropped may have come back on a new address —
     // re-resolve it before rebuilding candidates (bounded, never throws).
     if (cam.isPeer) cam = await _refreshPeerCandidates(cameraId, cam);
-    // Rebuild the ordered [local, remote] candidate list for the current
-    // quality instead of blindly retrying activeStreamUrl. Local comes first
-    // so recovery re-prefers the LAN stream when the parent is back home,
+    // Rebuild the ordered [local, remote] candidate list instead of blindly
+    // retrying activeStreamUrl. Local comes first so recovery re-prefers the LAN stream when the parent is back home,
     // even if the session had fallen back to the remote URL.
     final candidates = _candidatesFor(cam, cam.activeQuality);
     if (candidates.isEmpty) {
@@ -2206,69 +2225,51 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
     return current.cameras.every((c) => c.isMuted);
   }
 
-  /// Switch stream quality for a camera. Stops and re-opens with the new URL.
-  Future<void> switchQuality(int cameraIndex, String quality) async {
-    final current = state.value;
-    if (current == null) return;
-    if (cameraIndex < 0 || cameraIndex >= current.cameras.length) return;
+  /// The quality the picture of [cam] should have right now: what was chosen
+  /// for it, or in Auto what the network has room for.
+  String? _qualityFor(CameraAudioState cam) {
+    final ladder = qualityLadder(cam.availableQualities.keys);
+    if (ladder.isEmpty) return null;
+    final settings = ref.read(settingsProvider);
+    final chosen = settings.qualities[cam.cameraId];
+    if (chosen != null && ladder.contains(chosen)) return chosen;
+    if (settings.batterySaverMode || _connectivityListener.onMobileData) {
+      return ladder.last;
+    }
+    final now = DateTime.now(), lost = _soundLostAt;
+    return (_autoQualities[cam.cameraId] ??= AutoQuality(
+      ladder,
+      now: now,
+      careful: isHeardFromOutside(cam) ||
+          (lost != null && now.difference(lost) < _soundLostLately),
+    ))
+        .pick(now);
+  }
 
-    final camState = current.cameras[cameraIndex];
-    final url = camState.availableQualities[quality];
-    if (url == null || url == camState.activeStreamUrl) return;
-
-    final player = _players[camState.cameraId];
-    if (player == null) return;
-
-    // Same ordered-candidate approach as startMonitoring/reconnect: local
-    // first, then global-remote rewrite, then the camera's own remote URL.
-    // Error state only when ALL candidates fail.
-    final candidates = _candidatesFor(camState, quality);
-
-    appLog('AUDIO',
-        'Switching ${camState.cameraName} to $quality (${candidates.length} candidate(s)): $url');
-
-    state = AsyncData(current.copyWithCamera(
-      cameraIndex,
-      camState.copyWith(
-        connectionStatus: CameraConnectionStatus.connecting,
-        activeQuality: quality,
-        activeStreamUrl: url,
-      ),
-    ));
-
+  /// Where the picture of a room should come from right now. Its card says
+  /// which quality that is. The sound stays where it is.
+  @visibleForTesting
+  String? pictureSource(String cameraId) {
+    final idx = _cameraIndex(cameraId);
+    if (idx < 0) return null;
+    final cam = state.value!.cameras[idx];
     try {
-      _openingCameras.add(camState.cameraId);
-      StreamCandidate winner;
-      try {
-        winner = await _openFirstCandidate(
-            player, camState.cameraName, candidates, _candidateOpenTimeout);
-      } finally {
-        _openingCameras.remove(camState.cameraId);
+      final quality = _qualityFor(cam);
+      if (quality == null) return cam.activeStreamUrl;
+      if (quality != cam.pictureQuality) {
+        final chosen =
+            ref.read(settingsProvider).qualities[cam.cameraId] == quality;
+        appLog('PICTURE', '${cam.cameraName}: quality $quality'
+            '${chosen ? '' : ' (auto)'}');
+        _updateCamera(
+            cam.cameraId,
+            (c) => c.copyWith(
+                pictureQuality: quality, errorMessage: c.errorMessage));
       }
-      // Errors from losing candidates already kicked the supervisor —
-      // drop any pending retry now that a candidate is confirmed alive.
-      try {
-        _reconnectSupervisor.cancel(camState.cameraId);
-      } catch (_) {}
-      // By id: rooms may have been added or removed in the meantime.
-      _updateCamera(
-        camState.cameraId,
-        (c) => c.copyWith(
-          connectionStatus: CameraConnectionStatus.playing,
-          activeStreamUrl: winner.url,
-        ),
-      );
-      appLog('AUDIO',
-          '${camState.cameraName} now playing $quality via ${winner.label} candidate');
+      return pictureUrl(cam, quality);
     } catch (e) {
-      appLog('AUDIO', 'Error switching quality: $e');
-      _updateCamera(
-        camState.cameraId,
-        (c) => c.copyWith(
-          connectionStatus: CameraConnectionStatus.error,
-          errorMessage: e.toString(),
-        ),
-      );
+      appLog('PICTURE', '${cam.cameraName}: quality not picked: $e');
+      return cam.activeStreamUrl;
     }
   }
 
@@ -2276,14 +2277,20 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
   Future<void> setVideoEnabledForCamera(String cameraId, bool enabled) async {
     if (!enabled) {
       _disposePicture(cameraId);
+      _updateCamera(
+          cameraId,
+          (c) => c.copyWith(
+              pictureQuality: null, errorMessage: c.errorMessage));
       return;
     }
     if (_pictures.containsKey(cameraId)) return;
     final idx = _cameraIndex(cameraId);
     final cam = idx < 0 ? null : state.value?.cameras[idx];
-    final url = cam?.activeStreamUrl;
     // Asked again once the room is live.
-    if (cam == null || url == null || url.isEmpty) return;
+    if (cam == null || (cam.activeStreamUrl ?? '').isEmpty) return;
+    _autoQualities[cameraId]?.resume(DateTime.now());
+    final url = pictureSource(cameraId);
+    if (url == null) return;
     appLog('PICTURE', '${cam.cameraName}: on');
     final picture = PictureStream(
       player: _createPlayer(),
@@ -2291,6 +2298,8 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
       url: url,
       tune: (np, {required pictureOnly}) => _applyPlaybackTuning(np,
           forTap: true, pictureOnly: pictureOnly),
+      onLate: () => _autoQualities[cameraId]?.late(DateTime.now()),
+      onStill: () => _autoQualities[cameraId]?.still(DateTime.now()),
     );
     _pictures[cameraId] = picture;
     await picture.open();
@@ -2350,6 +2359,8 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
     }
     _subscriptions.clear();
     _disposeAllPictures();
+    _autoQualities.clear();
+    _soundLostAt = null;
     _wantsAllMedia.clear();
     _soundOnlyWorked.clear();
     _stallBreaker.resetAll();
@@ -2507,6 +2518,7 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
 
     final player = _players.remove(cameraId);
     _disposePicture(cameraId);
+    _autoQualities.remove(cameraId);
     _wantsAllMedia.remove(cameraId);
     _soundOnlyWorked.remove(cameraId);
     _stallBreaker.reset(cameraId);
