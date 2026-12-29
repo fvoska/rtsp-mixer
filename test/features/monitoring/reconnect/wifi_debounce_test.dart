@@ -28,6 +28,33 @@ void main() {
       await controller.close();
     });
 
+    test('leaving the Wi-Fi for mobile data is told once, coming back is not',
+        () {
+      fakeAsync((async) {
+        var mobile = 0;
+        final moving = ConnectivityListener(
+          stream: controller.stream,
+          onDropped: () {},
+          onReconnected: () {},
+          onMobileOnly: () => mobile++,
+        )..start();
+        void on(List<ConnectivityResult> kinds) {
+          controller.add(kinds);
+          async.elapse(const Duration(milliseconds: 1100));
+        }
+
+        on([ConnectivityResult.wifi, ConnectivityResult.vpn]);
+        expect(mobile, 0);
+        on([ConnectivityResult.mobile, ConnectivityResult.vpn]);
+        on([ConnectivityResult.mobile]);
+        expect(mobile, 1);
+        expect(moving.onMobileData, isTrue);
+        on([ConnectivityResult.wifi]);
+        expect(mobile, 1);
+        moving.cancel();
+      });
+    });
+
     test('three rapid flaps within 500ms collapse to one effective transition',
         () {
       fakeAsync((async) {

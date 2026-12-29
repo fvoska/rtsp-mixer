@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/logging/app_logger.dart';
@@ -13,6 +14,7 @@ import '../models/peer_host_state.dart';
 import '../peer_protocol.dart';
 import '../services/battery_monitor.dart';
 import '../services/discovery.dart';
+import '../services/local_addresses.dart';
 import '../services/mic_capture.dart';
 import '../services/pairing_code.dart';
 import '../services/pcm_level.dart';
@@ -35,6 +37,8 @@ class PeerHostOptions {
     this.discoveryPort = kPeerDiscoveryPort,
     this.useForegroundService = true,
     this.announce = true,
+    this.addresses = localAddresses,
+    this.addressInterval = const Duration(seconds: 10),
   });
 
   final InternetAddress? bindAddress;
@@ -42,6 +46,11 @@ class PeerHostOptions {
   final int discoveryPort;
   final bool useForegroundService;
   final bool announce;
+  final Future<List<LocalAddress>> Function() addresses;
+
+  /// How often they are read again while sharing: Tailscale may be switched on
+  /// afterwards, or the phone may leave the Wi-Fi.
+  final Duration addressInterval;
 }
 
 final peerHostOptionsProvider =
@@ -70,6 +79,7 @@ class PeerHostNotifier extends Notifier<PeerHostState> {
   Timer? _levelTimer;
   Timer? _micRestartTimer;
   Timer? _batteryTimer;
+  Timer? _addressTimer;
   StreamSubscription<void>? _batterySub;
   int _micRestartAttempt = 0;
   double _level = 0.0;
@@ -101,6 +111,7 @@ class PeerHostNotifier extends Notifier<PeerHostState> {
       _levelTimer?.cancel();
       _micRestartTimer?.cancel();
       _batteryTimer?.cancel();
+      _addressTimer?.cancel();
       // ignore: unawaited_futures
       _teardown();
     });
@@ -220,6 +231,8 @@ class PeerHostNotifier extends Notifier<PeerHostState> {
         currentLevel: () => _level,
         currentLevelDb: () => _levelDb,
         currentBattery: () => state.battery,
+        currentAddresses: _addressesToTell,
+        onMobileData: () => state.onMobileData,
         onListenersChanged: (n) {
           if (n != state.listeners) _publish(state.copyWith(listeners: n));
         },
@@ -253,10 +266,7 @@ class PeerHostNotifier extends Notifier<PeerHostState> {
         _beacon = beacon;
       }
 
-      final addresses = options.bindAddress != null &&
-              options.bindAddress!.isLoopback
-          ? [options.bindAddress!.address]
-          : await lanIPv4Addresses();
+      final addresses = await _readAddresses();
 
       state = state.copyWith(
         status: PeerHostStatus.running,
@@ -273,6 +283,9 @@ class PeerHostNotifier extends Notifier<PeerHostState> {
       _micRestartAttempt = 0;
       await _startMic();
       _startBattery();
+      _addressTimer?.cancel();
+      _addressTimer = Timer.periodic(
+          options.addressInterval, (_) => unawaited(_refreshAddresses()));
       _levelTimer?.cancel();
       _levelTimer = Timer.periodic(const Duration(milliseconds: 150), (_) {
         try {
@@ -332,6 +345,8 @@ class PeerHostNotifier extends Notifier<PeerHostState> {
     _levelTimer = null;
     _micRestartTimer?.cancel();
     _micRestartTimer = null;
+    _addressTimer?.cancel();
+    _addressTimer = null;
     _stopBattery();
     try {
       await _micSub?.cancel();
@@ -365,6 +380,32 @@ class PeerHostNotifier extends Notifier<PeerHostState> {
       } catch (e) {
         appLog('PEER_HOST', 'FGS stopHost failed (ignored): $e');
       }
+    }
+  }
+
+  // ------------------------------------------------------------- addresses
+
+  Future<List<LocalAddress>> _readAddresses() async {
+    final bound = _options.bindAddress;
+    if (bound != null && bound.isLoopback) {
+      return [LocalAddress(bound.address, AddressKind.local)];
+    }
+    return _options.addresses();
+  }
+
+  List<String> _addressesToTell() => [
+        for (final a in state.addresses.take(kPeerMaxAddresses)) a.address,
+      ];
+
+  Future<void> _refreshAddresses() async {
+    try {
+      final now = await _readAddresses();
+      if (!ref.mounted || !state.isRunning) return;
+      if (listEquals(now, state.addresses)) return;
+      appLog('PEER_HOST', 'Addresses are now ${now.join(', ')}');
+      _publish(state.copyWith(addresses: now));
+    } catch (e) {
+      appLog('PEER_HOST', 'Reading the addresses failed (ignored): $e');
     }
   }
 

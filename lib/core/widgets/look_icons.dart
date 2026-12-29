@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../look/app_look.dart';
 
-/// The four tabs.
-enum LookGlyph { monitor, sessions, logs, settings }
+/// The five tabs.
+enum LookGlyph { landing, monitor, sessions, logs, settings }
 
 /// A tab's icon as the current look draws it. Size and colour come from the
 /// [IconTheme], like [Icon].
@@ -51,6 +51,8 @@ class LookIconPainter extends CustomPainter {
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
     switch (glyph) {
+      case LookGlyph.landing:
+        _house(canvas, pen);
       case LookGlyph.monitor:
         _toy ? _faders(canvas, pen) : _meter(canvas, pen);
       case LookGlyph.sessions:
@@ -63,6 +65,22 @@ class LookIconPainter extends CustomPainter {
         canvas.drawCircle(const Offset(15, 8), 2.6, pen);
         canvas.drawCircle(const Offset(9, 16), 2.6, pen);
     }
+  }
+
+  void _house(Canvas canvas, Paint pen) {
+    canvas.drawPath(
+      Path()
+        ..moveTo(3.5, 11.5)
+        ..lineTo(12, 4.5)
+        ..lineTo(20.5, 11.5)
+        ..moveTo(6, 10)
+        ..lineTo(6, 19.5)
+        ..lineTo(18, 19.5)
+        ..lineTo(18, 10)
+        ..moveTo(12, 19.5)
+        ..lineTo(12, 15),
+      pen,
+    );
   }
 
   /// Level lines as (x, y, length).

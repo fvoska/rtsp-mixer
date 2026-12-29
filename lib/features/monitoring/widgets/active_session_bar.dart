@@ -22,7 +22,7 @@ import '../providers/media_volume_provider.dart';
 ///
 /// Visibility rule (260514-siv):
 ///   - hidden if no current session
-///   - hidden when [selectedIndex] == 0 (already on Monitor)
+///   - hidden on the Monitor tab and the landing page
 ///   - otherwise shown
 ///
 /// The reassuring "Monitoring · uptime" copy is reserved for
@@ -30,9 +30,10 @@ import '../providers/media_volume_provider.dart';
 /// failed the bar names that state instead — the parent must not be told audio
 /// is flowing while it isn't.
 class ActiveSessionBar extends ConsumerStatefulWidget {
-  const ActiveSessionBar({super.key, required this.selectedIndex});
+  const ActiveSessionBar({super.key, required this.hidden});
 
-  final int selectedIndex;
+  /// The tab on screen shows the session itself.
+  final bool hidden;
 
   @override
   ConsumerState<ActiveSessionBar> createState() => _ActiveSessionBarState();
@@ -67,7 +68,7 @@ class _ActiveSessionBarState extends ConsumerState<ActiveSessionBar> {
     final resuming = (authState?.resumeMonitoring ?? false) && session == null;
     // Hide on Monitor tab (inline banner takes over there) and when no session
     // is in flight and no resume is pending.
-    if (widget.selectedIndex == 0) {
+    if (widget.hidden) {
       return const SizedBox.shrink();
     }
     if (session == null && !resuming) {

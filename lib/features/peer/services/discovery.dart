@@ -5,6 +5,7 @@ import 'dart:io';
 import '../../../core/logging/app_logger.dart';
 import '../models/discovered_host.dart';
 import '../peer_protocol.dart';
+import 'local_addresses.dart';
 
 /// LAN discovery of Roomtone hosts over a tiny UDP protocol.
 ///
@@ -17,36 +18,10 @@ import '../peer_protocol.dart';
 /// Every socket operation here is wrapped: discovery is a convenience and a
 /// failure must never take down host mode or the monitor's pairing screen.
 
-/// IPv4 addresses of this device that look like LAN addresses (non-loopback,
-/// non-link-local), most likely home-network ranges first. Used for the QR
-/// payload and the host screen. Never throws; may be empty.
-Future<List<String>> lanIPv4Addresses() async {
-  try {
-    final interfaces = await NetworkInterface.list(
-      includeLoopback: false,
-      includeLinkLocal: false,
-      type: InternetAddressType.IPv4,
-    );
-    final addrs = <String>[];
-    for (final i in interfaces) {
-      for (final a in i.addresses) {
-        if (a.isLoopback || a.isLinkLocal) continue;
-        addrs.add(a.address);
-      }
-    }
-    int rank(String a) {
-      if (a.startsWith('192.168.')) return 0;
-      if (a.startsWith('10.')) return 1;
-      if (RegExp(r'^172\.(1[6-9]|2\d|3[01])\.').hasMatch(a)) return 2;
-      return 3;
-    }
-    addrs.sort((x, y) => rank(x).compareTo(rank(y)));
-    return addrs;
-  } catch (e) {
-    appLog('DISCOVERY', 'NetworkInterface.list failed: $e');
-    return const [];
-  }
-}
+/// The addresses of this device as plain text, best first. Never throws; may be
+/// empty.
+Future<List<String>> lanIPv4Addresses() async =>
+    [for (final a in await localAddresses()) a.address];
 
 /// Broadcast targets for a probe: the limited broadcast address plus a /24
 /// directed broadcast per local IPv4 address (Dart exposes no netmask, and a

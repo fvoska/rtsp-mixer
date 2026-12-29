@@ -1,12 +1,13 @@
+import '../helpers/peer_urls.dart';
 import '../peer_protocol.dart';
 
 /// Contents of the pairing QR code the host displays.
 ///
 /// Encoded as a `roomtone://pair?...` URI so that a scanned string is
-/// self-describing and a future `roomtone://` deep link could reuse it. The
-/// address is the host's current LAN IP; the monitor still re-resolves the
-/// host by [hostId] via discovery, so a stale IP in a QR degrades to a slower
-/// first connection, not a failed one.
+/// self-describing and a future `roomtone://` deep link could reuse it. It
+/// holds every address the host has: which of them the other phone can reach
+/// depends on where that one is. The monitor tries them all and takes one that
+/// answers with [hostId]; it still looks for the host via discovery as well.
 class PairingPayload {
   const PairingPayload({
     required this.hostId,
@@ -14,15 +15,23 @@ class PairingPayload {
     required this.address,
     required this.port,
     required this.code,
+    this.others = const [],
     this.protocol = kPeerProtocolVersion,
   });
 
   final String hostId;
   final String hostName;
+
+  /// The best one; all that versions before 2.2 read.
   final String address;
+
+  /// The rest, best first.
+  final List<String> others;
   final int port;
   final String code;
   final int protocol;
+
+  List<String> get addresses => {address, ...others}.toList();
 
   static const scheme = 'roomtone';
   static const host = 'pair';
@@ -37,6 +46,7 @@ class PairingPayload {
           'h': address,
           'p': '$port',
           'c': code,
+          if (others.isNotEmpty) 'a': others.join(','),
         },
       );
 
@@ -69,6 +79,7 @@ class PairingPayload {
         address: address,
         port: port,
         code: code,
+        others: knownAddresses((q['a'] ?? '').split(',')),
         protocol: protocol,
       );
     } catch (_) {

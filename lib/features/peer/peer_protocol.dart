@@ -35,6 +35,17 @@ const String kPeerAudioPath = '$kPeerApiPrefix/audio.wav';
 /// existing candidate/reconnect machinery works purely on URLs.
 const String kPeerTokenParam = 'token';
 
+/// Asks the audio endpoint for another format. A host that does not know it
+/// sends what it always did, which plays just as well.
+const String kPeerFormatParam = 'format';
+
+/// µ-law: half the bytes of PCM16 for sound that is as good for listening to a
+/// room. For phones on mobile data.
+const String kPeerFormatLean = 'ulaw';
+
+/// How many addresses of a phone are told, remembered and tried at most.
+const int kPeerMaxAddresses = 8;
+
 /// Microphone capture format. Mono 16 kHz PCM16 is 256 kbit/s — trivial on a
 /// LAN — and covers everything a baby monitor needs to hear.
 const int kPeerSampleRate = 16000;

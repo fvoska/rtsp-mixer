@@ -7,6 +7,10 @@ import '../helpers/peer_urls.dart';
 import '../models/discovered_host.dart';
 import '../peer_protocol.dart';
 
+/// What both phones need, wherever they are.
+const kSameNetworkHint = 'Both need to be on the same Wi‑Fi, or have the same '
+    'VPN (such as Tailscale) switched on.';
+
 /// Why a pairing attempt failed. Drives the copy on the pairing screen.
 enum PairFailure { wrongCode, locked, unreachable, incompatible, notRoomtone, other }
 
@@ -16,6 +20,7 @@ class PairResult {
     required this.token,
     required this.hostId,
     required this.hostName,
+    this.addresses = const [],
   })  : failure = null,
         message = null,
         retryAfterSeconds = 0;
@@ -23,11 +28,15 @@ class PairResult {
   const PairResult.failed(this.failure, {this.message, this.retryAfterSeconds = 0})
       : token = null,
         hostId = null,
-        hostName = null;
+        hostName = null,
+        addresses = const [];
 
   final String? token;
   final String? hostId;
   final String? hostName;
+
+  /// Every address the host has, best first. Empty from an older version.
+  final List<String> addresses;
   final PairFailure? failure;
   final String? message;
   final int retryAfterSeconds;
@@ -63,6 +72,7 @@ class PeerPairingClient {
         port: port,
         protocol: decoded['protocol'] is int ? decoded['protocol'] as int : 0,
         pairingOpen: decoded['pairing'] != false,
+        onMobileData: decoded['mobile'] == true,
         lastSeen: DateTime.now(),
       );
     } catch (e) {
@@ -116,6 +126,7 @@ class PeerPairingClient {
             token: token,
             hostId: hostId,
             hostName: (json['name'] as String?) ?? 'Phone camera',
+            addresses: knownAddresses(json['addresses']),
           );
         case 403:
           final retry = json['retryAfterSeconds'];
@@ -139,10 +150,11 @@ class PeerPairingClient {
       }
     } on TimeoutException {
       return const PairResult.failed(PairFailure.unreachable,
-          message: 'Host did not answer — same Wi‑Fi network?');
+          message: 'The other phone did not answer. $kSameNetworkHint');
     } on SocketException catch (e) {
       return PairResult.failed(PairFailure.unreachable,
-          message: 'Could not reach the host (${e.osError?.message ?? e.message}).');
+          message: 'Could not reach the other phone '
+              '(${e.osError?.message ?? e.message}). $kSameNetworkHint');
     } catch (e) {
       appLog('PAIR', 'pair $address:$port failed: $e');
       return PairResult.failed(PairFailure.other, message: e.toString());

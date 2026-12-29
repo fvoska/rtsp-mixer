@@ -69,6 +69,8 @@ class SessionStarter {
     await _try('foreground service', () => _keepAlive(names, title: title));
     await _try('resume flag',
         () => _ref.read(storageProvider).write('was_monitoring', 'true'));
+    await _try('rooms of the group',
+        () => _ref.read(cameraNotifierProvider.notifier).rememberRooms());
     await _try('media session', () async {
       await _ref.read(audioHandlerProvider.future);
       // Which rooms are muted or failed, on both surfaces: they were created

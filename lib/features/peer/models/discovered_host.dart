@@ -9,6 +9,7 @@ class DiscoveredHost {
     required this.port,
     required this.protocol,
     this.pairingOpen = true,
+    this.onMobileData = false,
     required this.lastSeen,
   });
 
@@ -18,6 +19,9 @@ class DiscoveredHost {
   final int port;
   final int protocol;
   final bool pairingOpen;
+
+  /// It pays for every megabyte it sends. Only known from its `/info`.
+  final bool onMobileData;
   final DateTime lastSeen;
 
   DiscoveredHost copyWith({
@@ -35,6 +39,7 @@ class DiscoveredHost {
         port: port ?? this.port,
         protocol: protocol ?? this.protocol,
         pairingOpen: pairingOpen ?? this.pairingOpen,
+        onMobileData: onMobileData,
         lastSeen: lastSeen ?? this.lastSeen,
       );
 
@@ -47,11 +52,12 @@ class DiscoveredHost {
           address == other.address &&
           port == other.port &&
           protocol == other.protocol &&
-          pairingOpen == other.pairingOpen;
+          pairingOpen == other.pairingOpen &&
+          onMobileData == other.onMobileData;
 
   @override
-  int get hashCode =>
-      Object.hash(hostId, name, address, port, protocol, pairingOpen);
+  int get hashCode => Object.hash(
+      hostId, name, address, port, protocol, pairingOpen, onMobileData);
 
   @override
   String toString() => 'DiscoveredHost($name @ $address:$port, id=$hostId)';

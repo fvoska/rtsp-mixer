@@ -10,6 +10,7 @@ import '../../auth/providers/auth_provider.dart';
 import '../../cameras/helpers/camera_subtitle.dart';
 import '../../cameras/models/protect_camera.dart';
 import '../../cameras/providers/camera_provider.dart';
+import '../../landing/models/start_page.dart';
 import '../../monitoring/models/output_loss.dart';
 import '../../monitoring/helpers/session_starter.dart';
 import '../../onboarding/helpers/setup_again.dart';
@@ -23,6 +24,13 @@ class SettingsScreen extends ConsumerWidget {
   /// and audio devices reach the app.
   static bool get _onAndroid =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+  static const _startPages = [
+    (StartPage.cameras, 'Home cameras', 'With the rooms of last time'),
+    (StartPage.phones, 'Paired phones', 'To listen to a phone, also far away'),
+    (StartPage.microphone, 'Microphone', 'To leave this phone in the room'),
+    (StartPage.landing, 'Landing page', 'To choose each time'),
+  ];
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -93,6 +101,29 @@ class SettingsScreen extends ConsumerWidget {
                 value: settings.matchLauncher,
                 onChanged: notifier.setMatchLauncher,
               ),
+          ],
+        ),
+        LookGroup(
+          title: 'When Roomtone opens',
+          note: 'It opens ready and waits for you to start. If it was '
+              'listening or sharing when it closed, it goes on with that.',
+          children: [
+            RadioGroup<StartPage>(
+              groupValue: settings.startPage,
+              onChanged: (page) {
+                if (page != null) notifier.setStartPage(page);
+              },
+              child: Column(
+                children: [
+                  for (final (page, title, line) in _startPages)
+                    RadioListTile(
+                      value: page,
+                      title: Text(title),
+                      subtitle: Text(line),
+                    ),
+                ],
+              ),
+            ),
           ],
         ),
         LookGroup(

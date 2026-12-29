@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show listEquals, mapEquals;
 import 'package:flutter/material.dart' show ThemeMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../features/landing/models/start_page.dart';
 import '../../features/auth/providers/auth_provider.dart';
 import '../../features/cameras/models/camera_sort.dart';
 import '../../features/monitoring/models/output_loss.dart';
@@ -163,6 +164,9 @@ class AppSettings {
   /// What happens to the sound when headphones or a car disconnect.
   final OutputLoss outputLoss;
 
+  /// What the app opens with when nothing was running.
+  final StartPage startPage;
+
   /// Order of the camera selection list.
   final CameraSort cameraSort;
 
@@ -190,6 +194,7 @@ class AppSettings {
     this.matchLauncher = true,
     this.warnLowVolume = true,
     this.outputLoss = OutputLoss.keepPlaying,
+    this.startPage = StartPage.cameras,
     this.cameraSort = CameraSort.custom,
     this.cameraSortDays = kDefaultCameraSortDays,
     this.cameraOrder = const [],
@@ -209,6 +214,7 @@ class AppSettings {
     bool? matchLauncher,
     bool? warnLowVolume,
     OutputLoss? outputLoss,
+    StartPage? startPage,
     CameraSort? cameraSort,
     int? cameraSortDays,
     List<String>? cameraOrder,
@@ -228,6 +234,7 @@ class AppSettings {
         matchLauncher: matchLauncher ?? this.matchLauncher,
         warnLowVolume: warnLowVolume ?? this.warnLowVolume,
         outputLoss: outputLoss ?? this.outputLoss,
+        startPage: startPage ?? this.startPage,
         cameraSort: cameraSort ?? this.cameraSort,
         cameraSortDays: cameraSortDays ?? this.cameraSortDays,
         cameraOrder: cameraOrder ?? this.cameraOrder,
@@ -250,6 +257,7 @@ class AppSettings {
           matchLauncher == other.matchLauncher &&
           warnLowVolume == other.warnLowVolume &&
           outputLoss == other.outputLoss &&
+          startPage == other.startPage &&
           cameraSort == other.cameraSort &&
           cameraSortDays == other.cameraSortDays &&
           listEquals(cameraOrder, other.cameraOrder) &&
@@ -269,6 +277,7 @@ class AppSettings {
         matchLauncher,
         warnLowVolume,
         outputLoss,
+        startPage,
         cameraSort,
         cameraSortDays,
         Object.hashAll(cameraOrder),
@@ -289,6 +298,7 @@ class AppSettings {
         'matchLauncher': matchLauncher,
         'warnLowVolume': warnLowVolume,
         'outputLoss': outputLossToName(outputLoss),
+        'startPage': startPageToName(startPage),
         'cameraSort': cameraSortToName(cameraSort),
         'cameraSortDays': cameraSortDays,
         'cameraOrder': cameraOrder,
@@ -319,6 +329,7 @@ class AppSettings {
         matchLauncher: json['matchLauncher'] != false,
         warnLowVolume: json['warnLowVolume'] != false,
         outputLoss: outputLossFromName(json['outputLoss']),
+        startPage: startPageFromName(json['startPage']),
         cameraSort: cameraSortFromName(json['cameraSort']),
         cameraSortDays: _clampedDouble(
           json['cameraSortDays'],
@@ -441,6 +452,12 @@ class SettingsNotifier extends Notifier<AppSettings> {
   void setOutputLoss(OutputLoss value) {
     state = state.copyWith(outputLoss: value);
     appLog('SETTINGS', 'When audio disconnects: ${outputLossToName(value)}');
+    _save();
+  }
+
+  void setStartPage(StartPage value) {
+    state = state.copyWith(startPage: value);
+    appLog('SETTINGS', 'Opens with: ${startPageToName(value)}');
     _save();
   }
 

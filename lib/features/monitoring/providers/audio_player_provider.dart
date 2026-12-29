@@ -137,7 +137,8 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
   /// (unsupported platform, tap failed) the bitrate proxy is blind on their
   /// constant-bitrate PCM stream, so the phone's own dBFS reading, polled
   /// from its status endpoint, is the fallback. See [PeerLevelPoller].
-  final PeerLevelPoller _peerLevels = PeerLevelPoller();
+  late final PeerLevelPoller _peerLevels =
+      PeerLevelPoller(onTold: _onPhoneTold);
 
   /// Serializes lifecycle operations (start / stop / settings-driven restart)
   /// so they can never interleave. Concurrent invocations chain on this
@@ -363,6 +364,7 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
   late final ConnectivityListener _connectivityListener = ConnectivityListener(
     onDropped: _onWifiDropped,
     onReconnected: _onWifiReconnected,
+    onMobileOnly: _onMobileOnly,
   );
 
   @override
@@ -1032,7 +1034,8 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
       appLog('AUDIO', '$cameraName is now playing');
       if (camera.isPeer) {
         try {
-          _peerLevels.start(camera.id, peerStatusUrlFromStream(winner.url));
+          _peerLevels.start(camera.id, peerStatusUrlFromStream(winner.url),
+              slow: isLeanPeerUrl(winner.url));
         } catch (e) {
           appLog('AUDIO', '$cameraName: level poller start failed (no meter): $e');
         }
@@ -1416,7 +1419,7 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
           if (tapFresh) {
             source = LevelSource.pcm;
             db = tapDb;
-          } else if (peerDb != null) {
+          } else if (peerDb != null || isLeanPeerUrl(cam.activeStreamUrl)) {
             source = LevelSource.host;
             db = peerDb;
           } else {
@@ -1634,6 +1637,12 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
     if (!PcmFifo.isSupported) return null;
     final id = cam.cameraId;
     final url = cam.activeStreamUrl;
+    if (isLeanPeerUrl(url)) {
+      // A meter of its own would fetch the same sound once more. The other
+      // phone says how loud it is.
+      _disposeTap(id, 'mobile data');
+      return null;
+    }
     try {
       var tap = _levelTaps[id];
       if (tap != null) {
@@ -1909,7 +1918,8 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
     // A phone camera's status endpoint follows its stream URL.
     if (isPeerStreamUrl(winner.url)) {
       try {
-        _peerLevels.start(cameraId, peerStatusUrlFromStream(winner.url));
+        _peerLevels.start(cameraId, peerStatusUrlFromStream(winner.url),
+              slow: isLeanPeerUrl(winner.url));
       } catch (e) {
         appLog('RECONNECT', '$cameraId: level poller restart failed: $e');
       }
@@ -1933,25 +1943,79 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
     }
   }
 
-  /// Re-resolve a paired phone's address via LAN discovery. Returns the
-  /// camera with its stream URL updated (and persists the new URL) when the
-  /// host moved; the unchanged camera otherwise. Never throws.
+  /// Finds out where a paired phone is now. Returns the camera with the URL to
+  /// open: at the address that answered (which is saved when it is another
+  /// one), in the small format when one of the two phones pays for the data.
+  /// Never throws.
   Future<ProtectCamera> _refreshPeerCamera(ProtectCamera camera) async {
     try {
-      final url = await ref.read(peerAddressResolverProvider)(camera);
+      final (sighting, _) = await (
+        ref.read(peerAddressResolverProvider)(camera),
+        _connectivityListener.look(),
+      ).wait;
+      final known = camera.rtspsStreamUrls['stream'];
+      final url = sighting?.url ?? known;
       if (url == null || url.isEmpty) return camera;
-      try {
-        await ref
-            .read(cameraNotifierProvider.notifier)
-            .updatePeerCameraUrl(camera.id, url);
-      } catch (e) {
-        appLog('PEER', 'persisting new address for ${camera.id} failed: $e');
+      if (url != known) {
+        try {
+          await ref
+              .read(cameraNotifierProvider.notifier)
+              .updatePeerCameraUrl(camera.id, url);
+        } catch (e) {
+          appLog('PEER', 'persisting new address for ${camera.id} failed: $e');
+        }
       }
-      return camera.copyWith(rtspsStreamUrls: {'stream': url});
+      final lean = _connectivityListener.onMobileData ||
+          (sighting?.onMobileData ?? _peerLevels.isOnMobileData(camera.id));
+      if (lean) {
+        appLog('PEER', '${camera.name ?? camera.id}: small format, as '
+            '${_connectivityListener.onMobileData ? 'this' : 'the other'} '
+            'phone is on mobile data');
+      }
+      return camera.copyWith(
+          rtspsStreamUrls: {'stream': peerUrlInFormat(url, lean: lean)});
     } catch (e) {
       appLog('PEER', 'address refresh for ${camera.id} failed (keeping): $e');
       return camera;
     }
+  }
+
+  void _onPhoneTold(String cameraId, List<String> addresses, bool mobile) {
+    try {
+      unawaited(ref
+          .read(cameraNotifierProvider.notifier)
+          .updatePeerAddresses(cameraId, addresses)
+          .catchError((Object e) =>
+              appLog('PEER', 'Addresses of $cameraId not saved: $e')));
+      if (mobile) _reopenLean(cameraId, 'phone_on_mobile_data');
+    } catch (e) {
+      appLog('PEER', '$cameraId: news from the phone ignored: $e');
+    }
+  }
+
+  /// This phone left the Wi-Fi. The address a paired phone had there is most
+  /// likely out of reach, and from now on every megabyte is paid for: open it
+  /// anew, which finds the way through a VPN, instead of waiting until the
+  /// silence is noticed.
+  void _onMobileOnly() {
+    for (final cam in state.value?.cameras ?? const <CameraAudioState>[]) {
+      if (cam.isPeer) _reopenLean(cam.cameraId, 'mobile_data');
+    }
+  }
+
+  /// Once for every stream: what is small already stays.
+  void _reopenLean(String cameraId, String cause) {
+    final idx = _cameraIndex(cameraId);
+    if (idx < 0) return;
+    final cam = state.value!.cameras[idx];
+    if (cam.connectionStatus != CameraConnectionStatus.playing ||
+        isLeanPeerUrl(cam.activeStreamUrl)) {
+      return;
+    }
+    unawaited(_reconnectSupervisor
+        .requestReconnect(cameraId, cause: cause, immediate: true)
+        .catchError((Object e) =>
+            appLog('PEER', '$cameraId: reopening failed (continuing): $e')));
   }
 
   /// Reconnect-time variant of [_refreshPeerCamera]: resolves via the

@@ -107,7 +107,7 @@ void main() {
     final s = await _waitRunning(c);
     expect(s.code, matches(RegExp(r'^\d{6}$')));
     expect(s.port, isNotNull);
-    expect(s.addresses, ['127.0.0.1']);
+    expect(s.addresses.single.address, '127.0.0.1');
     expect(s.discoveryActive, isTrue);
     expect(s.autoResume, isTrue);
     expect(mic.starts, 1);

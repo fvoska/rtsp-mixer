@@ -64,6 +64,10 @@ GoRouter _router(Map<String, int> mounts) => GoRouter(
           branches: [
             StatefulShellBranch(routes: [
               GoRoute(
+                  path: '/landing', builder: (_, _) => _Probe('lan', mounts))
+            ]),
+            StatefulShellBranch(routes: [
+              GoRoute(
                   path: '/monitoring',
                   builder: (_, _) => _Probe('mon', mounts))
             ]),
@@ -177,6 +181,7 @@ void main() {
   });
 
   const order = [
+    LookGlyph.landing,
     LookGlyph.monitor,
     LookGlyph.sessions,
     LookGlyph.logs,
@@ -209,7 +214,7 @@ void main() {
       }
 
       check();
-      for (final label in ['Monitor', 'Sessions', 'Logs', 'Settings']) {
+      for (final label in ['Landing', 'Monitor', 'Sessions', 'Logs', 'Settings']) {
         expect(find.text(label), findsOneWidget);
       }
 

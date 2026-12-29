@@ -138,7 +138,7 @@ void main() {
 }
 
 void resolverTests() {
-  test('resolvePeerStreamUrl re-points the URL when the host moved', () async {
+  test('resolvePeer re-points the URL when the host moved', () async {
     final beacon = DiscoveryBeacon(
       hostId: 'moved-host',
       hostName: () => 'Nursery',
@@ -153,32 +153,33 @@ void resolverTests() {
       hostId: 'moved-host',
       url: 'http://10.9.9.9:47831/roomtone/v1/audio.wav?token=t',
     );
-    final url = await resolvePeerStreamUrl(
+    final seen = await resolvePeer(
       cam,
       targetPort: beacon.port!,
       targets: () async => [InternetAddress.loopbackIPv4],
       timeout: const Duration(seconds: 3),
     );
-    expect(url, 'http://127.0.0.1:45000/roomtone/v1/audio.wav?token=t');
+    expect(seen?.url, 'http://127.0.0.1:45000/roomtone/v1/audio.wav?token=t');
 
-    // Unchanged address → null (nothing to persist).
+    // Still there → the same URL.
     final same = ProtectCamera.peer(
       id: 'p',
       hostId: 'moved-host',
       url: 'http://127.0.0.1:45000/roomtone/v1/audio.wav?token=t',
     );
     expect(
-      await resolvePeerStreamUrl(same,
-          targetPort: beacon.port!,
-          targets: () async => [InternetAddress.loopbackIPv4]),
-      isNull,
+      (await resolvePeer(same,
+              targetPort: beacon.port!,
+              targets: () async => [InternetAddress.loopbackIPv4]))
+          ?.url,
+      same.defaultStreamUrl,
     );
 
     // Unknown host → null within the timeout, never a throw.
     final other = ProtectCamera.peer(
         id: 'q', hostId: 'nobody', url: 'http://1.2.3.4:1/roomtone/v1/audio.wav?token=t');
     expect(
-      await resolvePeerStreamUrl(other,
+      await resolvePeer(other,
           targetPort: beacon.port!,
           targets: () async => [InternetAddress.loopbackIPv4],
           timeout: const Duration(milliseconds: 300)),

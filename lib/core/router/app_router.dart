@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../features/about/screens/about_screen.dart';
 import '../../features/help/screens/help_screen.dart';
+import '../../features/landing/screens/landing_screen.dart';
 import '../../features/monitoring/providers/session_history_provider.dart';
 import '../../features/monitoring/screens/health_summary_screen.dart';
 import '../../features/monitoring/screens/log_screen.dart';
@@ -27,7 +28,8 @@ import '../widgets/main_shell.dart';
 /// Follows the setup gate only: the sign-in changes several times during
 /// start-up and inside the flow, where nothing must jump.
 @visibleForTesting
-String? redirectFor(SetupPhase phase, Uri uri) {
+String? redirectFor(SetupPhase phase, Uri uri,
+    {Opening opening = Opening.monitor}) {
   final path = uri.path;
   // What the flow is made of, and the screens it opens on top of itself.
   final inSetup = path == '/help' ||
@@ -45,7 +47,12 @@ String? redirectFor(SetupPhase phase, Uri uri) {
     case SetupPhase.done:
       final again = uri.queryParameters.containsKey('again');
       return switch (path) {
-        '/start' || '/login' => '/monitoring',
+        '/start' => switch (opening) {
+            Opening.monitor => '/monitoring',
+            Opening.landing => '/landing',
+            Opening.microphone => '/landing/microphone',
+          },
+        '/login' => '/monitoring',
         // Legacy link folded into the idle monitor.
         '/cameras' => '/monitoring',
         '/welcome' when !again => '/monitoring',
@@ -55,11 +62,15 @@ String? redirectFor(SetupPhase phase, Uri uri) {
 }
 
 final appRouterProvider = Provider<GoRouter>((ref) {
+  final root = GlobalKey<NavigatorState>();
   final router = GoRouter(
     initialLocation: '/start',
     refreshListenable: _SetupRefreshNotifier(ref),
-    redirect: (_, state) =>
-        redirectFor(ref.read(setupGateProvider).phase, state.uri),
+    navigatorKey: root,
+    redirect: (_, state) {
+      final gate = ref.read(setupGateProvider);
+      return redirectFor(gate.phase, state.uri, opening: gate.opening);
+    },
     routes: [
       // Bare ground until storage has said where to go.
       GoRoute(path: '/start', builder: (_, _) => const Scaffold()),
@@ -79,7 +90,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       // Help lives ABOVE the shell (like /sessions/:id) so it stacks as a
       // normal detail page with its own AppBar + back button, and is
       // reachable both during setup and from inside the app.
-      GoRoute(path: '/help', builder: (_, _) => const HelpScreen()),
+      GoRoute(
+        path: '/help',
+        builder: (_, state) => HelpScreen(
+          topic: HelpTopic.values
+              .asNameMap()[state.uri.queryParameters['topic']],
+        ),
+      ),
       // About lives ABOVE the shell (like /help) so it stacks as a normal
       // detail page with its own AppBar + back button.
       GoRoute(path: '/about', builder: (_, _) => const AboutScreen()),
@@ -129,7 +146,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           ),
         ],
       ),
-      // StatefulShellRoute.indexedStack hosts the four primary tabs. Unlike a
+      // StatefulShellRoute.indexedStack hosts the five primary tabs. Unlike a
       // plain ShellRoute + hand-rolled IndexedStack, it owns one Navigator per
       // branch and keeps their state alive across router refreshes (the
       // refreshListenable fires during start-up), tab
@@ -140,6 +157,23 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state, navigationShell) =>
             MainShell(navigationShell: navigationShell),
         branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/landing',
+                builder: (_, _) => const LandingScreen(),
+                routes: [
+                  // Above the tabs, with the landing page behind it: where the
+                  // app opens on a phone that is mostly a microphone.
+                  GoRoute(
+                    path: 'microphone',
+                    parentNavigatorKey: root,
+                    builder: (_, _) => const HostScreen(),
+                  ),
+                ],
+              ),
+            ],
+          ),
           StatefulShellBranch(
             routes: [
               GoRoute(

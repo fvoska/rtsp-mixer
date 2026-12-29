@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/logging/app_logger.dart';
 import '../../../core/theme/app_typography.dart';
@@ -14,7 +15,9 @@ import '../../sessions/helpers/session_words.dart';
 import '../models/paired_client.dart';
 import '../models/pairing_payload.dart';
 import '../models/peer_host_state.dart';
+import '../peer_protocol.dart';
 import '../providers/peer_host_provider.dart';
+import '../services/local_addresses.dart';
 import '../services/pairing_code.dart';
 import '../widgets/battery_icon.dart';
 import '../widgets/pairing_qr.dart';
@@ -54,8 +57,8 @@ class HostScreen extends ConsumerWidget {
       children: [
         const LookText(
           'Leave this phone in a room, and another phone with Roomtone can '
-          'listen to it over your Wi‑Fi. Pair the two once; after that they '
-          'find each other by themselves.',
+          'listen to it over your Wi‑Fi, or from anywhere with Tailscale. Pair '
+          'the two once; after that they find each other by themselves.',
         ),
         if (state.isRunning) _LiveDisplay(state: state),
         LookInset(
@@ -179,13 +182,16 @@ class _Pairing extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final address = state.primaryAddress;
+    final addresses = [
+      for (final a in state.addresses.take(kPeerMaxAddresses)) a.address,
+    ];
     final port = state.port;
-    final payload = (address != null && port != null)
+    final payload = (state.isReachable && port != null)
         ? PairingPayload(
             hostId: state.hostId,
             hostName: state.name,
-            address: address,
+            address: addresses.first,
+            others: addresses.skip(1).toList(),
             port: port,
             code: state.code,
           )
@@ -226,8 +232,13 @@ class _Pairing extends StatelessWidget {
                 child: payload != null
                     ? PairingQr(payload: payload)
                     : Text(
-                        'No Wi‑Fi address found yet. Connect this phone to '
-                        'your home network.',
+                        state.onMobileData
+                            ? 'This phone only has mobile data, and no other '
+                                'phone can reach it that way. Join a Wi‑Fi, or '
+                                'switch on Tailscale on both phones.'
+                            : 'This phone is not on a network yet. Join a '
+                                'Wi‑Fi, or switch on Tailscale on both '
+                                'phones.',
                         textAlign: TextAlign.center,
                         style: soft?.copyWith(color: theme.colorScheme.error),
                       ),
@@ -235,7 +246,12 @@ class _Pairing extends StatelessWidget {
               const SizedBox(height: 12),
               for (final a in state.addresses)
                 Text(
-                  '$a:${state.port}',
+                  switch (a.kind) {
+                    AddressKind.local => '${a.address}:${state.port}',
+                    AddressKind.vpn => '${a.address}:${state.port} (VPN)',
+                    AddressKind.mobile =>
+                      '${a.address}:${state.port} (mobile data)',
+                  },
                   textAlign: TextAlign.center,
                   style: AppTypography.tabular(soft),
                 ),
@@ -410,23 +426,29 @@ class _Tips extends StatelessWidget {
   const _Tips();
 
   @override
-  Widget build(BuildContext context) => const LookGroup(
+  Widget build(BuildContext context) => LookGroup(
         title: 'For the night',
         children: [
-          LookLine(
-            'Keep this phone plugged in and on the same Wi‑Fi '
-                'as the listening phone.',
+          const LookLine(
+            'Keep this phone plugged in, and both phones on the same Wi‑Fi '
+                'or the same VPN.',
             icon: Icons.power_rounded,
           ),
-          LookLine(
+          const LookLine(
             'It goes on sharing with the screen off. A '
                 'notification shows while it does.',
             icon: Icons.screen_lock_portrait_rounded,
           ),
-          LookLine(
+          const LookLine(
             'Give this phone a fixed address in your router if '
                 'you can. The listening phone finds it again either way.',
             icon: Icons.router_outlined,
+          ),
+          LookLink(
+            icon: Icons.luggage_outlined,
+            title: 'Away from home',
+            subtitle: 'How two phones find each other on mobile data',
+            onTap: () => context.push('/help?topic=away'),
           ),
         ],
       );

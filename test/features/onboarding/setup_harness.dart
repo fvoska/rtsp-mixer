@@ -19,13 +19,16 @@ import 'package:rtsp_mixer/core/theme/toy_theme.dart';
 import 'package:rtsp_mixer/features/auth/providers/auth_provider.dart';
 import 'package:rtsp_mixer/features/cameras/models/protect_camera.dart';
 import 'package:rtsp_mixer/features/cameras/providers/camera_provider.dart';
+import 'package:rtsp_mixer/features/landing/providers/landing_checks.dart';
 import 'package:rtsp_mixer/features/monitoring/helpers/session_starter.dart';
 import 'package:rtsp_mixer/features/monitoring/models/player_state.dart';
 import 'package:rtsp_mixer/features/monitoring/providers/audio_player_provider.dart';
 import 'package:rtsp_mixer/features/monitoring/providers/session_history_provider.dart';
 import 'package:rtsp_mixer/features/onboarding/services/setup_permissions.dart';
 import 'package:rtsp_mixer/features/peer/providers/peer_host_provider.dart';
+import 'package:rtsp_mixer/features/peer/services/battery_monitor.dart';
 import 'package:rtsp_mixer/features/peer/services/mic_capture.dart';
+import 'package:rtsp_mixer/features/peer/services/peer_address_resolver.dart';
 import 'package:rtsp_mixer/features/transfer/services/settings_link.dart';
 
 /// A console at [goodHost] that takes [goodKey].
@@ -255,6 +258,10 @@ class SetupHarness {
               keepAlive: (names, {title = ''}) async {},
             )),
         audioCaptureSourceProvider.overrideWithValue(_FakeMic()),
+        // Plugins and sockets never answer in a widget test.
+        batterySourceProvider.overrideWithValue(const NoBatterySource()),
+        onMobileDataProvider.overrideWithValue(() async => false),
+        peerAddressResolverProvider.overrideWithValue((_) async => null),
         peerHostOptionsProvider.overrideWithValue(PeerHostOptions(
           bindAddress: InternetAddress.loopbackIPv4,
           httpPort: 0,
