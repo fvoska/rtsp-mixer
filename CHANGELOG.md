@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.5.0](https://github.com/fvoska/rtsp-mixer/compare/v2.4.0...v2.5.0) (2026-12-29)
+
+
+### Features
+
+* **settings:** add colour themes and split settings into cards ([#82](https://github.com/fvoska/rtsp-mixer/issues/82)) ([7d569bd](https://github.com/fvoska/rtsp-mixer/commit/7d569bd2a2c358b60a4d3fceb078d98c72e81134))
+
 ## [2.4.0](https://github.com/fvoska/rtsp-mixer/compare/v2.3.0...v2.4.0) (2026-12-29)
 
 
