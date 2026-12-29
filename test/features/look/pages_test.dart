@@ -254,6 +254,34 @@ void main() {
     }
   }
 
+  for (final MapEntry(key: look, value: theme) in themes.entries) {
+    testWidgets('the update strip reads from the left in $look',
+        (tester) async {
+      final words = find.textContaining('1.18.0');
+      for (final width in const [320.0, 360.0, 412.0, 840.0]) {
+        for (final scale in [1.0, 1.15, 1.3, 2.0]) {
+          await _pump(tester, _pages['update strip']!(),
+              theme: theme, size: Size(width, 800), textScale: scale);
+          final reason = '$width x$scale';
+          final strip = tester.getRect(find.byType(UpdateBanner));
+          final inset = theme == ToyTheme.day ? 28.0 : 16.0;
+          expect(tester.getRect(words).left, strip.left + inset,
+              reason: reason);
+          expect(tester.getRect(words).right,
+              lessThanOrEqualTo(strip.right - inset),
+              reason: reason);
+          // The keys stand beside the words unless large text needs the room.
+          final close = tester.getRect(find.byType(IconButton));
+          expect(strip.right - close.right, inset - 12, reason: reason);
+          if (scale <= 1.15 && width >= 360 || scale == 1) {
+            expect(tester.getRect(words).center.dy, close.center.dy,
+                reason: reason);
+          }
+        }
+      }
+    });
+  }
+
   testWidgets('groups are panels in Playful and lines in Plain',
       (tester) async {
     await _pump(tester, const SettingsScreen(), theme: ToyTheme.night);
