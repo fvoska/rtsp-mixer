@@ -25,6 +25,7 @@ import '../../sessions/widgets/running_session.dart';
 import '../../toy/models/channel_dress.dart';
 import '../../toy/models/channel_palette.dart';
 import '../providers/landing_checks.dart';
+import '../widgets/running_rooms.dart';
 
 /// What the page says at [now], in the time of the phone.
 String landingGreeting(DateTime now) => switch (now.hour) {
@@ -158,7 +159,8 @@ class _LandingScreenState extends ConsumerState<LandingScreen>
   }
 }
 
-/// The session that runs now, as its tab shows it.
+/// The session that runs now, as its tab shows it, with what goes on in every
+/// room.
 class _Running extends ConsumerWidget {
   const _Running({required this.session});
 
@@ -169,16 +171,30 @@ class _Running extends ConsumerWidget {
     final status = ref.watch(audioPlayerProvider.select(resolveSessionStatus));
     final now = DateTime.now();
     final summary = summarizeSession(session, running: true, now: now);
+    final spoken = watchSpokenRooms(ref);
+    final rooms = RunningRooms(alert: !status.isHealthy);
     void open() => context.go('/monitoring');
     return context.isToy
         ? LookInset(
             child: ToyRunningSession(
-                summary: summary, status: status, now: now, onTap: open),
+              summary: summary,
+              status: status,
+              now: now,
+              onTap: open,
+              rooms: rooms,
+              spokenRooms: spoken,
+            ),
           )
         : Padding(
             padding: const EdgeInsets.only(bottom: 20),
             child: PlainRunningSession(
-                summary: summary, status: status, now: now, onTap: open),
+              summary: summary,
+              status: status,
+              now: now,
+              onTap: open,
+              rooms: rooms,
+              spokenRooms: spoken,
+            ),
           );
   }
 }

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/toy_theme.dart';
@@ -47,8 +49,33 @@ class ToyChannelTape extends StatelessWidget {
       );
 }
 
+/// The same tape as a small mark in a line of text.
+class MaskingTape extends StatelessWidget {
+  const MaskingTape({super.key});
+
+  @override
+  Widget build(BuildContext context) => Transform.rotate(
+        angle: -3 * math.pi / 180,
+        child: CustomPaint(
+          painter: const _TapePainter(shade: true),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(8, 4, 8, 5),
+            child: Text(
+              'Muted',
+              maxLines: 1,
+              style: toyText(13,
+                  color: ToyColors.black, height: 1, weight: FontWeight.w900),
+            ),
+          ),
+        ),
+      );
+}
+
 class _TapePainter extends CustomPainter {
-  const _TapePainter();
+  const _TapePainter({this.shade = false});
+
+  /// A thin shadow, for tape on something as pale as itself.
+  final bool shade;
 
   /// The torn outline, in hundredths of the size.
   static const _outline = [
@@ -58,15 +85,19 @@ class _TapePainter extends CustomPainter {
   ];
 
   @override
-  void paint(Canvas canvas, Size size) => canvas.drawPath(
-        Path()
-          ..addPolygon([
-            for (final (x, y) in _outline)
-              Offset(size.width * x / 100, size.height * y / 100),
-          ], true),
-        Paint()..color = ToyColors.tape,
-      );
+  void paint(Canvas canvas, Size size) {
+    final tape = Path()
+      ..addPolygon([
+        for (final (x, y) in _outline)
+          Offset(size.width * x / 100, size.height * y / 100),
+      ], true);
+    if (shade) {
+      canvas.drawPath(tape.shift(const Offset(0, 2)),
+          Paint()..color = const Color(0x661C1310));
+    }
+    canvas.drawPath(tape, Paint()..color = ToyColors.tape);
+  }
 
   @override
-  bool shouldRepaint(_TapePainter old) => false;
+  bool shouldRepaint(_TapePainter old) => shade != old.shade;
 }
