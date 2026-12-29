@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../monitoring/helpers/audio_level_meter.dart';
 import '../../monitoring/models/player_state.dart';
 import '../models/channel_dress.dart';
 import 'some_emojis.dart';
@@ -9,56 +10,52 @@ import 'some_emojis.dart';
 /// Chance behind "Surprise me", replaceable so tests can seed it.
 final dressRandomProvider = Provider<Random>((_) => Random());
 
-/// Whether the preview has to make up the room: a dropped or silent one would
-/// be grey and hide the plastic. The screen says so while this is true.
-bool needsSample(CameraAudioState? camera) =>
-    camera == null || !camera.isLive || camera.isSuspiciouslySilent;
+/// The first sample the preview shows: some noise, about to get louder.
+const kSampleStart = 342;
 
-/// The room shown on the dress-up screen: the camera itself while it is live,
-/// so the preview reacts to the room, otherwise a sample with some noise.
-///
-/// [volume] and [muted] are the preview's own and never leave the screen.
-CameraAudioState previewRoom(
-  CameraAudioState? camera, {
-  required String id,
-  required String name,
-  double? volume,
-  bool? muted,
-}) {
-  final room = camera != null && !needsSample(camera)
-      ? camera
-      : CameraAudioState(
-          cameraId: id,
-          cameraName: name,
-          volume: camera?.volume ?? 70,
-          isMuted: camera?.isMuted ?? false,
-          connectionStatus: CameraConnectionStatus.playing,
-          audioLevel: _sampleLevel,
-          levelSource: LevelSource.pcm,
-          levelHistory: sampleHistory,
-        );
-  return room.copyWith(volume: volume, isMuted: muted);
+/// How loud the made-up room is at its sample [n], one every
+/// [kLevelPollInterval]. For ten seconds it stirs, gets loud and calms down,
+/// then it is quiet for four, and the next time it is not quite the same.
+double sampleLevel(int n) {
+  const loudness = [0.9, 0.5, 0.75], length = 56, stirring = 40;
+  final at = n % length;
+  final swell = at < stirring
+      ? sin(pi * at / stirring) * loudness[n ~/ length % loudness.length]
+      : 0.0;
+  final cry = 0.8 + 0.2 * sin(n * pi / 3);
+  final grain = (n * 73 + 41) % 101 / 101;
+  return (0.06 + grain * 0.08 + swell * cry).clamp(0.0, 1.0);
 }
 
-/// "Some noise" at the default trigger.
-const _sampleLevel = 0.55;
-
-/// A minute that was calm, stirred early on and is getting livelier now.
-final List<double> sampleHistory = List.unmodifiable(() {
-  const length = 240;
-  var seed = 7;
-  return [
-    for (var i = 0; i < length; i++)
-      () {
-        seed = (seed * 73 + 41) % 101;
-        final grain = seed / 101;
-        final at = i * 48 / length;
-        final now = max(0.0, 1 - (at - 41).abs() / 12) * _sampleLevel;
-        final earlier = max(0.0, 1 - (at - 12).abs() / 3) * 0.4;
-        return min(1.0, 0.06 + grain * 0.09 + now * (0.75 + grain * 0.35) + earlier);
-      }(),
-  ];
-}());
+/// The room on the dress-up screen. Never the real one: that is quiet more
+/// often than not, or lost and grey, and neither shows what can be picked.
+///
+/// [volume], [muted] and [plugged] are the preview's own and never leave the
+/// screen. Pulled out, it is drawn as a lost room.
+CameraAudioState previewRoom({
+  required String id,
+  required String name,
+  required int sample,
+  double volume = 70,
+  bool muted = false,
+  bool plugged = true,
+}) =>
+    CameraAudioState(
+      cameraId: id,
+      cameraName: name,
+      volume: volume,
+      isMuted: muted,
+      connectionStatus: plugged
+          ? CameraConnectionStatus.playing
+          : CameraConnectionStatus.error,
+      audioLevel: sampleLevel(sample),
+      levelSource: LevelSource.pcm,
+      levelHistory: [
+        for (var n = sample - kLevelHistoryCapacity + 1; n <= sample; n++)
+          sampleLevel(n),
+      ],
+      levelSamples: sample + 1,
+    );
 
 /// How many of the five parts differ.
 int dressDifference(ChannelDress a, ChannelDress b) => [
