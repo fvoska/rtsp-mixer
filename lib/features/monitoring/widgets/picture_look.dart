@@ -37,11 +37,8 @@ abstract class PictureLook {
     required bool batterySaver,
   });
 
-  /// The other rooms. [upwards] starts at the bottom left.
-  Widget tags(
-      {required List<TaggedRoom> rooms,
-      required bool shown,
-      bool upwards = false});
+  /// The other rooms, always in sight. [upwards] starts at the bottom left.
+  Widget tags({required List<TaggedRoom> rooms, bool upwards = false});
 
   /// Screen of a picture that is missing.
   Color get darkScreen;

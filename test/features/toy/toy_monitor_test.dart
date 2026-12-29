@@ -739,6 +739,82 @@ void main() {
     });
   });
 
+  group('going from one full-screen picture to another', () {
+    Finder tag(String id) => find.byKey(ValueKey('tag-$id'));
+
+    Future<_Audio> open(WidgetTester tester, Iterable<String> shown,
+        {String room = 'Nursery'}) async {
+      final audio = await _pump(tester, _rooms(3), size: const Size(844, 390));
+      await _show(tester, shown);
+      await tester.tap(find.bySemanticsLabel('$room, full screen'));
+      await _settle(tester);
+      audio.calls.clear();
+      return audio;
+    }
+
+    Future<void> goTo(WidgetTester tester, String id) async {
+      await tester.tap(tag(id));
+      await _settle(tester);
+    }
+
+    testWidgets('lends a picture for as long as it is looked at',
+        (tester) async {
+      final audio = await open(tester, ['c0']);
+      await goTo(tester, 'c1');
+      expect(audio.calls, ['video c1 on']);
+      audio.calls.clear();
+      await goTo(tester, 'c2');
+      expect(audio.calls, ['video c1 off', 'video c2 on']);
+      audio.calls.clear();
+      await goTo(tester, 'c0');
+      expect(audio.calls, ['video c2 off'], reason: 'the first was on anyway');
+      audio.calls.clear();
+      await goTo(tester, 'c1');
+      audio.calls.clear();
+      // At once, so that the monitor does not move under the next touch.
+      await tester.tap(find.byTooltip('Back to all rooms'));
+      await tester.pump();
+      expect(audio.calls, ['video c1 off']);
+      await _settle(tester);
+      expect(find.byType(ToyPictureScreen), findsNothing);
+      expect(_pictures(tester), {'c0'});
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('leaves pictures alone that were on already', (tester) async {
+      final audio = await open(tester, ['c0', 'c1']);
+      await goTo(tester, 'c1');
+      await tester.binding.handlePopRoute();
+      await _settle(tester);
+      expect(audio.calls, isEmpty);
+      expect(_pictures(tester), {'c0', 'c1'});
+    });
+
+    testWidgets('a lent picture rests in the background too', (tester) async {
+      final audio = await open(tester, ['c0']);
+      await goTo(tester, 'c1');
+      audio.calls.clear();
+      _background(tester);
+      expect(audio.calls, ['video c0 off', 'video c1 off']);
+      audio.calls.clear();
+      _foreground(tester);
+      expect(audio.calls, ['video c0 on', 'video c1 on']);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('a room that leaves meanwhile takes its picture along',
+        (tester) async {
+      final audio = await open(tester, ['c0']);
+      await goTo(tester, 'c1');
+      audio.calls.clear();
+      await audio.removeCamera('c1');
+      await _settle(tester);
+      expect(find.byType(ToyPictureScreen), findsNothing);
+      expect(audio.calls, ['remove c1']);
+      expect(_pictures(tester), {'c0'});
+    });
+  });
+
   group('background (D-06)', () {
     testWidgets('only the pictures that are on go off, and come back',
         (tester) async {

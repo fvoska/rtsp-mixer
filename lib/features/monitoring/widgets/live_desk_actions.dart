@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -18,9 +19,13 @@ import 'room_order_sheet.dart';
 mixin LiveDeskActions<W extends ConsumerStatefulWidget> on ConsumerState<W> {
   LiveDeskProps get props;
 
-  /// One camera's picture over the whole screen, in this look.
+  /// One camera's picture over the whole screen, in this look. [onGoTo] is
+  /// told when it goes to the picture of another room.
   Route<void> pictureRoute(
-      String cameraId, Widget? Function(String cameraId) picture);
+    String cameraId, {
+    required Widget? Function(String cameraId) picture,
+    required ValueChanged<String> onGoTo,
+  });
 
   /// Only in a look that has something to dress up.
   void dressUp(String id) {}
@@ -73,16 +78,32 @@ mixin LiveDeskActions<W extends ConsumerStatefulWidget> on ConsumerState<W> {
           if (!c.isPeer) c.cameraId,
       });
 
-  void openPage(Route<void> route) =>
+  /// Completes as soon as the page begins to close.
+  Future<void> openPage(Route<void> route) =>
       Navigator.of(context, rootNavigator: true).push(route);
 
-  void openPicture(String id) {
+  Future<void> openPicture(String id) async {
     if (_camera(id) == null) return;
-    // Through the widget, so the page follows a later change of the props.
-    openPage(pictureRoute(
+    // A room gone to from the full screen may have no picture on the monitor.
+    // It gets one for as long as it is looked at: having looked around costs
+    // no more traffic afterwards, and the monitor is as it was left.
+    String? lent;
+    void lookAt(String? room) {
+      if (!mounted || lent != null && lent == room) return;
+      final before = pictures, next = {...before}..remove(lent);
+      lent = null;
+      final camera = room == null ? null : _camera(room);
+      if (camera != null && !camera.isPeer && next.add(room!)) lent = room;
+      if (!setEquals(before, next)) props.onPictures(next);
+    }
+
+    await openPage(pictureRoute(
       id,
-      (cameraId) => mounted ? props.picture(cameraId) : null,
+      // Through the widget, so the page follows a later change of the props.
+      picture: (cameraId) => mounted ? props.picture(cameraId) : null,
+      onGoTo: lookAt,
     ));
+    lookAt(null);
   }
 
   Future<void> _remove(String id) async {
