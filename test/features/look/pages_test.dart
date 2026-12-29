@@ -21,6 +21,7 @@ import 'package:rtsp_mixer/features/cameras/models/protect_camera.dart';
 import 'package:rtsp_mixer/features/cameras/providers/camera_provider.dart';
 import 'package:rtsp_mixer/features/cameras/providers/camera_state.dart';
 import 'package:rtsp_mixer/features/cameras/widgets/add_camera_sheet.dart';
+import 'package:rtsp_mixer/features/cameras/widgets/hidden_cameras_sheet.dart';
 import 'package:rtsp_mixer/features/help/screens/help_screen.dart';
 import 'package:rtsp_mixer/features/monitoring/models/health_event.dart';
 import 'package:rtsp_mixer/features/monitoring/models/session.dart';
@@ -65,7 +66,11 @@ final _workshop = ProtectCamera.manual(
 class _Cameras extends CameraNotifier {
   @override
   Future<CameraState> build() async =>
-      CameraState(cameras: [_workshop], selectedIds: const {});
+      CameraState(cameras: [
+        const ProtectCamera(id: 'u', name: 'Door', state: 'CONNECTED'),
+        const ProtectCamera(id: 'v', name: _long, state: 'CONNECTED'),
+        _workshop,
+      ], selectedIds: const {});
 }
 
 class _Settings extends SettingsNotifier {
@@ -148,6 +153,7 @@ Session _session({bool ended = true, bool logged = true}) => Session(
     );
 
 final _pages = <String, Widget Function()>{
+  'cameras to show': () => const Scaffold(body: HiddenCamerasSheet()),
   'settings': () => const SettingsScreen(),
   'session': () => HealthSummaryScreen(session: _session()),
   'running session': () =>

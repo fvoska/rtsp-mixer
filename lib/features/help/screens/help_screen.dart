@@ -50,6 +50,10 @@ class HelpScreen extends StatelessWidget {
                 'Advanced > enable RTSP for at least one quality '
                 '(High/Medium/Low). The app picks up the stream '
                 'automatically once enabled.'),
+            _Note('Your console has cameras you never listen to? Tap '
+                '"Hide cameras you don\'t use" below the rooms, or '
+                'Settings > Connection > Cameras to show. Nothing '
+                'changes in Protect.'),
             _Note('The API key only works on your local network — '
                 'this app connects directly to the console, not '
                 'through UniFi\'s cloud.'),

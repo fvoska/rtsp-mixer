@@ -9,6 +9,7 @@ import '../../toy/providers/channel_dress_provider.dart';
 import '../../toy/widgets/plastic_swatch.dart';
 import '../helpers/camera_subtitle.dart';
 import '../models/protect_camera.dart';
+import '../providers/hidden_cameras_provider.dart';
 import 'camera_source_badge.dart';
 import 'picker_header.dart';
 
@@ -73,8 +74,13 @@ class AddCameraSheet extends ConsumerWidget {
           if (cameras.isEmpty)
             Padding(
               padding: EdgeInsets.fromLTRB(edge, 0, edge, 20),
-              child: Text('All cameras are already in this session.',
-                  style: soft),
+              child: Text(
+                ref.watch(hiddenCameraCountProvider) == 0
+                    ? 'All cameras are already in this session.'
+                    : 'Every other camera is hidden or already in this '
+                        'session.',
+                style: soft,
+              ),
             )
           else ...[
             if (isThird)

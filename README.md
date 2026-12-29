@@ -149,6 +149,7 @@ See sound without turning the volume up.
 
 - **Sort the camera list your way** — drag it into your own order, or sort A to Z, by recently used, or by most used in the last 7 days (3 to 90).
 - **Volume and mute persisted** across restarts.
+- **Hide cameras you never listen to** — the driveway and the garage stay in UniFi Protect, but not in your list of rooms. One sheet, a switch per camera.
 - **Cached cameras** for instant startup, refreshed in the background.
 - Credentials stored in **platform secure storage** (with an in-memory fallback).
 - **Light, dark and OLED black** in both looks.

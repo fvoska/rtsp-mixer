@@ -191,6 +191,10 @@ The preview on the dress-up screen never shows the real room, only its volume an
 
 The live monitor always shows rooms in the user's own order (`AppSettings.cameraOrder`), whatever the picker sorts by: sorted by use, faders would change places from night to night. Only the view is ordered (`MonitoringScreen._roomsOf`); the notifier's list keeps the order rooms were started in, so look a room up by id, never by its place on screen. `LiveDesk` moves channels; a channel puts the `lift` it is given behind its keys and fader, so that holding one of those never lifts it.
 
+### Hidden cameras
+
+`AppSettings.hiddenCameras` holds cameras of the console that are left out wherever rooms are chosen. Offer rooms from `orderedCamerasProvider`, which leaves them out; `CameraState.cameras` and `everyCameraProvider` keep all of them, for names, colours (a default colour goes by the place among all cameras) and the order. A hidden camera is never selected: `CameraNotifier` takes it out of the choice and out of `groupRooms`, so nothing plays that no list shows. For the same reason a room of the running session (`roomsInUseProvider`) cannot be hidden, as the choice is what a restart resumes with. Cameras added on the phone are removed, never hidden.
+
 ### Landing page and what the app opens with
 
 `lib/features/landing/`. It is called landing page in the settings and in code, "Home" in the tab bar, and its title is "Roomtone". `AppSettings.startPage` (home cameras unless changed) says where a start leads; `SetupGate._opening` decides it once, and what was running when the app closed, listening or sharing, comes first. Opening never starts anything. `RoomGroup.cameras` and `.phones` each remember the rooms they last listened to (`CameraNotifier.rememberRooms`, called by `SessionStarter`); `chooseGroup` switches between them and must never be called while a session runs. A choice with one camera in it counts as cameras, so somebody who mixes both keeps the mix. The page only warns when something is wrong; keep it that way.

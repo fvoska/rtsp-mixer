@@ -6,12 +6,22 @@ import '../helpers/camera_ordering.dart';
 import '../models/protect_camera.dart';
 import 'camera_provider.dart';
 
-/// Every known camera, in the order the user chose for the selection screen.
+/// The cameras to choose from, in the order the user chose for the selection
+/// screen. Hidden ones are left out.
 ///
 /// Only for choosing cameras. The running session keeps the order its cameras
 /// were started in: a usage-based order would move the volume sliders around
 /// from one night to the next.
 final orderedCamerasProvider = Provider<List<ProtectCamera>>((ref) {
+  final hidden = ref.watch(settingsProvider.select((s) => s.hiddenCameras));
+  return [
+    for (final c in ref.watch(everyCameraProvider))
+      if (!isHiddenCamera(c, hidden)) c,
+  ];
+});
+
+/// Every known camera in the same order, hidden ones included.
+final everyCameraProvider = Provider<List<ProtectCamera>>((ref) {
   final cameras = ref.watch(cameraNotifierProvider).value?.cameras ??
       const <ProtectCamera>[];
   final (sort, days, custom) = ref.watch(settingsProvider
