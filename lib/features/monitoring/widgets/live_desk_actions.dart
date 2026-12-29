@@ -137,12 +137,7 @@ mixin LiveDeskActions<W extends ConsumerStatefulWidget> on ConsumerState<W> {
       onDressUp: () => dressUp(id),
       onQuality: camera.availableQualities.length < 2
           ? null
-          : () => showRoomQuality(
-                context,
-                cameraId: id,
-                onPick: (q) =>
-                    _onRoom(id, (player, i) => player.switchQuality(i, q)),
-              ),
+          : () => showRoomQuality(context, cameraId: id),
       onDetails: () => showRoomDetails(
         context,
         cameraId: id,

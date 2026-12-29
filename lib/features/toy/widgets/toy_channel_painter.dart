@@ -184,12 +184,7 @@ class ToyChannelPainter extends CustomPainter {
     canvas.scale(geometry.plugScale);
   }
 
-  /// From the socket to the edge the cable goes over.
-  double get _edge =>
-      (geometry.standing
-          ? geometry.plug.dy - geometry.body.top
-          : geometry.plug.dx - geometry.body.left) /
-      geometry.plugScale;
+  double get _edge => geometry.plugEdge;
 
   /// Which way the cable bends, and how far: to where the edge is straight. On
   /// a lying channel it hangs down.

@@ -67,6 +67,25 @@ void main() {
       });
     });
 
+    test('mobile data counts only while there is nothing better', () {
+      fakeAsync((async) {
+        listener.start();
+        void now(List<ConnectivityResult> results, {required bool mobile}) {
+          controller.add(results);
+          async.flushMicrotasks();
+          expect(listener.onMobileData, mobile, reason: '$results');
+        }
+
+        expect(listener.onMobileData, isFalse);
+        now([ConnectivityResult.mobile, ConnectivityResult.vpn], mobile: true);
+        now([ConnectivityResult.mobile, ConnectivityResult.wifi],
+            mobile: false);
+        now([ConnectivityResult.mobile], mobile: true);
+        now([ConnectivityResult.ethernet], mobile: false);
+        now([ConnectivityResult.none], mobile: false);
+      });
+    });
+
     test('[none] -> [mobile] does NOT trigger onReconnected (mobile != LAN)',
         () {
       fakeAsync((async) {

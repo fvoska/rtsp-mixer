@@ -7,6 +7,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/settings_provider.dart';
 import '../../../core/theme/toy_theme.dart';
+import '../../monitoring/helpers/audio_level_meter.dart'
+    show kLevelPollInterval;
 import '../../monitoring/models/player_state.dart';
 import '../../monitoring/providers/audio_player_provider.dart';
 import '../../../core/logging/app_logger.dart';
@@ -14,6 +16,7 @@ import '../helpers/dress_preview.dart';
 import '../helpers/sticker_picture.dart';
 import '../models/channel_contract.dart';
 import '../models/channel_dress.dart';
+import '../models/channel_geometry.dart';
 import '../models/channel_palette.dart';
 import '../providers/channel_dress_provider.dart';
 import '../widgets/dress_icons.dart';
@@ -30,6 +33,9 @@ import '../widgets/toy_key.dart';
 const _mufflerShown = Duration(seconds: 3);
 
 const _keyHeight = 56.0;
+
+/// The least a finger needs.
+const _thumb = 48.0;
 
 CameraAudioState? _roomOf(AsyncValue<MonitoringState> state, String id) {
   for (final camera in state.value?.cameras ?? const <CameraAudioState>[]) {
@@ -69,6 +75,9 @@ class _DressUpScreenState extends ConsumerState<DressUpScreen> {
   double? _volume;
   bool? _muted;
 
+  /// The preview's own plug. Pulling it does nothing to the room.
+  bool _plugged = true;
+
   /// Running while the preview is muted just to show the muffler.
   Timer? _mufflerTimer;
   ChannelDress? _lastSurprise;
@@ -85,8 +94,11 @@ class _DressUpScreenState extends ConsumerState<DressUpScreen> {
   void _wear(ChannelDress dress) =>
       ref.read(channelDressProvider.notifier).setDress(widget.cameraId, dress);
 
-  void _pick(ChannelDress Function(ChannelDress) change) =>
-      _wear(change(_worn(ref.readDresses())));
+  /// Plugs the preview in as well: without its colour nothing can be judged.
+  void _pick(ChannelDress Function(ChannelDress) change) {
+    _wear(change(_worn(ref.readDresses())));
+    if (!_plugged) setState(() => _plugged = true);
+  }
 
   /// Muted plastic is dimmed and the speaker stuffed: wake the preview so the
   /// part that was just picked can be seen.
@@ -251,21 +263,24 @@ class _DressUpScreenState extends ConsumerState<DressUpScreen> {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.only(top: 20),
-                    child: SizedBox(
-                      width: previewWidth,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Flexible(
-                            child: _PreviewFrame(
-                              child: _preview(ChannelForm.strip),
+                  SizedBox(
+                    width: previewWidth,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(
+                          child: _PreviewFrame(
+                            above: 20,
+                            builder: (channel, at, thumb) => _preview(
+                              ChannelForm.strip,
+                              channel,
+                              at: at,
+                              thumb: thumb,
                             ),
                           ),
-                          _SampleLine(widget.cameraId),
-                        ],
-                      ),
+                        ),
+                        _SampleLine(plugged: _plugged),
+                      ],
                     ),
                   ),
                   SizedBox(width: gap),
@@ -331,14 +346,14 @@ class _DressUpScreenState extends ConsumerState<DressUpScreen> {
     );
     return Center(
       child: SizedBox(
-        width: previewWidth + gap + optionsWidth,
+        width: side + previewWidth + gap + optionsWidth + side,
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
               padding: const EdgeInsets.only(top: top, bottom: bottom),
               child: SizedBox(
-                width: previewWidth,
+                width: side + previewWidth,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -348,19 +363,34 @@ class _DressUpScreenState extends ConsumerState<DressUpScreen> {
                         fit: BoxFit.scaleDown,
                         alignment: Alignment.topCenter,
                         child: SizedBox(
-                          width: previewWidth,
+                          // The cable comes out on the left.
+                          width: side + previewWidth,
                           height: kRowChannelHeight,
-                          child: _preview(ChannelForm.row),
+                          child: _preview(
+                            ChannelForm.row,
+                            Size(previewWidth, kRowChannelHeight),
+                            at: const Offset(side, 0),
+                          ),
                         ),
                       ),
                     ),
-                    _SampleLine(widget.cameraId),
-                    if (roomForNote) ...[
-                      const SizedBox(height: between),
-                      const _Note(),
-                    ],
-                    const Spacer(),
-                    _keys(),
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.only(left: side),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _SampleLine(plugged: _plugged),
+                            if (roomForNote) ...[
+                              const SizedBox(height: between),
+                              const _Note(),
+                            ],
+                            const Spacer(),
+                            _keys(),
+                          ],
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -374,6 +404,7 @@ class _DressUpScreenState extends ConsumerState<DressUpScreen> {
                 top: 4,
               ),
             ),
+            const SizedBox(width: side),
           ],
         ),
       ),
@@ -412,48 +443,86 @@ class _DressUpScreenState extends ConsumerState<DressUpScreen> {
     );
   }
 
-  Widget _preview(ChannelForm form) => Semantics(
-        container: true,
-        explicitChildNodes: true,
-        label: 'Preview',
-        // The channel keeps moving; the options beside it do not.
-        child: RepaintBoundary(
-          child: Consumer(
-            builder: (context, ref, _) {
-              final room = ref.watch(audioPlayerProvider
-                  .select((s) => _roomOf(s, widget.cameraId)));
-              final saver =
-                  ref.watch(settingsProvider.select((s) => s.batterySaverMode));
-              final trigger =
-                  ref.watch(settingsProvider.select((s) => s.levelThreshold));
-              final shown = previewRoom(
-                room,
-                id: widget.cameraId,
-                name: _name.isEmpty ? 'Preview' : _name,
-                volume: _volume,
-                muted: _mufflerTimer != null ? true : _muted,
-              );
-              return ToyChannel(
-                camera: shown,
-                form: form,
-                dress: _worn(ref.watchDresses()),
-                levelThreshold: trigger,
-                batterySaver: saver,
-                showMenu: false,
-                actions: RoomActions(
-                  onVolume: _setVolume,
-                  onToggleMute: () => _setMuted(!shown.isMuted),
-                  onToggleVideo: null,
-                  onDressUp: () {},
-                  onQuality: null,
-                  onDetails: () {},
-                  onRemove: () {},
-                ),
-              );
-            },
-          ),
+  /// A channel of the size [channel] placed [at] a spot of the room this is
+  /// given, which has to have some left where the cable comes out.
+  Widget _preview(
+    ChannelForm form,
+    Size channel, {
+    required Offset at,
+    double thumb = _thumb,
+  }) {
+    final name = _name.isEmpty ? 'Preview' : _name;
+    final reach =
+        ChannelGeometry.of(form, channel, menuKey: false).plugReach.shift(at);
+    return Semantics(
+      container: true,
+      explicitChildNodes: true,
+      label: 'Preview',
+      // The channel keeps moving; the options beside it do not.
+      child: RepaintBoundary(
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Positioned.fromRect(
+              rect: at & channel,
+              child: Consumer(
+                builder: (context, ref, _) {
+                  final (volume, muted) =
+                      ref.watch(audioPlayerProvider.select((s) {
+                    final room = _roomOf(s, widget.cameraId);
+                    return (room?.volume ?? 70.0, room?.isMuted ?? false);
+                  }));
+                  final (saver, trigger) = ref.watch(settingsProvider
+                      .select((s) => (s.batterySaverMode, s.levelThreshold)));
+                  final dress = _worn(ref.watchDresses());
+                  return _SampleClock(
+                    running: _plugged && !saver,
+                    builder: (context, sample) {
+                      final shown = previewRoom(
+                        id: widget.cameraId,
+                        name: name,
+                        sample: sample,
+                        volume: _volume ?? volume,
+                        muted: _mufflerTimer != null || (_muted ?? muted),
+                        plugged: _plugged,
+                      );
+                      return ToyChannel(
+                        camera: shown,
+                        form: form,
+                        dress: dress,
+                        levelThreshold: trigger,
+                        batterySaver: saver,
+                        showMenu: false,
+                        actions: RoomActions(
+                          onVolume: _setVolume,
+                          onToggleMute: () => _setMuted(!shown.isMuted),
+                          onToggleVideo: null,
+                          onDressUp: () {},
+                          onQuality: null,
+                          onDetails: () {},
+                          onRemove: () {},
+                        ),
+                      );
+                    },
+                  );
+                },
+              ),
+            ),
+            Positioned.fromRect(
+              key: const ValueKey('preview plug'),
+              // Over the speaker where it has to grow: that is no key.
+              rect: Rect.fromLTWH(reach.left, reach.top,
+                  math.max(thumb, reach.width), math.max(thumb, reach.height)),
+              child: _PlugButton(
+                label: _plugged ? 'Unplug $name' : 'Plug in $name',
+                onTap: () => setState(() => _plugged = !_plugged),
+              ),
+            ),
+          ],
         ),
-      );
+      ),
+    );
+  }
 
   Widget _options({
     required double pitch,
@@ -650,32 +719,42 @@ class _DressUpScreenState extends ConsumerState<DressUpScreen> {
 /// Gives a standing channel at least the size at which it shows every part
 /// that can be picked, and scales the whole down where that does not fit.
 class _PreviewFrame extends StatelessWidget {
-  const _PreviewFrame({required this.child});
+  const _PreviewFrame({required this.above, required this.builder});
 
   static const _least = Size(148, 440);
   static const _tallest = 556.0;
 
-  final Widget child;
+  /// Room left over the channel, for its cable.
+  final double above;
+
+  /// Gets the size of the channel, where it goes and what a finger needs, all
+  /// before the whole is scaled down.
+  final Widget Function(Size channel, Offset at, double thumb) builder;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
         builder: (context, box) {
           final width = box.maxWidth;
-          final height = math.min(box.maxHeight, _tallest);
+          final height = math.min(box.maxHeight - above, _tallest);
           final scale = math.min(
             1.0,
             math.min(width / _least.width, height / _least.height),
           );
           if (scale <= 0) return const SizedBox.shrink();
+          final channel = Size(
+            math.min(width / scale, 200),
+            math.min(height / scale, _tallest),
+          );
           return SizedBox(
             width: width,
-            height: height,
+            height: above + channel.height * scale,
             child: FittedBox(
               alignment: Alignment.topCenter,
               child: SizedBox(
-                width: math.min(width / scale, 200),
-                height: math.min(height / scale, _tallest),
-                child: child,
+                width: channel.width,
+                height: above / scale + channel.height,
+                child: builder(
+                    channel, Offset(0, above / scale), _thumb / scale),
               ),
             ),
           );
@@ -683,14 +762,128 @@ class _PreviewFrame extends StatelessWidget {
       );
 }
 
-/// Admits that the preview is not the room while it shows the sample. Keeps its
-/// height either way, so the preview stays put when a room drops.
-class _SampleLine extends ConsumerWidget {
-  const _SampleLine(this.cameraId);
+/// Counts the samples of the made-up sound, as often as a real room is
+/// measured. Stands still while it is not [running], with reduced motion and
+/// while nobody can see it: the screen may be left open for the night.
+class _SampleClock extends StatefulWidget {
+  const _SampleClock({required this.running, required this.builder});
+
+  final bool running;
+  final Widget Function(BuildContext context, int sample) builder;
+
+  @override
+  State<_SampleClock> createState() => _SampleClockState();
+}
+
+class _SampleClockState extends State<_SampleClock>
+    with WidgetsBindingObserver {
+  int _sample = kSampleStart;
+  bool _visible = true;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _follow();
+  }
+
+  @override
+  void didUpdateWidget(_SampleClock old) {
+    super.didUpdateWidget(old);
+    _follow();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _visible = state != AppLifecycleState.hidden &&
+        state != AppLifecycleState.paused;
+    if (mounted) _follow();
+  }
+
+  void _follow() {
+    final run = widget.running &&
+        _visible &&
+        !MediaQuery.disableAnimationsOf(context) &&
+        TickerMode.valuesOf(context).enabled;
+    if (run == (_timer != null)) return;
+    _timer?.cancel();
+    _timer = run
+        ? Timer.periodic(kLevelPollInterval, (_) => setState(() => _sample++))
+        : null;
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(context, _sample);
+}
+
+/// Lies unseen over the plug and its cable.
+class _PlugButton extends StatefulWidget {
+  const _PlugButton({required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  State<_PlugButton> createState() => _PlugButtonState();
+}
+
+class _PlugButtonState extends State<_PlugButton> {
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        container: true,
+        button: true,
+        label: widget.label,
+        child: FocusableActionDetector(
+          mouseCursor: SystemMouseCursors.click,
+          onShowFocusHighlight: (on) => setState(() => _focused = on),
+          actions: {
+            ActivateIntent: CallbackAction<ActivateIntent>(
+              onInvoke: (_) {
+                widget.onTap();
+                return null;
+              },
+            ),
+          },
+          child: GestureDetector(
+            key: const ValueKey('plug face'),
+            behavior: HitTestBehavior.opaque,
+            onTap: widget.onTap,
+            child: _focused
+                ? DecoratedBox(
+                    decoration: BoxDecoration(
+                      border: Border.all(color: context.toy.ink, width: 3),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                  )
+                : null,
+          ),
+        ),
+      );
+}
+
+/// Admits that the preview is not the room: neither the sound it shows nor the
+/// plug that was pulled.
+class _SampleLine extends StatelessWidget {
+  const _SampleLine({required this.plugged});
 
   static const _size = 13.0, _height = 1.3, _gap = 4.0;
 
-  final String cameraId;
+  final bool plugged;
 
   /// Grows as far as the words inside the channel do.
   static TextScaler _scaler(BuildContext context) =>
@@ -700,31 +893,25 @@ class _SampleLine extends ConsumerWidget {
       _gap + (_scaler(context).scale(_size) * _height).ceilToDouble();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final sample = ref.watch(
-        audioPlayerProvider.select((s) => needsSample(_roomOf(s, cameraId))));
-    return Container(
-      height: heightIn(context),
-      padding: const EdgeInsets.only(top: _gap),
-      alignment: Alignment.topCenter,
-      child: sample
-          ? FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                'Sample sound',
-                maxLines: 1,
-                textScaler: _scaler(context),
-                style: TextStyle(
-                  fontSize: _size,
-                  height: _height,
-                  fontWeight: FontWeight.w700,
-                  color: context.toy.soft,
-                ),
-              ),
-            )
-          : null,
-    );
-  }
+  Widget build(BuildContext context) => Container(
+        height: heightIn(context),
+        padding: const EdgeInsets.only(top: _gap),
+        alignment: Alignment.topCenter,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            plugged ? 'Sample sound' : 'Just a preview',
+            maxLines: 1,
+            textScaler: _scaler(context),
+            style: TextStyle(
+              fontSize: _size,
+              height: _height,
+              fontWeight: FontWeight.w700,
+              color: context.toy.soft,
+            ),
+          ),
+        ),
+      );
 }
 
 class _Note extends StatelessWidget {

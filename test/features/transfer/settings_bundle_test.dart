@@ -10,7 +10,10 @@ import 'package:rtsp_mixer/features/transfer/models/settings_bundle.dart';
 
 SettingsBundle _bundle({int cameras = 1, bool access = true}) => SettingsBundle(
       settings: const AppSettings(
-          look: AppLook.plain, levelThreshold: 0.4, cameraOrder: ['b', 'a']),
+          look: AppLook.plain,
+          levelThreshold: 0.4,
+          cameraOrder: ['b', 'a'],
+          qualities: {'a': 'high'}),
       dresses: const {
         'a': ChannelDress(plastic: ToyPlastic.pink, emoji: '🦊'),
       },

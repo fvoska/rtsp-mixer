@@ -77,7 +77,8 @@ Anti-goals
 - "•••" opens inside the channel: Dress up, Reorder, Quality, Details, Remove.
 - A channel held by its plastic (not by a key or the fader) comes off the desk
   and can be put down elsewhere; "Reorder" does the same in a list.
-- Quality is never changed automatically: it reopens the stream.
+- Quality is about the picture alone and never touches the sound. Each room is
+  on Auto unless somebody chose one, which is remembered.
 - Enlarging a picture turns the phone sideways; where that is not possible the
   same screen works upright.
 - Paired phones have no camera, so they never offer video.

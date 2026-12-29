@@ -2,16 +2,20 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rtsp_mixer/core/providers/settings_provider.dart';
 import 'package:rtsp_mixer/core/storage/storage_service.dart';
 import 'package:rtsp_mixer/core/theme/toy_theme.dart';
 import 'package:rtsp_mixer/features/auth/providers/auth_provider.dart';
+import 'package:rtsp_mixer/features/monitoring/helpers/audio_level_meter.dart';
 import 'package:rtsp_mixer/features/monitoring/models/player_state.dart';
 import 'package:rtsp_mixer/features/monitoring/providers/audio_player_provider.dart';
 import 'package:rtsp_mixer/features/toy/helpers/dress_preview.dart';
 import 'package:rtsp_mixer/features/toy/models/channel_contract.dart';
 import 'package:rtsp_mixer/features/toy/models/channel_dress.dart';
+import 'package:rtsp_mixer/features/toy/models/channel_geometry.dart';
 import 'package:rtsp_mixer/features/toy/models/channel_mood.dart';
 import 'package:rtsp_mixer/features/toy/providers/channel_dress_provider.dart';
 import 'package:rtsp_mixer/features/toy/screens/dress_up_screen.dart';
@@ -59,10 +63,6 @@ class _Audio extends AudioPlayerNotifier {
 
   @override
   Future<void> removeCamera(String cameraId) async => calls.add('remove');
-
-  @override
-  Future<void> switchQuality(int cameraIndex, String quality) async =>
-      calls.add('quality');
 
   @override
   Future<void> setVideoEnabledForCamera(String cameraId, bool enabled) async =>
@@ -351,64 +351,105 @@ void main() {
   });
 
   group('preview', () {
-    testWidgets('follows the live room', (tester) async {
-      open();
-      await show(tester);
-      expect(preview(tester).camera.audioLevel, 0.1);
-      expect(preview(tester).camera.volume, 80);
-      audio.show([_room('a', 'Nursery', level: 0.9)]);
-      await tester.pump();
-      expect(preview(tester).camera.audioLevel, 0.9);
-    });
-
-    testWidgets('is a room with some noise when there is nothing to hear',
+    testWidgets('plays made-up sound, whatever the room does',
         (tester) async {
       open();
       await show(tester);
       for (final rooms in [
-        [_room('a', 'Nursery', status: CameraConnectionStatus.error)],
-        [_room('a', 'Nursery', status: CameraConnectionStatus.reconnecting)],
+        [_room('a', 'Nursery', level: 0)],
+        [_room('a', 'Nursery', level: 0.9)],
+        for (final status in CameraConnectionStatus.values)
+          [_room('a', 'Nursery', status: status)],
         [_room('a', 'Nursery').copyWith(silenceDuration: 42)],
         <CameraAudioState>[],
       ]) {
         audio.show(rooms);
         await tester.pump();
-        final mood = ChannelMood.of(preview(tester).camera);
-        expect(mood.isGone, isFalse);
-        expect(mood.words, 'Some noise');
-        expect(preview(tester).camera.levelHistory, isNotEmpty);
+        final words = <String>{};
+        for (var i = 0; i < 60; i++) {
+          final before = preview(tester).camera;
+          await tester.pump(kLevelPollInterval);
+          final camera = preview(tester).camera;
+          expect(camera.levelSamples, before.levelSamples + 1);
+          expect(camera.levelHistory, hasLength(kLevelHistoryCapacity));
+          expect(camera.levelHistory.last, camera.audioLevel);
+          expect(ChannelMood.of(camera).isGone, isFalse);
+          words.add(ChannelMood.of(camera).words);
+        }
+        expect(words, {'Quiet', 'Some noise', 'Loud'});
       }
+      expect(audio.calls, isEmpty);
     });
 
-    testWidgets('says "Sample sound" only while it is not the room itself',
-        (tester) async {
+    testWidgets('starts with something to hear', (tester) async {
       open();
       await show(tester);
-      final channel = tester.getRect(find.byType(ToyChannel));
-      final live = _room('a', 'Nursery');
-      Future<void> expectSample(List<CameraAudioState> rooms, bool sample,
-          String reason) async {
-        audio.show(rooms);
+      expect(ChannelMood.of(preview(tester).camera).words, isNot('Quiet'));
+    });
+
+    test('bars of the sample keep their height while they move', () {
+      List<double?> bars(int sample) => levelBars(
+            previewRoom(id: 'a', name: 'A', sample: sample).levelHistory,
+            12,
+            total: sample + 1,
+          );
+      // The first and the last one are only partly in the window.
+      expect(bars(kSampleStart + 20).sublist(1, 10),
+          bars(kSampleStart).sublist(2, 11));
+      expect(bars(kSampleStart), everyElement(isNotNull));
+    });
+
+    testWidgets('rests when it should not move or cannot be seen',
+        (tester) async {
+      Future<void> expectMoving(bool moving, String reason) async {
         await tester.pump();
-        expect(find.text('Sample sound'),
-            sample ? findsOneWidget : findsNothing,
+        final before = preview(tester).camera.levelSamples;
+        await tester.pump(const Duration(seconds: 1));
+        expect(preview(tester).camera.levelSamples,
+            moving ? greaterThan(before) : before,
             reason: reason);
-        expect(tester.getRect(find.byType(ToyChannel)), channel,
-            reason: '$reason: the preview does not move');
       }
 
-      expect(find.text('Sample sound'), findsNothing);
-      for (final status in CameraConnectionStatus.values) {
-        final playing = status == CameraConnectionStatus.playing;
-        await expectSample(
-            [_room('a', 'Nursery', status: status)], !playing, status.name);
-        await expectSample([live], false, 'live after ${status.name}');
+      open();
+      await show(tester);
+      await expectMoving(true, 'to begin with');
+
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      await expectMoving(false, 'reduced motion');
+      tester.platformDispatcher.clearAccessibilityFeaturesTestValue();
+      await expectMoving(true, 'motion again');
+
+      container.read(settingsProvider.notifier).setBatterySaverMode(true);
+      await expectMoving(false, 'battery saver');
+      container.read(settingsProvider.notifier).setBatterySaverMode(false);
+      await expectMoving(true, 'no battery saver');
+
+      for (final state in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
       }
-      await expectSample(
-          [live.copyWith(silenceDuration: 42)], true, 'silent');
-      await expectSample(
-          [_room('a', 'Nursery', muted: true)], false, 'live and muted');
-      await expectSample([], true, 'left the session');
+      final before = preview(tester).camera.levelSamples;
+      await tester.pump(const Duration(seconds: 1));
+      for (final state in [
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      expect(preview(tester).camera.levelSamples, before, reason: 'screen off');
+      await expectMoving(true, 'screen on');
+    });
+
+    testWidgets('starts as loud as the room and muted like it', (tester) async {
+      open(rooms: [_room('a', 'Nursery', volume: 35, muted: true)]);
+      await show(tester);
+      expect(preview(tester).camera.volume, 35);
+      expect(preview(tester).camera.isMuted, isTrue);
     });
 
     testWidgets('puts "Sample sound" right under the preview, readable',
@@ -417,6 +458,8 @@ void main() {
         for (final (size, scale) in const [
           (Size(390, 844), 1.0),
           (Size(320, 480), 2.0),
+          (Size(320, 640), 1.0),
+          (Size(360, 640), 1.3),
           (Size(844, 390), 1.0),
           (Size(568, 320), 1.3),
           (Size(1024, 768), 1.0),
@@ -573,6 +616,128 @@ void main() {
       await pick(tester, 'Pillow when muted');
       await pick(tester, 'Grid speaker');
       expect(preview(tester).camera.isMuted, isFalse);
+    });
+  });
+
+  group('plug', () {
+    bool plugged(WidgetTester tester) => preview(tester).camera.isLive;
+    Finder button(String label) => find.bySemanticsLabel(label);
+
+    /// Taps a spot given in the preview's own coordinates.
+    Future<void> tapAt(WidgetTester tester, Offset spot) async {
+      final box = tester.renderObject<RenderBox>(find.byType(ToyChannel));
+      await tester.tapAt(box.localToGlobal(spot));
+      await tester.pump(const Duration(milliseconds: 600));
+    }
+
+    testWidgets('comes out and goes back in with a tap, only here',
+        (tester) async {
+      final semantics = tester.ensureSemantics();
+      open();
+      await show(tester);
+      final before = container.read(audioPlayerProvider).value;
+      expect(plugged(tester), isTrue);
+      expect(find.text('Sample sound'), findsOneWidget);
+
+      await tester.tap(button('Unplug Nursery'));
+      await tester.pump(const Duration(seconds: 1));
+      expect(ChannelMood.of(preview(tester).camera).state, ChannelState.lost);
+      expect(find.text('Sample sound'), findsNothing);
+      expect(find.text('Just a preview'), findsOneWidget);
+      expect(button('Unplug Nursery'), findsNothing);
+
+      await tester.tap(button('Plug in Nursery'));
+      await tester.pump(const Duration(seconds: 1));
+      expect(plugged(tester), isTrue);
+      expect(find.text('Sample sound'), findsOneWidget);
+
+      expect(tester.takeException(), isNull);
+      expect(audio.calls, isEmpty);
+      expect(container.read(audioPlayerProvider).value, same(before));
+      semantics.dispose();
+    });
+
+    testWidgets('can be taken anywhere on the plug or its cable',
+        (tester) async {
+      for (final size in const [
+        Size(390, 844), Size(320, 480), Size(844, 390), Size(1024, 768), //
+      ]) {
+        open();
+        await show(tester, size: size);
+        final channel = preview(tester);
+        final box = tester.getSize(find.byType(ToyChannel));
+        final g = ChannelGeometry.of(channel.form, box, menuKey: false);
+        final standing = g.standing;
+        for (final spot in [
+          g.plug,
+          // On the bow, which is outside of the channel.
+          standing ? Offset(g.plug.dx + 12, -8) : Offset(-6, g.plug.dy + 10),
+          // Where the loose plug hangs.
+          standing
+              ? Offset(g.plug.dx - 32, 20)
+              : Offset(20, g.plug.dy + 26),
+        ]) {
+          await tapAt(tester, spot);
+          expect(plugged(tester), isFalse, reason: '$size out at $spot');
+          await tapAt(tester, spot);
+          expect(plugged(tester), isTrue, reason: '$size in at $spot');
+        }
+        // The speaker is no plug.
+        await tapAt(tester, g.speaker.center);
+        expect(plugged(tester), isTrue, reason: '$size');
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
+    testWidgets('has room for a thumb on every screen', (tester) async {
+      final semantics = tester.ensureSemantics();
+      for (final size in const [
+        Size(320, 480), Size(320, 640), Size(360, 800), Size(390, 844), //
+        Size(568, 320), Size(844, 390), Size(1024, 768),
+      ]) {
+        open();
+        await show(tester, size: size);
+        final r = tester.getRect(find.byKey(const ValueKey('preview plug')));
+        expect(r.shortestSide, greaterThanOrEqualTo(47.9), reason: '$size $r');
+        expect(r.left >= 0 && r.right <= size.width, isTrue, reason: '$size');
+        await tester.pumpWidget(const SizedBox());
+      }
+      semantics.dispose();
+    });
+
+    testWidgets('goes in by itself when a part is picked', (tester) async {
+      open();
+      await show(tester);
+      Future<void> unplug() async {
+        await tapAt(tester, ChannelGeometry.of(ChannelForm.strip,
+            tester.getSize(find.byType(ToyChannel))).plug);
+        expect(plugged(tester), isFalse);
+      }
+
+      await unplug();
+      await pick(tester, 'Sky plastic');
+      expect(plugged(tester), isTrue);
+      await unplug();
+      await pick(tester, 'Pillow when muted');
+      expect(plugged(tester), isTrue);
+      expect(preview(tester).camera.isMuted, isTrue);
+      await unplug();
+      await press(tester, 'Surprise me');
+      expect(plugged(tester), isTrue);
+    });
+
+    testWidgets('works from the keyboard', (tester) async {
+      open();
+      await show(tester);
+      Focus.of(tester.element(find.byKey(const ValueKey('plug face'))))
+          .requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      expect(plugged(tester), isFalse);
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await tester.pump();
+      expect(plugged(tester), isTrue);
     });
   });
 

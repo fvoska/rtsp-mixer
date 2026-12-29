@@ -58,10 +58,6 @@ class _Audio extends AudioPlayerNotifier {
       calls.add('mute ${rooms[cameraIndex].cameraId}');
 
   @override
-  Future<void> switchQuality(int cameraIndex, String quality) async =>
-      calls.add('quality ${rooms[cameraIndex].cameraId} $quality');
-
-  @override
   Future<void> setVideoEnabledForCamera(String cameraId, bool enabled) async {
     calls.add('video $cameraId ${enabled ? 'on' : 'off'}');
     if (videoFails) throw StateError('no such track');
@@ -1008,46 +1004,86 @@ void main() {
       expect(find.byType(ToyMonitor), findsOneWidget);
     });
 
-    testWidgets('quality warns, marks the one that is on, and switches',
+    /// What is chosen in the open sheet.
+    String chosen(WidgetTester tester) => tester
+        .widget<Text>(find
+            .descendant(
+              of: find.ancestor(
+                of: find.byIcon(Icons.radio_button_checked),
+                matching: find.byType(ListTile),
+              ),
+              matching: find.byType(Text),
+            )
+            .first)
+        .data!;
+    Map<String, String> qualities(WidgetTester tester) =>
+        ProviderScope.containerOf(tester.element(find.byType(ToyMonitor)))
+            .read(settingsProvider)
+            .qualities;
+
+    testWidgets('quality is on Auto until one is chosen, and is remembered',
         (tester) async {
       final audio = await _pump(tester, _rooms(2));
       _actions(tester, 'c1').onQuality!();
       await _settle(tester);
-      expect(find.textContaining('goes quiet for a moment'), findsOneWidget);
-      expect(
-        find.descendant(
-          of: find.widgetWithText(ListTile, 'Low'),
-          matching: find.byIcon(Icons.radio_button_checked),
-        ),
-        findsOneWidget,
-      );
-      await tester.tap(find.text('Low'));
-      await _settle(tester);
-      expect(audio.calls, isEmpty);
-
-      _actions(tester, 'c1').onQuality!();
-      await _settle(tester);
+      expect(find.textContaining('keeps playing'), findsOneWidget);
+      expect(chosen(tester), 'Auto');
+      expect(find.text('Follows the network'), findsOneWidget);
       // It moved up while the sheet was open.
       audio.put([_room('c1'), _room('c2')]);
       await _settle(tester);
       await tester.tap(find.text('High'));
       await _settle(tester);
-      expect(audio.calls, ['quality c1 high']);
       expect(find.text('Big kid room quality'), findsNothing);
+      expect(qualities(tester), {'c1': 'high'});
+
+      _actions(tester, 'c1').onQuality!();
+      await _settle(tester);
+      expect(chosen(tester), 'High');
+      await tester.tap(find.text('Auto'));
+      await _settle(tester);
+      expect(qualities(tester), isEmpty);
+      // The player hears of it through the settings.
+      expect(audio.calls, isEmpty);
     });
 
-    testWidgets('quality waits for a camera that is not live', (tester) async {
-      final audio = await _pump(tester, [
+    testWidgets('quality says what Auto shows right now', (tester) async {
+      await _pump(tester, [_room('c0').copyWith(pictureQuality: 'high')]);
+      _actions(tester, 'c0').onQuality!();
+      await _settle(tester);
+      expect(find.text('Follows the network, now High'), findsOneWidget);
+    });
+
+    testWidgets('quality says that battery saver keeps Auto low',
+        (tester) async {
+      await _pump(tester, _rooms(1),
+          settings: const AppSettings(batterySaverMode: true));
+      _actions(tester, 'c0').onQuality!();
+      await _settle(tester);
+      expect(find.text('Low while battery saver is on'), findsOneWidget);
+    });
+
+    testWidgets('quality can be chosen for a camera that is not live, not for '
+        'one with a single stream', (tester) async {
+      await _pump(tester, [
         _room('c0', status: CameraConnectionStatus.reconnecting),
         _room('c1', qualities: const {'low': 'a'}),
       ]);
       expect(_actions(tester, 'c1').onQuality, isNull);
       _actions(tester, 'c0').onQuality!();
       await _settle(tester);
-      expect(find.textContaining('once Nursery is live again'), findsOneWidget);
-      await tester.tap(find.text('High'));
+      await tester.tap(find.text('Low'));
       await _settle(tester);
-      expect(audio.calls, isEmpty);
+      expect(qualities(tester), {'c0': 'low'});
+    });
+
+    testWidgets('a chosen quality the camera no longer has counts as Auto',
+        (tester) async {
+      await _pump(tester, _rooms(1),
+          settings: const AppSettings(qualities: {'c0': 'medium'}));
+      _actions(tester, 'c0').onQuality!();
+      await _settle(tester);
+      expect(chosen(tester), 'Auto');
     });
 
     testWidgets('removing asks first', (tester) async {

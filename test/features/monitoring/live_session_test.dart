@@ -31,6 +31,9 @@ class _LiveAudio extends AudioPlayerNotifier {
   Future<MonitoringState> build() async =>
       const MonitoringState(cameras: [_nursery]);
 
+  void show(List<CameraAudioState> rooms) =>
+      state = AsyncData(MonitoringState(cameras: rooms));
+
   @override
   Future<CameraAudioState> connectCamera(
     ProtectCamera camera, {
@@ -103,6 +106,78 @@ void main() {
   });
 
   tearDown(() => container.dispose());
+
+  group('the quality of a picture', () {
+    CameraAudioState room(String id, {String from = 'home'}) =>
+        CameraAudioState(
+          cameraId: id,
+          cameraName: id,
+          connectionStatus: CameraConnectionStatus.playing,
+          errorMessage: 'mic is off',
+          activeQuality: 'low',
+          activeStreamUrl: '$from/low',
+          availableQualities: const {
+            'low': 'home/low',
+            'medium': 'home/medium',
+            'high': 'home/high',
+          },
+          remoteQualities: const {
+            'low': 'vpn/low',
+            'medium': 'vpn/medium',
+            'high': 'vpn/high',
+          },
+        );
+    SettingsNotifier settings() => container.read(settingsProvider.notifier);
+
+    setUp(() => audio.show([room('a'), room('b')]));
+
+    test('Auto shows the best, and the sound stays where it is', () {
+      expect(audio.pictureSource('a'), 'home/high');
+      final card = cameras().first;
+      expect(card.pictureQuality, 'high');
+      expect(card.activeQuality, 'low');
+      expect(card.activeStreamUrl, 'home/low');
+      expect(card.connectionStatus, CameraConnectionStatus.playing);
+      expect(card.errorMessage, 'mic is off');
+    });
+
+    test('Auto is low while battery saver is on, a choice is a choice', () {
+      settings()
+        ..setBatterySaverMode(true)
+        ..setQuality('b', 'high');
+      expect(audio.pictureSource('a'), 'home/low');
+      expect(audio.pictureSource('b'), 'home/high');
+      settings().setBatterySaverMode(false);
+      expect(audio.pictureSource('a'), 'home/high');
+    });
+
+    test('a choice applies to its own room and ends with Auto', () {
+      settings().setQuality('a', 'medium');
+      expect(audio.pictureSource('a'), 'home/medium');
+      expect(audio.pictureSource('b'), 'home/high');
+      settings().setQuality('a', null);
+      expect(audio.pictureSource('a'), 'home/high');
+    });
+
+    test('sound lost in one room makes the pictures of all on Auto small', () {
+      settings().setQuality('b', 'high');
+      expect(audio.pictureSource('a'), 'home/high');
+      audio.recordMissed('b', 6);
+      expect(audio.pictureSource('a'), 'home/low');
+      expect(audio.pictureSource('b'), 'home/high');
+    });
+
+    test('begins small right after sound was lost, and from outside', () {
+      audio.show([room('a', from: 'vpn'), room('b')]);
+      expect(audio.pictureSource('a'), 'vpn/low');
+      audio.recordMissed('a', 6);
+      expect(audio.pictureSource('b'), 'home/low');
+    });
+
+    test('a room that left has none', () {
+      expect(audio.pictureSource('gone'), isNull);
+    });
+  });
 
   group('starting', () {
     setUp(() async {
