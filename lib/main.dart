@@ -18,6 +18,7 @@ void main() {
   WidgetsFlutterBinding.ensureInitialized();
   MediaKit.ensureInitialized();
   AppLogger.instance.init();
+  AppLogger.instance.watchUncaught();
   // Safe to call unconditionally — internally a no-op on non-Android.
   ForegroundServiceManager.init();
   // ignore: unawaited_futures

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_typography.dart';
 import '../../../core/theme/status_colors.dart';
@@ -49,15 +50,27 @@ class HealthSummaryScreen extends ConsumerWidget {
           ),
           SliverToBoxAdapter(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 24, 20, 4),
-              child: Semantics(
-                header: true,
-                child: Text(
-                  'What happened',
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      fontSize: 20,
-                      fontWeight: context.isToy ? FontWeight.w900 : null),
-                ),
+              padding: const EdgeInsets.fromLTRB(20, 16, 12, 0),
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      'What happened',
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          fontSize: 20,
+                          fontWeight: context.isToy ? FontWeight.w900 : null),
+                    ),
+                  ),
+                  TextButton.icon(
+                    onPressed: () =>
+                        context.push('/sessions/${session.id}/log'),
+                    icon: const Icon(Icons.description_outlined),
+                    label: const Text('Full log'),
+                  ),
+                ],
               ),
             ),
           ),

@@ -26,6 +26,7 @@ import 'package:rtsp_mixer/features/monitoring/models/health_event.dart';
 import 'package:rtsp_mixer/features/monitoring/models/session.dart';
 import 'package:rtsp_mixer/features/monitoring/screens/health_summary_screen.dart';
 import 'package:rtsp_mixer/features/monitoring/screens/log_screen.dart';
+import 'package:rtsp_mixer/features/monitoring/screens/session_log_screen.dart';
 import 'package:rtsp_mixer/features/peer/models/battery_status.dart';
 import 'package:rtsp_mixer/features/peer/models/discovered_host.dart';
 import 'package:rtsp_mixer/features/peer/models/paired_client.dart';
@@ -147,6 +148,7 @@ final _pages = <String, Widget Function()>{
   'running session': () =>
       HealthSummaryScreen(session: _session(ended: false), running: true),
   'logs': () => const LogScreen(),
+  'session log': () => SessionLogScreen(session: _session(), running: true),
   'help': () => const HelpScreen(),
   'about': () => const AboutScreen(),
   'microphone': () => const HostScreen(),

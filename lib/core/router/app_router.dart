@@ -8,6 +8,7 @@ import '../../features/monitoring/providers/session_history_provider.dart';
 import '../../features/monitoring/screens/health_summary_screen.dart';
 import '../../features/monitoring/screens/log_screen.dart';
 import '../../features/monitoring/screens/monitoring_screen.dart';
+import '../../features/monitoring/screens/session_log_screen.dart';
 import '../../features/monitoring/screens/sessions_list_screen.dart';
 import '../../features/onboarding/models/setup_gate_state.dart';
 import '../../features/onboarding/providers/setup_gate.dart';
@@ -120,6 +121,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             child: _SessionDetailRoute(id: id),
           );
         },
+        routes: [
+          GoRoute(
+            path: 'log',
+            builder: (_, state) => _SessionDetailRoute(
+                id: state.pathParameters['id'] ?? '', log: true),
+          ),
+        ],
       ),
       // StatefulShellRoute.indexedStack hosts the four primary tabs. Unlike a
       // plain ShellRoute + hand-rolled IndexedStack, it owns one Navigator per
@@ -175,8 +183,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 /// Looks up a session by id from sessionHistoryProvider (current + past).
 /// Renders HealthSummaryScreen or a "Session not found" fallback — never crashes.
 class _SessionDetailRoute extends ConsumerWidget {
-  const _SessionDetailRoute({required this.id});
+  const _SessionDetailRoute({required this.id, this.log = false});
   final String id;
+
+  /// Its log instead of its summary.
+  final bool log;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -192,10 +203,10 @@ class _SessionDetailRoute extends ConsumerWidget {
         children: [LookText('This session is no longer stored.')],
       );
     }
-    return HealthSummaryScreen(
-      session: session,
-      running: history?.current?.id == id,
-    );
+    final running = history?.current?.id == id;
+    return log
+        ? SessionLogScreen(session: session, running: running)
+        : HealthSummaryScreen(session: session, running: running);
   }
 }
 

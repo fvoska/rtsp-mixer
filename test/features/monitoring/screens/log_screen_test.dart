@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rtsp_mixer/core/logging/app_logger.dart';
 import 'package:rtsp_mixer/core/theme/app_theme.dart';
@@ -8,9 +9,11 @@ import '../../../support/logging.dart';
 
 Future<void> _pumpLogs(WidgetTester tester) async {
   await tester.pumpWidget(
-    MaterialApp(
-      theme: AppTheme.dark,
-      home: const LogScreen(),
+    ProviderScope(
+      child: MaterialApp(
+        theme: AppTheme.dark,
+        home: const LogScreen(),
+      ),
     ),
   );
   await tester.pump(const Duration(milliseconds: 50));
@@ -78,6 +81,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Auto-scroll'), findsOneWidget);
       expect(find.text('Copy all to clipboard'), findsOneWidget);
+      expect(find.text('Save to a file'), findsOneWidget);
     });
   });
 }
