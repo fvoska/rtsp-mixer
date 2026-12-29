@@ -245,6 +245,7 @@ class _ToyChannelState extends State<ToyChannel>
       mode,
       hushed: mood.isHushed,
       gone: mood.isGone,
+      accent: context.toy.accent,
     );
 
     return MediaQuery.withClampedTextScaling(
@@ -346,6 +347,7 @@ class _ToyChannelState extends State<ToyChannel>
         ? widget.levelThreshold.clamp(0.0, 0.95)
         : 0.25;
     final mute = muteKeyColors(
+      toy: context.toy,
       muted: mood.muted,
       dark: palette.dark,
       ink: palette.keyInk,

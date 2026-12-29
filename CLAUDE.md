@@ -177,6 +177,14 @@ Two looks over one app: `AppLook.toy` ("Playful", a toy mixing desk) and `AppLoo
 
 Pages around the monitor (settings, help, logs, session details, phones) are built from `lib/core/widgets/look_page.dart`: `LookPage` instead of `Scaffold` + `AppBar`, `LookGroup` instead of `Card`, `LookNotice` for errors, `lookDangerStyle` for buttons that take something away. These read the look from the theme. Buttons, switches, segments, list tiles and text fields are styled in `ToyTheme`/`AppTheme`, so leave their `style` and `border` alone. `test/features/look/pages_test.dart` sweeps every page in both looks; add new pages there.
 
+### Themes and settings pages
+
+`ThemeColors` (`lib/core/theme/theme_colors.dart`) holds what people picked: a `ColorTheme` and on top of it a hue, a strength, a main and a second colour. It is never a finished colour. `ToyColors.dressed` and `AppTheme.schemeFor` make those per mode, changing hue and colourfulness but never lightness (`Oklch`), so text stays readable; `theme_colors_test.dart` tries every background and many colours in all six modes. Without a choice both return the original themes, untouched.
+
+`ToyColors.accent` is the main colour and can be anything. `ToyColors.yellow` means "needs attention" and never changes: use it for nothing else. The same goes for `StatusColors`, `error` and the grey of a lost room; the daylight ground keeps away from grey and yellow (`_apart`), Plain's main colour from the colours of trouble (`_calm`). `ToyMode.of` knows OLED by a ground of exactly `#000000`, so no other mode may have it. Outside the theme read `context.toy`, never `ToyColors.day` or `.night`: those are the originals.
+
+The first level of the settings (`SettingsScreen`) is a card per page, and each says how things are set. A new setting goes on one of those pages (`/settings/...`, inside the tab), not on the first level. Sliders that change the theme hand it on when the finger lets go.
+
 ### Colours, stickers and cables
 
 A `ToyPlastic` is one of seven named colours or any colour (`ToyPlastic.own`), which is moved away from grey, as grey means lost; `ChannelPalette` works out its edges and inks. A `ChannelDress` has one place for a sticker, an `emoji` or a `picture`; `copyWith` with one clears the other. A picture is packed like a cover (below) at 160 px, white rim included, so that it travels with copied settings. The first ones were square JPEGs without that packing (`isCutSticker` is false) and are still worn. Open both only through `openSticker`, which refuses files that claim to be huge. Where the sticker is (`StickerSpot`) is kept in radii of the speaker from its middle, so it is right in every layout; it is painted below words and keys and never hides them.

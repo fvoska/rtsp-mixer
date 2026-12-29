@@ -52,7 +52,7 @@ class HelpScreen extends StatelessWidget {
                 'automatically once enabled.'),
             _Note('Your console has cameras you never listen to? Tap '
                 '"Hide cameras you don\'t use" below the rooms, or '
-                'Settings > Connection > Cameras to show. Nothing '
+                'Settings > Cameras > Cameras to show. Nothing '
                 'changes in Protect.'),
             _Note('The API key only works on your local network — '
                 'this app connects directly to the console, not '
@@ -70,8 +70,8 @@ class HelpScreen extends StatelessWidget {
             SizedBox(height: Spacing.sm),
             _Step(1, 'On the phone in the room, open Roomtone and '
                 'choose "This phone is the microphone" (during setup), or '
-                '"Use this phone as a camera" in Settings > Phone '
-                'cameras. Give it a name, then tap "Start sharing '
+                '"Use this phone as a camera" in Settings > '
+                'Phones. Give it a name, then tap "Start sharing '
                 'microphone" and allow the '
                 'microphone and notification prompts.'),
             _Step(2, 'It shows a 6-digit pairing code and a QR '
@@ -212,19 +212,19 @@ class HelpScreen extends StatelessWidget {
                 'ends, or enable a WireGuard tunnel on your '
                 'router).'),
             _Step(2, 'For a UniFi console: open Settings > '
-                'Connection and set "Console remote URL" to the '
+                'Cameras and set "Console remote URL" to the '
                 'console\'s VPN address (e.g. 100.64.0.9 or '
                 'nvr.tailnet.ts.net).'),
             _Step(3, 'For manually-added cameras served from one '
                 'host (an NVR, or cameras on one machine): set '
-                '"Remote address" under Settings > Connection. '
+                '"Remote address" under Settings > Cameras. '
                 'Every camera\'s stream URL is re-pointed at it '
                 'when the local address is unreachable — no '
                 'per-camera setup needed.'),
             _Step(4, 'For a manual camera with its own unique '
                 'remote address: enter the "Remote URL" in the Add '
                 'camera dialog, or edit it later under Settings > '
-                'Connection > Camera remote URLs. It is used '
+                'Cameras. It is used '
                 'exactly as entered.'),
             SizedBox(height: Spacing.sm),
             _UrlExample(
@@ -233,7 +233,7 @@ class HelpScreen extends StatelessWidget {
             ),
             _Note('Set the app up while away from home? Enter the '
                 'VPN address first, then add the real local address '
-                'later in Settings > Connection once you are back '
+                'later in Settings > Cameras once you are back '
                 'on your home network.'),
             _Note('Streaming over a VPN adds latency and battery '
                 'cost compared to the local network — expect a '
@@ -258,7 +258,7 @@ class HelpScreen extends StatelessWidget {
                 'you signed in via a VPN hostname.'),
             _Step(2, 'Global remote address. The same stream URL '
                 're-pointed at the remote address from Settings > '
-                'Connection ("Console remote URL" for UniFi, '
+                'Cameras ("Console remote URL" for UniFi, '
                 '"Remote address" in manual mode). Ideal when one '
                 'host serves every stream — a UniFi console or any '
                 'NVR.'),

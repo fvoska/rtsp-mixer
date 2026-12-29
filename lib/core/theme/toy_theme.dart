@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../look/app_look.dart';
+import 'oklch.dart';
 import 'status_colors.dart';
+import 'theme_colors.dart';
 import 'toy_plate.dart';
 
 /// Colours of the toy mixing desk that a [ColorScheme] has no slot for.
@@ -24,6 +27,15 @@ class ToyColors extends ThemeExtension<ToyColors> {
   final Color displayInk;
   final Color displaySoft;
 
+  /// The main colour: faders, big buttons, what is chosen. People can change
+  /// it, so what asks for attention is [yellow] instead, whatever this is.
+  final Color accent;
+  final Color accentEdge;
+  final Color onAccent;
+
+  /// [accent] where it writes words on [ground] and [panel].
+  final Color link;
+
   const ToyColors({
     required this.ground,
     required this.ink,
@@ -36,12 +48,19 @@ class ToyColors extends ThemeExtension<ToyColors> {
     required this.display,
     required this.displayInk,
     required this.displaySoft,
+    this.accent = yellow,
+    this.accentEdge = yellowEdge,
+    this.onAccent = black,
+    this.link = yellow,
   });
 
   /// The same in every mode.
   static const black = Color(0xFF1A1210);
   static const cream = Color(0xFFFFF4E0);
   static const creamEdge = Color(0xFFC9B791);
+
+  /// Something needs attention. Also the main colour until people pick one,
+  /// see [accent].
   static const yellow = Color(0xFFFFD25A);
   static const yellowEdge = Color(0xFFC99A1E);
   static const tomato = Color(0xFFBC3928);
@@ -75,6 +94,7 @@ class ToyColors extends ThemeExtension<ToyColors> {
     display: black,
     displayInk: yellow,
     displaySoft: cream,
+    link: Color(0xFF8F2618),
   );
 
   static const oled = ToyColors(
@@ -90,6 +110,75 @@ class ToyColors extends ThemeExtension<ToyColors> {
     displayInk: yellow,
     displaySoft: cream,
   );
+
+  /// This mode in the colours somebody picked. Lightness stays what it is
+  /// here, which is what keeps every pair of text and ground readable
+  /// (`theme_colors_test.dart` tries them all).
+  ToyColors dressed(ThemeColors colors) {
+    if (colors.isOriginal) return this;
+    final isDay = this == day, isOled = this == oled;
+    // OLED is tinted like the night: its own black ground has no colour.
+    final origin = isOled ? night.ground : ground;
+    Color tint(Color c) => colors.tint(c,
+        ground: origin, weakest: _weakest, strongest: _strongest);
+    final table = isOled
+        ? ground
+        : isDay
+            ? _apart(tint(ground))
+            : tint(ground);
+    // By day the panels are cream like the caps, and stay so.
+    final plate = isDay ? panel : tint(panel);
+    final main = carrying(
+        readableOn(colors.main(AppLook.toy) ?? accent, [display], contrast: 3),
+        black,
+        cream);
+    final wish = colors.second(AppLook.toy);
+    final second = wish == null
+        ? (isDay ? key : tint(key))
+        : carrying(
+            isOled
+                ? Color.lerp(wish, const Color(0xFF000000), 0.6)!
+                : wish,
+            black,
+            cream);
+    return ToyColors(
+      ground: table,
+      ink: ink,
+      soft: isDay ? soft : tint(soft),
+      panel: plate,
+      panelEdge: isDay ? panelEdge : tint(panelEdge),
+      key: second,
+      keyEdge: wish == null
+          ? (isDay ? keyEdge : tint(keyEdge))
+          : edgeLike(keyEdge, key, second),
+      keyInk: inkOn(second, keyInk, keyInk == cream ? black : cream),
+      display: display,
+      displayInk: main == accent ? displayInk : readableOn(main, [display]),
+      displaySoft: displaySoft,
+      accent: main,
+      accentEdge: edgeLike(accentEdge, accent, main),
+      onAccent: inkOn(main, black, cream),
+      link: main == accent ? link : readableOn(main, [table, plate]),
+    );
+  }
+
+  /// How far the strength of the background goes, times the original.
+  static const _weakest = 0.8, _strongest = 2.0;
+
+  /// The daylight table is as light as the plastic of a lost room and nearly
+  /// as light as the display that asks for help. Neither may sink into it.
+  static Color _apart(Color table) {
+    const lost = Color(0xFFC5C9C6);
+    final own = Oklch.of(day.ground).c * _weakest, wish = Oklch.of(table);
+    for (var c = wish.c; c > own; c -= 0.004) {
+      final color = Oklch(wish.l, c, wish.h).toColor();
+      if (colorDistance(color, yellow) >= 0.08 &&
+          colorDistance(color, lost) >= 0.045) {
+        return color;
+      }
+    }
+    return Oklch(wish.l, own, wish.h).toColor();
+  }
 
   /// Never null, never throws: a widget under a foreign theme still draws.
   static ToyColors of(BuildContext context) {
@@ -117,6 +206,10 @@ class ToyColors extends ThemeExtension<ToyColors> {
       display: mix(display, other.display),
       displayInk: mix(displayInk, other.displayInk),
       displaySoft: mix(displaySoft, other.displaySoft),
+      accent: mix(accent, other.accent),
+      accentEdge: mix(accentEdge, other.accentEdge),
+      onAccent: mix(onAccent, other.onAccent),
+      link: mix(link, other.link),
     );
   }
 }
@@ -135,21 +228,40 @@ abstract final class ToyTheme {
   static final night = _build(Brightness.dark, ToyColors.night);
   static final nightOled = _build(Brightness.dark, ToyColors.oled);
 
-  static ThemeData darkFor({required bool oled}) => oled ? nightOled : night;
+  static ThemeData dayFor(ThemeColors colors) => colors.isOriginal
+      ? day
+      : _day.of(colors, () => _build(Brightness.light,
+          ToyColors.day.dressed(colors)));
+
+  static ThemeData darkFor(
+      {required bool oled, ThemeColors colors = const ThemeColors()}) {
+    if (colors.isOriginal) return oled ? nightOled : night;
+    return (oled ? _oled : _night).of(
+        colors,
+        () => _build(Brightness.dark,
+            (oled ? ToyColors.oled : ToyColors.night).dressed(colors)));
+  }
+
+  static final _day = LastTheme(), _night = LastTheme(), _oled = LastTheme();
+
+  /// The original [c] was made from.
+  static ToyColors _plain(ToyColors c) =>
+      c.ground == ToyColors.oled.ground ? ToyColors.oled : ToyColors.night;
 
   static ColorScheme _scheme(Brightness brightness, ToyColors c) {
     final dark = brightness == Brightness.dark;
     Color step(double t) => Color.lerp(c.ground, c.panel, t)!;
     return ColorScheme(
       brightness: brightness,
-      primary: dark ? ToyColors.yellow : const Color(0xFF8F2618),
-      onPrimary: dark ? ToyColors.black : ToyColors.cream,
-      primaryContainer: ToyColors.yellow,
-      onPrimaryContainer: ToyColors.black,
+      primary: c.link,
+      onPrimary: inkOn(c.link, dark ? ToyColors.black : ToyColors.cream,
+          dark ? ToyColors.cream : ToyColors.black),
+      primaryContainer: c.accent,
+      onPrimaryContainer: c.onAccent,
       secondary: dark ? const Color(0xFF8CC4EA) : const Color(0xFF17506F),
       onSecondary: dark ? ToyColors.black : ToyColors.cream,
       secondaryContainer: dark ? c.key : const Color(0xFFE9DCBE),
-      onSecondaryContainer: dark ? ToyColors.cream : ToyColors.black,
+      onSecondaryContainer: dark ? c.keyInk : ToyColors.black,
       tertiary: dark ? ToyColors.yellow : const Color(0xFF7A5200),
       onTertiary: dark ? ToyColors.black : ToyColors.cream,
       tertiaryContainer: ToyColors.yellow,
@@ -167,7 +279,9 @@ abstract final class ToyTheme {
       surfaceContainerHighest:
           dark ? c.panelEdge : const Color(0xFFE9DCBE),
       onSurfaceVariant: dark ? c.soft : const Color(0xFF5B4A42),
-      outline: dark ? const Color(0xFF7FA5A8) : const Color(0xFF8A7A62),
+      outline: dark
+          ? followColor(const Color(0xFF7FA5A8), _plain(c).soft, c.soft)
+          : const Color(0xFF8A7A62),
       outlineVariant: dark
           ? Color.lerp(c.panel, ToyColors.cream, 0.14)!
           : const Color(0xFFD9CBA8),
@@ -294,9 +408,9 @@ abstract final class ToyTheme {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: toyKeyStyle(
-          face: ToyColors.yellow,
-          edge: ToyColors.yellowEdge,
-          ink: ToyColors.black,
+          face: c.accent,
+          edge: c.accentEdge,
+          ink: c.onAccent,
           // Not a key: cream would look like one by day.
           offFace: Color.lerp(c.panel, c.ink, 0.14),
           offInk: scheme.onSurfaceVariant,
@@ -322,13 +436,13 @@ abstract final class ToyTheme {
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(shape: round(14)),
       ),
-      // A black slot with a yellow key in it, like the switches.
+      // A black slot with a key of the main colour in it, like the switches.
       segmentedButtonTheme: SegmentedButtonThemeData(
         style: SegmentedButton.styleFrom(
           backgroundColor: ToyColors.black,
           foregroundColor: ToyColors.cream,
-          selectedBackgroundColor: ToyColors.yellow,
-          selectedForegroundColor: ToyColors.black,
+          selectedBackgroundColor: c.accent,
+          selectedForegroundColor: c.onAccent,
           side: const BorderSide(color: ToyColors.black, width: 3),
           shape: round(14),
           minimumSize: const Size(48, 48),
@@ -336,9 +450,7 @@ abstract final class ToyTheme {
       ),
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith((s) =>
-            s.contains(WidgetState.selected)
-                ? ToyColors.yellow
-                : ToyColors.cream),
+            s.contains(WidgetState.selected) ? c.accent : ToyColors.cream),
         trackColor: WidgetStateProperty.resolveWith((s) =>
             s.contains(WidgetState.selected)
                 ? ToyColors.black
@@ -377,7 +489,7 @@ abstract final class ToyTheme {
       ),
       sliderTheme: SliderThemeData(
         trackHeight: 8,
-        activeTrackColor: ToyColors.yellow,
+        activeTrackColor: c.accent,
         inactiveTrackColor: ToyColors.black,
         thumbColor: ToyColors.cream,
         thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 12),
@@ -406,5 +518,19 @@ abstract final class ToyTheme {
         unselectedLabelTextStyle: text.labelMedium?.copyWith(color: c.ink),
       ),
     );
+  }
+}
+
+/// The theme for the last colours asked for. Building one is not cheap, and a
+/// new one that is the same would still set off the fade between themes.
+class LastTheme {
+  ThemeColors? _colors;
+  ThemeData? _theme;
+
+  ThemeData of(ThemeColors colors, ThemeData Function() build) {
+    if (_colors == colors) return _theme!;
+    final theme = build();
+    _colors = colors;
+    return _theme = theme;
   }
 }

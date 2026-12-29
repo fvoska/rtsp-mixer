@@ -50,4 +50,7 @@ class AuthState {
   bool get isAuthenticated => status == AuthStatus.authenticated;
 
   bool get isManualMode => mode == AuthMode.manual;
+
+  /// Signed in at a UniFi console.
+  bool get usesConsole => isAuthenticated && mode == AuthMode.unifi;
 }

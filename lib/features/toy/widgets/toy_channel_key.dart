@@ -202,16 +202,18 @@ class _KeyIconPainter extends CustomPainter {
       icon != old.icon || color != old.color;
 }
 
-/// The colours of the mute key: yellow while muted, whatever the plastic does.
+/// The colours of the mute key: the main colour while muted, whatever the
+/// plastic does.
 ({Color color, Color? edge, Color ink}) muteKeyColors({
+  required ToyColors toy,
   required bool muted,
   required Color dark,
   required Color ink,
 }) =>
     muted
         ? (
-            color: ToyColors.yellow,
-            edge: ToyColors.yellowEdge,
-            ink: ToyColors.black
+            color: toy.accent,
+            edge: toy.accentEdge,
+            ink: toy.onAccent
           )
         : (color: dark, edge: null, ink: ink);

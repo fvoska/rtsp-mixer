@@ -436,8 +436,7 @@ class _DressUpScreenState extends ConsumerState<DressUpScreen> {
         children: [
           key('Surprise me', _surprise, toy.key, toy.keyEdge, toy.keyInk),
           const SizedBox(width: 10),
-          key('Done', _close, ToyColors.yellow, ToyColors.yellowEdge,
-              ToyColors.black),
+          key('Done', _close, toy.accent, toy.accentEdge, toy.onAccent),
         ],
       ),
     );

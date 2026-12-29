@@ -123,7 +123,7 @@ class PictureTile extends StatelessWidget {
                   child: ClipRRect(
                     borderRadius:
                         BorderRadius.circular(fit.radius - fit.border),
-                    child: _screen(palette),
+                    child: _screen(palette, context.toy.accent),
                   ),
                 ),
               ),
@@ -135,7 +135,7 @@ class PictureTile extends StatelessWidget {
     );
   }
 
-  Widget _screen(ChannelPalette palette) {
+  Widget _screen(ChannelPalette palette, Color accent) {
     switch (kind) {
       case TileKind.soundOnly:
         return CustomPaint(
@@ -181,7 +181,7 @@ class PictureTile extends StatelessWidget {
                   view: view,
                   onViewChanged: onView,
                   onTap: onOpen,
-                  focusColor: ToyColors.yellow,
+                  focusColor: accent,
                   child: picture,
                 ),
             ],
@@ -577,7 +577,7 @@ class _Press extends StatelessWidget {
           type: MaterialType.transparency,
           child: InkWell(
             borderRadius: BorderRadius.circular(radius),
-            focusColor: ToyColors.yellow.withValues(alpha: 0.35),
+            focusColor: context.toy.accent.withValues(alpha: 0.35),
             onTap: onPressed,
           ),
         ),

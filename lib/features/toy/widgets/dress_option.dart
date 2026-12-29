@@ -37,9 +37,9 @@ class DressOption extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final toy = context.toy;
-    // Yellow does not stand out from the daylight table.
+    // The main colour does not always stand out from the daylight table.
     final ring = Theme.of(context).brightness == Brightness.dark
-        ? ToyColors.yellow
+        ? toy.link
         : toy.ink;
     return Semantics(
       container: true,

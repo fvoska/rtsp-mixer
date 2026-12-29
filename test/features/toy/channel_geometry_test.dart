@@ -325,13 +325,14 @@ void main() {
         return high - low;
       }
 
-      for (final (mode, ground) in [
-        (ToyMode.night, ToyColors.night.ground),
-        (ToyMode.day, ToyColors.day.ground),
-        (ToyMode.oled, ToyColors.oled.ground),
+      for (final (mode, toy) in [
+        (ToyMode.night, ToyColors.night),
+        (ToyMode.day, ToyColors.day),
+        (ToyMode.oled, ToyColors.oled),
       ]) {
+        final ground = toy.ground;
         for (final plastic in plastics) {
-          final off = ChannelPalette.off(plastic, mode);
+          final off = ChannelPalette.off(plastic, mode, toy);
           final why = '${plastic.name} ${mode.name}';
           expect(_contrast(off.ink, off.base), greaterThanOrEqualTo(4.5),
               reason: why);

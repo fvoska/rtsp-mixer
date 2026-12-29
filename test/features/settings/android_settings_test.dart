@@ -4,7 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:rtsp_mixer/core/providers/settings_provider.dart';
 import 'package:rtsp_mixer/core/theme/toy_theme.dart';
 import 'package:rtsp_mixer/features/monitoring/models/output_loss.dart';
-import 'package:rtsp_mixer/features/settings/screens/settings_screen.dart';
+import 'package:rtsp_mixer/features/settings/screens/appearance_screen.dart';
+import 'package:rtsp_mixer/features/settings/screens/listening_settings_screen.dart';
 
 import '../../support/logging.dart';
 
@@ -15,7 +16,7 @@ void main() {
 
   late ProviderContainer container;
 
-  Future<void> pump(WidgetTester tester, {double width = 390}) async {
+  Future<void> pump(WidgetTester tester, Widget page, {double width = 390}) async {
     tester.view.physicalSize = Size(width, 1800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -24,7 +25,7 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: MaterialApp(theme: ToyTheme.night, home: const SettingsScreen()),
+        child: MaterialApp(theme: ToyTheme.night, home: page),
       ),
     );
     await tester.pump();
@@ -52,7 +53,7 @@ void main() {
   });
 
   testWidgets('choosing what happens on a disconnect', (tester) async {
-    await pump(tester);
+    await pump(tester, const ListeningSettingsScreen());
     expect(find.textContaining('go on playing from the phone'), findsOneWidget);
     await tester.tap(find.text('Go quiet'));
     await tester.pump();
@@ -64,7 +65,7 @@ void main() {
   }, variant: android);
 
   testWidgets('the icon can stop following the look', (tester) async {
-    await pump(tester);
+    await pump(tester, const AppearanceScreen());
     await tester.tap(find.text('App icon and splash match'));
     await tester.pump();
     expect(container.read(settingsProvider).matchLauncher, isFalse);
@@ -72,13 +73,16 @@ void main() {
   }, variant: android);
 
   testWidgets('fits a narrow phone', (tester) async {
-    await pump(tester, width: 320);
-    expect(tester.takeException(), isNull);
+    for (final page in const [ListeningSettingsScreen(), AppearanceScreen()]) {
+      await pump(tester, page, width: 320);
+      expect(tester.takeException(), isNull);
+    }
   }, variant: android);
 
   testWidgets('neither is offered where it would do nothing', (tester) async {
-    await pump(tester);
+    await pump(tester, const AppearanceScreen());
     expect(find.text('App icon and splash match'), findsNothing);
+    await pump(tester, const ListeningSettingsScreen());
     expect(find.text('Go quiet'), findsNothing);
   }, variant: const TargetPlatformVariant({TargetPlatform.linux}));
 }

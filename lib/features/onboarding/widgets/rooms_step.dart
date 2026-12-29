@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/theme/toy_theme.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../cameras/helpers/camera_subtitle.dart';
 import '../../cameras/models/protect_camera.dart';
@@ -189,7 +190,7 @@ class _RoomsStepState extends ConsumerState<RoomsStep> {
     final can = trouble == null;
     final mode = ToyMode.of(context);
     final plastic = can && !on
-        ? ChannelPalette.off(dress.plastic, mode)
+        ? ChannelPalette.off(dress.plastic, mode, context.toy)
         : ChannelPalette.of(dress.plastic, mode, gone: !can);
     final ink = style.isToy ? plastic.ink : style.ink;
     final name = camera.name?.trim() ?? '';

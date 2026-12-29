@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rtsp_mixer/core/providers/settings_provider.dart';
 import 'package:rtsp_mixer/core/theme/app_theme.dart';
-import 'package:rtsp_mixer/features/settings/screens/settings_screen.dart';
+import 'package:rtsp_mixer/features/settings/screens/appearance_screen.dart';
 
 import '../../support/logging.dart';
 
@@ -25,7 +25,7 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: MaterialApp(theme: theme, home: const SettingsScreen()),
+        child: MaterialApp(theme: theme, home: const AppearanceScreen()),
       ),
     );
     await tester.pump();
@@ -85,9 +85,6 @@ void main() {
     final picker = tester.getTopLeft(find.byType(SegmentedButton<ThemeMode>));
     final toggle = tester.getTopLeft(oledSwitch());
     expect(toggle.dy, greaterThan(picker.dy));
-    expect(
-      toggle.dy,
-      lessThan(tester.getTopLeft(find.text('Use plain RTSP')).dy),
-    );
+    expect(toggle.dy, lessThan(tester.getTopLeft(find.text('Colours')).dy));
   });
 }

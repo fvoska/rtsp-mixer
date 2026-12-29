@@ -62,7 +62,7 @@ Your ears, your mix.
 
 ## Two looks
 
-One app, two faces, switchable during setup and in Settings.
+One app, two faces, switchable during setup and in Settings. Six themes, or your own background, main and second colour, in light, dark and OLED black, under *Settings > Appearance*. Text stays readable whatever you pick, and the colours that warn you never change.
 
 - **Playful** — the live monitor is a toy mixing desk with a plastic channel for every room. A muted room has something stuffed into its speaker and tape across it, a lost room turns grey with its cable hanging loose.
 - **Dress up each room** — any colour, eight speakers, eight faders, and a sticker: any emoji or your own picture, wherever you want it on the speaker, in any size and turned any way. Only grey is not on offer: it always means that a room is lost.
@@ -72,6 +72,10 @@ One app, two faces, switchable during setup and in Settings.
 - **Any number of rooms** — one room fills the screen, more share it. Speaker, sticker, sound of the last minute and all keys are there in every size; the volume slider is the first to give way.
 - **Phone, tablet and desktop** — the desk uses the space it gets.
 - **App icon and splash follow the look** (Android, can be turned off).
+
+| Settings | In your colours |
+| :---: | :---: |
+| <img src="docs/screenshots/playful-settings.png" width="250" alt="Settings: a card each for the appearance, listening, cameras, phones and what the app opens with, saying how they are set"> | <img src="docs/screenshots/playful-appearance.png" width="250" alt="Appearance in the theme Plum: the two looks, light and dark mode, a preview in all three modes and six themes to pick from"> |
 
 | Dress up a room | In any colour | Your own picture when muted |
 | :---: | :---: | :---: |

@@ -15,6 +15,12 @@ final consoleCamerasProvider = Provider<List<ProtectCamera>>((ref) => [
         if (c.isUnifi) c,
     ]);
 
+/// The cameras added by their address.
+final manualCamerasProvider = Provider<List<ProtectCamera>>((ref) => [
+      for (final c in ref.watch(everyCameraProvider))
+        if (c.isManual) c,
+    ]);
+
 /// How many cameras of the console are hidden right now.
 final hiddenCameraCountProvider = Provider<int>((ref) {
   final hidden = ref.watch(settingsProvider.select((s) => s.hiddenCameras));

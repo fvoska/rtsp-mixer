@@ -185,13 +185,15 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
     final isToy = settings.look == AppLook.toy;
     final Widget app = MaterialApp.router(
       title: 'Roomtone',
-      theme: isToy ? ToyTheme.day : AppTheme.light,
+      theme: isToy
+          ? ToyTheme.dayFor(settings.colors)
+          : AppTheme.lightFor(settings.colors),
       // The OLED variant is chosen here, not via themeMode, so it applies to
       // OS-resolved dark (ThemeMode.system) exactly as it does to the
       // explicitly-chosen Dark setting.
       darkTheme: isToy
-          ? ToyTheme.darkFor(oled: settings.oledDark)
-          : AppTheme.darkFor(oled: settings.oledDark),
+          ? ToyTheme.darkFor(oled: settings.oledDark, colors: settings.colors)
+          : AppTheme.darkFor(oled: settings.oledDark, colors: settings.colors),
       themeMode: settings.themeMode,
       routerConfig: router,
       debugShowCheckedModeBanner: false,

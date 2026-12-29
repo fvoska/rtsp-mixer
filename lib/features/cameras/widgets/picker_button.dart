@@ -34,9 +34,9 @@ class PickerButton extends StatelessWidget {
     if (look == AppLook.toy) {
       final toy = context.toy;
       final style = toyKeyStyle(
-        face: primary ? ToyColors.yellow : ToyColors.cream,
-        edge: primary ? ToyColors.yellowEdge : ToyColors.creamEdge,
-        ink: ToyColors.black,
+        face: primary ? toy.accent : ToyColors.cream,
+        edge: primary ? toy.accentEdge : ToyColors.creamEdge,
+        ink: primary ? toy.onAccent : ToyColors.black,
         // Not a key: cream would look like one by day.
         offFace: Color.lerp(toy.ground, toy.ink, 0.12),
         offInk: toy.ink,

@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:rtsp_mixer/core/look/app_look.dart';
 import 'package:rtsp_mixer/core/providers/settings_provider.dart';
 import 'package:rtsp_mixer/core/theme/toy_theme.dart';
-import 'package:rtsp_mixer/features/settings/screens/settings_screen.dart';
+import 'package:rtsp_mixer/features/settings/screens/appearance_screen.dart';
 
 import '../../support/logging.dart';
 
@@ -18,7 +18,7 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: MaterialApp(theme: ToyTheme.night, home: const SettingsScreen()),
+        child: MaterialApp(theme: ToyTheme.night, home: const AppearanceScreen()),
       ),
     );
     await tester.pump();
@@ -44,7 +44,7 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       ProviderScope(
-        child: MaterialApp(theme: ToyTheme.day, home: const SettingsScreen()),
+        child: MaterialApp(theme: ToyTheme.day, home: const AppearanceScreen()),
       ),
     );
     await tester.pump();

@@ -17,6 +17,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rtsp_mixer/core/look/app_look.dart';
+import 'package:rtsp_mixer/core/providers/settings_provider.dart';
+import 'package:rtsp_mixer/core/theme/theme_colors.dart';
 import 'package:rtsp_mixer/features/cameras/models/protect_camera.dart';
 import 'package:rtsp_mixer/features/monitoring/models/health_event.dart';
 import 'package:rtsp_mixer/features/monitoring/models/player_state.dart';
@@ -533,5 +535,16 @@ void main() {
   shot('plain-landing', look: AppLook.plain, phone: true, then: landing);
   shot('plain-monitor', look: AppLook.plain, rooms: _evening);
   shot('plain-sessions', look: AppLook.plain, then: sessions);
+  shot('playful-settings', then: (tester, app) async {
+    app.router.go('/settings');
+  });
+  shot('playful-appearance', size: const Size(390, 1180),
+      then: (tester, app) async {
+    app.router.go('/settings/appearance');
+    await settle(tester);
+    app.container
+        .read(settingsProvider.notifier)
+        .setColors(const ThemeColors(theme: ColorTheme.plum));
+  });
   shot('setup-look', fresh: true);
 }
