@@ -172,6 +172,18 @@ void main() {
   });
 
   group('the landing page', () {
+    test('greets by the time of day', () {
+      String at(int hour, [int minute = 0]) =>
+          landingGreeting(DateTime(2026, 12, 30, hour, minute));
+      expect(at(4, 59), 'Ready for tonight?');
+      expect(at(5), 'Good morning');
+      expect(at(11, 59), 'Good morning');
+      expect(at(12), 'Ready for nap time?');
+      expect(at(16, 59), 'Ready for nap time?');
+      expect(at(17), 'Ready for tonight?');
+      expect(at(0), 'Ready for tonight?');
+    });
+
     testWidgets('leads to the rooms of both groups, which stay apart',
         (tester) async {
       final app = await open(tester, _stored(page: StartPage.landing));
