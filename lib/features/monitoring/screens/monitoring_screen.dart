@@ -24,18 +24,6 @@ import '../providers/audio_player_provider.dart';
 import '../providers/session_history_provider.dart';
 import '../widgets/camera_video.dart';
 
-/// Ids of all cameras in the user's own order, then those that are saved in it
-/// but not known right now.
-final _orderProvider = Provider<List<String>>((ref) {
-  final cameras = ref.watch(cameraNotifierProvider
-      .select((s) => s.value?.cameras ?? const <ProtectCamera>[]));
-  final saved = ref.watch(settingsProvider.select((s) => s.cameraOrder));
-  return {
-    for (final c in inCustomOrder(cameras, saved)) c.id,
-    ...saved,
-  }.toList();
-});
-
 class MonitoringScreen extends ConsumerStatefulWidget {
   const MonitoringScreen({super.key});
 
@@ -279,7 +267,7 @@ class _MonitoringScreenState extends ConsumerState<MonitoringScreen>
   void _onReorder(List<String> ids) {
     try {
       final settings = ref.read(settingsProvider.notifier);
-      settings.setCameraOrder(rearrangedIds(ref.read(_orderProvider), ids));
+      settings.setCameraOrder(rearrangedIds(ref.read(roomOrderProvider), ids));
     } catch (e) {
       appLog('UI', 'New order not saved: $e');
     }
@@ -305,7 +293,7 @@ class _MonitoringScreenState extends ConsumerState<MonitoringScreen>
           ),
       ];
     }
-    return inOrderOf(rooms, ref.watch(_orderProvider),
+    return inOrderOf(rooms, ref.watch(roomOrderProvider),
         idOf: (c) => c.cameraId);
   }
 

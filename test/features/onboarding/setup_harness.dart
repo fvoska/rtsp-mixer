@@ -121,6 +121,10 @@ class FakeAudio extends AudioPlayerNotifier {
     state = const AsyncData(MonitoringState());
   }
 
+  /// The session as if these rooms were in it.
+  void show(List<CameraAudioState> rooms) =>
+      state = AsyncData(MonitoringState(cameras: rooms));
+
   @override
   Future<void> addCameraToSession(String cameraId,
       {bool videoPreview = false}) async {

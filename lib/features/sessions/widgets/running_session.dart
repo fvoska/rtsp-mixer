@@ -19,10 +19,13 @@ String runningLabel(SessionStatus status) =>
 String _since(SessionSummary s, DateTime now) =>
     '${dayLabel(s.from, now: now)}, since ${clockLabel(s.from)}';
 
-String _spoken(SessionSummary s, SessionStatus status, DateTime now) => [
+String _spoken(
+        SessionSummary s, SessionStatus status, DateTime now, String? rooms) =>
+    [
       runningLabel(status),
       _since(s, now),
       ?runningNote(s, healthy: status.isHealthy)?.text,
+      ?rooms,
     ].join('. ');
 
 /// The session that is running now, on the desk's display. Yellow when a room
@@ -34,12 +37,19 @@ class ToyRunningSession extends StatelessWidget {
     required this.status,
     required this.now,
     required this.onTap,
+    this.rooms,
+    this.spokenRooms,
   });
 
   final SessionSummary summary;
   final SessionStatus status;
   final DateTime now;
   final VoidCallback? onTap;
+
+  /// Goes below the words, from edge to edge; [spokenRooms] says the same to a
+  /// screen reader.
+  final Widget? rooms;
+  final String? spokenRooms;
 
   @override
   Widget build(BuildContext context) {
@@ -49,7 +59,7 @@ class ToyRunningSession extends StatelessWidget {
     final soft = healthy ? toy.displaySoft : ToyColors.black;
     final note = runningNote(summary, healthy: healthy);
     return SessionTap(
-      label: _spoken(summary, status, now),
+      label: _spoken(summary, status, now, spokenRooms),
       onTap: onTap,
       radius: 18,
       child: Container(
@@ -59,23 +69,29 @@ class ToyRunningSession extends StatelessWidget {
           color: healthy ? toy.display : ToyColors.yellow,
           borderRadius: BorderRadius.circular(18),
         ),
-        child: _Layout(
-          head: Text(
-            runningLabel(status),
-            style: tapeText(21, strong, weight: FontWeight.w900, height: 1.2),
-          ),
-          since: Text(_since(summary, now), style: tapeText(15, soft)),
-          note: note == null
-              ? null
-              : Text(
-                  note.text,
-                  style: tapeText(15, note.trouble ? strong : soft),
-                ),
-          uptime: LiveUptime(
-            startedAt: summary.from,
-            style: tapeText(28, strong, weight: FontWeight.w900, height: 1.1),
-          ),
-          caption: Text('Uptime', style: tapeText(13, soft)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _Layout(
+              head: Text(
+                runningLabel(status),
+                style: tapeText(21, strong, weight: FontWeight.w900, height: 1.2),
+              ),
+              since: Text(_since(summary, now), style: tapeText(15, soft)),
+              note: note == null
+                  ? null
+                  : Text(
+                      note.text,
+                      style: tapeText(15, note.trouble ? strong : soft),
+                    ),
+              uptime: LiveUptime(
+                startedAt: summary.from,
+                style: tapeText(28, strong, weight: FontWeight.w900, height: 1.1),
+              ),
+              caption: Text('Uptime', style: tapeText(13, soft)),
+            ),
+            ?rooms,
+          ],
         ),
       ),
     );
@@ -91,12 +107,19 @@ class PlainRunningSession extends StatelessWidget {
     required this.now,
     required this.onTap,
     this.padding = 20,
+    this.rooms,
+    this.spokenRooms,
   });
 
   final SessionSummary summary;
   final SessionStatus status;
   final DateTime now;
   final VoidCallback? onTap;
+
+  /// Goes below the words, from edge to edge; [spokenRooms] says the same to a
+  /// screen reader.
+  final Widget? rooms;
+  final String? spokenRooms;
   final double padding;
 
   @override
@@ -106,28 +129,37 @@ class PlainRunningSession extends StatelessWidget {
         ?.copyWith(color: theme.colorScheme.onSurfaceVariant);
     final note = runningNote(summary, healthy: status.isHealthy);
     return SessionTap(
-      label: _spoken(summary, status, now),
+      label: _spoken(summary, status, now, spokenRooms),
       onTap: onTap,
       child: Container(
         width: double.infinity,
         color: PlainGround.of(context).page,
-        padding: EdgeInsets.fromLTRB(padding, 12, padding, 16),
-        child: _Layout(
-          head: _Badge(status),
-          since: Text(_since(summary, now), style: soft),
-          note: note == null
-              ? null
-              : Text(
-                  note.text,
-                  style: note.trouble
-                      ? soft?.copyWith(color: context.statusColors.offline)
-                      : soft,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                  padding, 12, padding, rooms == null ? 16 : 12),
+              child: _Layout(
+                head: _Badge(status),
+                since: Text(_since(summary, now), style: soft),
+                note: note == null
+                    ? null
+                    : Text(
+                        note.text,
+                        style: note.trouble
+                            ? soft?.copyWith(color: context.statusColors.offline)
+                            : soft,
+                      ),
+                uptime: LiveUptime(
+                  startedAt: summary.from,
+                  style: theme.textTheme.headlineMedium?.copyWith(height: 1.1),
                 ),
-          uptime: LiveUptime(
-            startedAt: summary.from,
-            style: theme.textTheme.headlineMedium?.copyWith(height: 1.1),
-          ),
-          caption: Text('Uptime', style: soft),
+                caption: Text('Uptime', style: soft),
+              ),
+            ),
+            ?rooms,
+          ],
         ),
       ),
     );

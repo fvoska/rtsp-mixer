@@ -28,3 +28,15 @@ final orderedCamerasProvider = Provider<List<ProtectCamera>>((ref) {
     ),
   );
 });
+
+/// Ids of all cameras in the user's own order, then those that are saved in it
+/// but not known right now. For every place that shows a running session.
+final roomOrderProvider = Provider<List<String>>((ref) {
+  final cameras = ref.watch(cameraNotifierProvider
+      .select((s) => s.value?.cameras ?? const <ProtectCamera>[]));
+  final saved = ref.watch(settingsProvider.select((s) => s.cameraOrder));
+  return {
+    for (final c in inCustomOrder(cameras, saved)) c.id,
+    ...saved,
+  }.toList();
+});
