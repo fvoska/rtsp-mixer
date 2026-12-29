@@ -34,19 +34,18 @@ class ChannelGeometry {
     required this.batteryAt,
   });
 
-  /// The shortest slot a fader is ever given.
+  /// The shortest slot a fader is ever given. It gives way before anything
+  /// else: most people leave it at 100 and use the volume of the phone.
   static const minSlot = 90.0;
 
-  /// While there is something left to give up, the slot keeps this much.
-  static const _comfortSlot = 130.0;
+  /// Below this a standing channel shares out what there is: speaker and bars
+  /// get smaller together, down to [_leastRadius] and [_leastBars]. Neither
+  /// ever goes: every part of a channel is there in every shape.
+  static const _fullRadius = 44.0;
+  static const _leastRadius = 18.0, _leastBars = 16.0;
 
-  /// Bars on a standing channel without a speaker need this much slot next to
-  /// them. High enough that bars given up for the speaker never come back
-  /// when the speaker goes too.
-  static const _barsSlot = 172.0;
-
-  /// The smallest speaker worth drawing on a standing channel.
-  static const _minRadius = 44.0;
+  /// From here on a strip has room for the speaker beside the name.
+  static const besideWidth = 166.0;
 
   static const _capRoomStanding = (start: 25.0, end: 29.0);
   static const _capRoomLying = 38.0;
@@ -64,13 +63,13 @@ class ChannelGeometry {
   final Offset plug;
 
   /// The square around the round speaker. Null when there is no room for it.
-  final Rect? speaker;
+  final Rect speaker;
 
   /// Name and words.
   final Rect text;
 
   /// Sound of the last minute. Null when there is no room for it.
-  final Rect? bars;
+  final Rect bars;
   final int barCount;
 
   /// The black groove the cap runs in.
@@ -132,7 +131,11 @@ class ChannelGeometry {
   double get menuPadding => form == ChannelForm.slim ? 2 : 4;
 
   double get capWidth => tight || !standing ? 66 : 82;
-  double get capScale => tight || !standing ? 0.86 : 1;
+  double get capScale => switch (form) {
+        ChannelForm.slim => 0.76,
+        ChannelForm.row => 0.86,
+        _ => tight ? 0.86 : 1,
+      };
 
   double get _travelStart => standing
       ? slot.top + _capRoomStanding.start
@@ -200,8 +203,7 @@ class ChannelGeometry {
     }
   }
 
-  /// [speaker] false leaves it out of a standing channel (its picture is on
-  /// screen). [battery] makes room for the popped-out battery. [textHeight] is
+  /// [battery] makes room for the popped-out battery. [textHeight] is
   /// what name and words need when that is more than usual: large text, a name
   /// over two lines. [menuKey] false leaves out the more key; standing, the
   /// mute key takes its place as well. [videoKey] puts the key for the picture
@@ -209,7 +211,6 @@ class ChannelGeometry {
   factory ChannelGeometry.of(
     ChannelForm form,
     Size size, {
-    bool speaker = true,
     bool battery = false,
     double textHeight = 0,
     bool menuKey = true,
@@ -219,9 +220,9 @@ class ChannelGeometry {
     final w = sane(size.width), h = sane(size.height), text = sane(textHeight);
     return switch (form) {
       ChannelForm.strip => 
-        _strip(w, h, speaker, battery, text, menuKey, videoKey),
+        _strip(w, h, battery, text, menuKey, videoKey),
       ChannelForm.radio => 
-        _radio(w, h, speaker, battery, text, menuKey, videoKey),
+        _radio(w, h, battery, text, menuKey, videoKey),
       ChannelForm.row => _row(w, battery, text, menuKey, videoKey),
       ChannelForm.slim => _slim(w, battery, menuKey, videoKey),
     };
@@ -237,45 +238,59 @@ class ChannelGeometry {
   static Rect _box(double l, double t, double r, double b) =>
       Rect.fromLTRB(l, t, math.max(l, r), math.max(t, b));
 
-  static ChannelGeometry _strip(double w, double h, bool wantSpeaker,
-      bool battery, double textHeight, bool menuKey, bool videoKey) {
-    const speakerTop = 48.0, bareTextTop = 52.0;
-    const speakerGap = 12.0, textGap = 3.0, barsHeight = 38.0, barsGap = 16.0;
+  static double _mix(double a, double b, double t) => a + (b - a) * t;
+
+  static ChannelGeometry _strip(double w, double h, bool battery,
+      double textHeight, bool menuKey, bool videoKey) {
+    const speakerTop = 48.0, textGap = 3.0;
+    const fullGap = 12.0, fullBars = 38.0, fullBarsGap = 16.0;
+    const leastGap = 8.0, leastBarsGap = 8.0;
     final tight = w < 140, middle = w / 2;
     final slotEnd = math.max(0.0, h - 82);
     var textH = math.max(tight ? 93.0 : 64.0, textHeight);
 
-    double slotTop(double radius, bool bars) =>
-        (radius > 0 ? speakerTop + 2 * radius + speakerGap : bareTextTop) +
-        textH +
-        textGap +
-        (bars ? barsHeight + barsGap : 0);
-    double slotLeft(double radius, bool bars) =>
-        slotEnd - slotTop(radius, bars);
-
     final maxRadius = math.max(0.0, math.min(w - 26, 146) / 2);
-    final minRadius = math.min(_minRadius, maxRadius);
-    var radius = 0.0, bars = false;
-    final ideal = (slotLeft(0, true) + bareTextTop - speakerTop - speakerGap -
-            _comfortSlot) /
-        2;
-    if (wantSpeaker && minRadius > 0 && ideal >= minRadius) {
-      radius = math.min(ideal, maxRadius);
-      bars = true;
-    } else if (wantSpeaker &&
-        minRadius > 0 &&
-        slotLeft(minRadius, false) >= _comfortSlot) {
-      radius = minRadius;
-    } else if (slotLeft(0, true) >= _barsSlot) {
-      bars = true;
+    final fullRadius = math.min(_fullRadius, maxRadius);
+    // For speaker, bars and slot, with the gaps between them.
+    final free = slotEnd - speakerTop - textH - textGap;
+    var radius =
+        (free - fullGap - fullBars - fullBarsGap - minSlot) / 2;
+    var gap = fullGap, barsHeight = fullBars, barsGap = fullBarsGap;
+    // A low and wide one has the speaker beside the name.
+    var beside = false;
+    if (radius >= fullRadius) {
+      radius = math.min(radius, maxRadius);
     } else {
-      final room = slotEnd - minSlot - textGap - bareTextTop;
-      textH = math.min(textH, math.max(28, room));
+      const least = 2 * _leastRadius + leastGap + _leastBars + leastBarsGap;
+      final full = 2 * fullRadius + fullGap + fullBars + fullBarsGap;
+      beside = w >= besideWidth && free - least < minSlot;
+      final t = beside
+          ? ((slotEnd - speakerTop - 4 - textH - textGap - minSlot - 24) /
+                  30)
+              .clamp(0.0, 1.0)
+          : ((free - minSlot - 0.5 - least) / (full - least)).clamp(0.0, 1.0);
+      radius = beside ? 23 : _mix(_leastRadius, fullRadius, t);
+      gap = _mix(leastGap, fullGap, t);
+      barsHeight = _mix(_leastBars, fullBars, t);
+      barsGap = _mix(leastBarsGap, fullBarsGap, t);
+      final others = (beside ? 4 : 2 * radius + gap) + barsHeight + barsGap;
+      // Before the slot gets too short the words get smaller.
+      textH = math.min(
+          textH,
+          math.max(
+              28, slotEnd - speakerTop - textGap - others - minSlot));
     }
+    radius = math.min(radius, maxRadius);
 
-    final textTop =
-        radius > 0 ? speakerTop + 2 * radius + speakerGap : bareTextTop;
-    final top = slotTop(radius, bars);
+    final textTop = beside ? speakerTop + 4 : speakerTop + 2 * radius + gap;
+    final textLeft = beside ? 12 + 2 * radius + 4 : 6.0;
+    final speaker = Rect.fromCircle(
+        center: beside
+            ? Offset(12 + radius, textTop + radius + 2)
+            : Offset(middle, speakerTop + radius),
+        radius: radius);
+    final barsTop = textTop + textH + textGap;
+    final top = barsTop + barsHeight + barsGap;
     final keyW = tight ? ((w - 12) / 2).clamp(0.0, 48.0) : (w - 34) / 2;
     final keyX = tight ? ((w - 2 * keyW - 4) / 2).clamp(0.0, 7.0) : 12.0;
     final keyY = math.max(0.0, h - 64);
@@ -306,14 +321,9 @@ class ChannelGeometry {
         if (video == null) Offset(w - 16, 18),
       ],
       plug: Offset(plugX, 26),
-      speaker: radius > 0
-          ? Rect.fromCircle(
-              center: Offset(middle, speakerTop + radius), radius: radius)
-          : null,
-      text: _box(6, textTop, w - 6, textTop + textH),
-      bars: bars
-          ? _box(12, top - barsGap - barsHeight, w - 12, top - barsGap)
-          : null,
+      speaker: speaker,
+      text: _box(textLeft, textTop, w - 6, textTop + textH),
+      bars: _box(12, barsTop, w - 12, barsTop + barsHeight),
       barCount: 12,
       slot: _box(middle - 8, top, middle + 8, slotEnd),
       grip: _box(4, top, w - 4, slotEnd),
@@ -325,13 +335,13 @@ class ChannelGeometry {
       menu: _box(8, menuTop, w - 8, menuEnd),
       menuColumns: columns,
       hasBattery: battery,
-      batteryAt: Offset(math.min(34, middle - 30), radius > 0 ? 34 : 30),
+      batteryAt: Offset(math.min(34, middle - 30), beside ? 30 : 34),
     );
   }
 
-  static ChannelGeometry _radio(double w, double h, bool wantSpeaker,
-      bool battery, double textHeight, bool menuKey, bool videoKey) {
-    const speakerGap = 18.0, textGap = 10.0, wantedBars = 44.0, minBars = 30.0;
+  static ChannelGeometry _radio(double w, double h, bool battery,
+      double textHeight, bool menuKey, bool videoKey) {
+    const speakerGap = 18.0, textGap = 10.0, wantedBars = 44.0;
     final hasHandle = h >= 400;
     final top = hasHandle ? 56.0 : 0.0;
     final start = top + 28, end = math.max(0.0, h - 92);
@@ -339,22 +349,21 @@ class ChannelGeometry {
     var textH = math.max(74.0, textHeight);
 
     final maxRadius = ((w - 142) / 2).clamp(0.0, 130.0);
-    final minRadius = math.min(_minRadius, maxRadius);
-    var radius = 0.0;
-    if (wantSpeaker && minRadius > 0) {
-      final withBars = (free - speakerGap - textH - textGap - wantedBars) / 2;
-      final without = (free - speakerGap - textH) / 2;
-      if (withBars >= minRadius) {
-        radius = math.min(withBars, maxRadius);
-      } else if (without >= minRadius) {
-        radius = math.min(without, minRadius);
-      }
+    final fullRadius = math.min(_fullRadius, maxRadius);
+    // For speaker and bars.
+    final room = free - speakerGap - textH - textGap;
+    var radius = (room - wantedBars) / 2;
+    if (radius < fullRadius) {
+      const least = 2 * _leastRadius + _leastBars;
+      final t = ((room - least) / (2 * fullRadius + wantedBars - least))
+          .clamp(0.0, 1.0);
+      radius = _mix(_leastRadius, fullRadius, t);
     }
-    final textTop = radius > 0 ? start + 2 * radius + speakerGap : start;
-    textH = math.min(textH, math.max(28, end - textTop));
+    radius = math.min(radius, maxRadius);
+    final textTop = start + 2 * radius + speakerGap;
+    textH = math.min(
+        textH, math.max(28, end - textTop - textGap - _leastBars));
     final barsTop = math.max(textTop + textH + textGap, end - 240);
-    // The battery would sit on the name when there is no speaker above it.
-    final textLeft = battery && radius == 0 ? 54.0 : 22.0;
     final fader = w - 56;
     final keyY = math.max(0.0, h - 76);
     // Ends above the name, unless that leaves too little for five keys.
@@ -371,12 +380,10 @@ class ChannelGeometry {
       hasHandle: hasHandle,
       screws: [Offset(16, top + 18), Offset(w - 16, top + 18)],
       plug: Offset(w - 32, top + 26),
-      speaker: radius > 0
-          ? Rect.fromCircle(
-              center: Offset((w - 94) / 2, start + radius), radius: radius)
-          : null,
-      text: _box(textLeft, textTop, w - 112, textTop + textH),
-      bars: end - barsTop >= minBars ? _box(26, barsTop, w - 116, end) : null,
+      speaker: Rect.fromCircle(
+          center: Offset((w - 94) / 2, start + radius), radius: radius),
+      text: _box(22, textTop, w - 112, textTop + textH),
+      bars: _box(26, barsTop, w - 116, end),
       barCount: 24,
       slot: _box(fader - 8, top + 70, fader + 8, end),
       grip: _box(w - 100, top + 70, w - 12, end),
@@ -397,7 +404,7 @@ class ChannelGeometry {
       bool menuKey, bool videoKey) {
     const h = kRowChannelHeight, fader = 124.0, barsEnd = 94.0;
     final double textEnd =
-        math.min(barsEnd, 12 + math.max(56, textHeight));
+        math.min(barsEnd - _leastBars, 12 + math.max(56, textHeight));
     return ChannelGeometry._(
       form: ChannelForm.row,
       size: Size(w, h),
@@ -408,9 +415,7 @@ class ChannelGeometry {
       plug: const Offset(15, 53),
       speaker: Rect.fromCircle(center: const Offset(68, 53), radius: 37),
       text: _box(114, 12, w - (videoKey ? 74 : battery ? 46 : 12), textEnd),
-      bars: barsEnd - textEnd >= 10
-          ? _box(116, textEnd, w - 12, barsEnd)
-          : null,
+      bars: _box(116, textEnd, w - 12, barsEnd),
       barCount: 24,
       slot: _box(78, fader - 8, w - 78, fader + 8),
       grip: _box(72, fader - 25, w - 72, fader + 25),
@@ -426,10 +431,12 @@ class ChannelGeometry {
 
   static ChannelGeometry _slim(
       double w, bool battery, bool menuKey, bool videoKey) {
-    const h = kSlimChannelHeight, fader = 74.0;
-    // A short one does without the speaker: name and fader take its place.
+    const h = kSlimChannelHeight, fader = 86.0;
+    // A short one has its speaker in the corner, above the plug.
     final short = w < (videoKey ? 330 : 280);
     final left = short ? 34.0 : 98.0;
+    // The battery takes the place of the key a phone does not have.
+    final keys = videoKey ? 110.0 : (short && battery ? 82.0 : 58.0);
     return ChannelGeometry._(
       form: ChannelForm.slim,
       size: Size(w, h),
@@ -437,23 +444,22 @@ class ChannelGeometry {
       bodyRadius: 26,
       hasHandle: false,
       screws: const [],
-      plug: const Offset(15, 52),
+      plug: Offset(15, short ? 65 : 55),
       speaker: short
-          ? null
-          : Rect.fromCircle(center: const Offset(60, 52), radius: 29),
-      text: _box(
-          short && battery ? 46 : left, 5, w - (videoKey ? 110 : 58), 45),
-      bars: null,
-      barCount: 0,
+          ? Rect.fromCircle(center: const Offset(24, 28), radius: 16)
+          : Rect.fromCircle(center: const Offset(60, 55), radius: 29),
+      text: _box(short ? 46 : left, 5, w - keys, 44),
+      bars: _box(left, 47, w - 62, 63),
+      barCount: short ? 18 : 24,
       slot: _box(left, fader - 8, w - 62, fader + 8),
-      grip: _box(left - 6, fader - 24, w - 56, fader + 26),
-      mute: Rect.fromLTWH(w - 56, 51, 56, 50),
+      grip: _box(left - 6, h - 48, w - 56, h),
+      mute: Rect.fromLTWH(w - 56, 59, 56, 50),
       more: menuKey ? Rect.fromLTWH(w - 56, 3, 56, 48) : null,
-      video: videoKey ? Rect.fromLTWH(w - 106, 3, 50, 47) : null,
+      video: videoKey ? Rect.fromLTWH(w - 106, 3, 50, 44) : null,
       menu: _box(6, 3, w - 60, h - 6),
       menuColumns: 3,
       hasBattery: battery,
-      batteryAt: const Offset(26, 24),
+      batteryAt: short ? Offset(w - 70, 26) : const Offset(26, 24),
     );
   }
 

@@ -65,7 +65,7 @@ const _sizes = <ChannelForm, Size>{
   ChannelForm.strip: Size(178, 620),
   ChannelForm.radio: Size(366, 640),
   ChannelForm.row: Size(366, 156),
-  ChannelForm.slim: Size(366, 104),
+  ChannelForm.slim: Size(366, 112),
 };
 
 const _smallest = <(ChannelForm, Size)>[
@@ -74,7 +74,7 @@ const _smallest = <(ChannelForm, Size)>[
   (ChannelForm.strip, Size(178, 330)),
   (ChannelForm.radio, Size(280, 330)),
   (ChannelForm.row, Size(300, 156)),
-  (ChannelForm.slim, Size(300, 104)),
+  (ChannelForm.slim, Size(300, 112)),
 ];
 
 /// A room whose state answers its actions, like the monitor does.
@@ -120,7 +120,6 @@ Future<void> _pump(
   bool pictureOn = false,
   bool video = true,
   bool quality = true,
-  bool showSpeaker = true,
   bool showMenu = true,
   double textScale = 1,
 }) {
@@ -147,7 +146,6 @@ Future<void> _pump(
                 actions: desk.actions(video: video, quality: quality),
                 batterySaver: saver,
                 pictureOn: pictureOn,
-                showSpeaker: showSpeaker,
                 showMenu: showMenu,
               );
             }),
@@ -269,19 +267,11 @@ void main() {
       expect(find.bySemanticsLabel('Mute Nursery'), findsOneWidget);
     });
 
-    testWidgets('a picture takes the speaker of a standing channel',
-        (tester) async {
+    testWidgets('a picture takes nothing from the channel', (tester) async {
       await _pump(tester, _Desk(_cam()));
-      expect(_geometry(tester).speaker, isNotNull);
+      final before = _geometry(tester);
       await _pump(tester, _Desk(_cam()), pictureOn: true);
-      expect(_geometry(tester).speaker, isNull);
-      final beside = _geometry(tester);
-
-      // Its neighbour gives the speaker up too, so the faders stay level, but
-      // its own picture is still off.
-      await _pump(tester, _Desk(_cam()), showSpeaker: false);
-      expect(_geometry(tester).speaker, isNull);
-      expect(_geometry(tester).grip, beside.grip);
+      expect(_geometry(tester), before);
     });
 
     testWidgets('the picture has its own key, which tells whether it is on',
@@ -567,7 +557,7 @@ void main() {
         (tester) async {
       final desk = _Desk(_cam());
       await _pump(tester, desk,
-          form: ChannelForm.slim, size: const Size(216, 104));
+          form: ChannelForm.slim, size: const Size(216, 112));
       await tester.tap(find.bySemanticsLabel('More options for Nursery'));
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));

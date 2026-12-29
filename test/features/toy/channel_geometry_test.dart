@@ -7,11 +7,13 @@ import 'package:rtsp_mixer/features/toy/models/channel_contract.dart';
 import 'package:rtsp_mixer/features/toy/models/channel_dress.dart';
 import 'package:rtsp_mixer/features/toy/models/channel_geometry.dart';
 import 'package:rtsp_mixer/features/toy/models/channel_palette.dart';
+import 'package:rtsp_mixer/features/toy/models/monitor_layout.dart';
 
 /// Every size a monitor layout may hand out, and a few in between.
 Iterable<(ChannelForm, Size)> _sizes() sync* {
   for (var h = 330.0; h <= 900; h += 15) {
     for (final w in [100.0, 107.0, 115.0, 139.0, 140.0, 178.0, 230.0, 300.0]) {
+      if (h < minStandingHeight(w)) continue;
       yield (ChannelForm.strip, Size(w, h));
     }
     for (final w in [280.0, 320.0, 366.0, 400.0, 460.0]) {
@@ -29,21 +31,15 @@ Iterable<(ChannelForm, Size)> _sizes() sync* {
 
 Iterable<(String, ChannelGeometry)> _all() sync* {
   for (final (form, size) in _sizes()) {
-    for (final speaker in [true, false]) {
-      for (final battery in [true, false]) {
-        for (final text in [0.0, 80.0, 130.0]) {
-          // Only a phone has a battery, and a phone has no picture.
-          for (final video in [if (!battery) true, false]) {
-            yield (
-              '${form.name} $size speaker=$speaker battery=$battery '
-                  'text=$text video=$video',
-              ChannelGeometry.of(form, size,
-                  speaker: speaker,
-                  battery: battery,
-                  textHeight: text,
-                  videoKey: video),
-            );
-          }
+    for (final battery in [true, false]) {
+      for (final text in [0.0, 80.0, 130.0]) {
+        // Only a phone has a battery, and a phone has no picture.
+        for (final video in [if (!battery) true, false]) {
+          yield (
+            '${form.name} $size battery=$battery text=$text video=$video',
+            ChannelGeometry.of(form, size,
+                battery: battery, textHeight: text, videoKey: video),
+          );
         }
       }
     }
@@ -69,8 +65,8 @@ void main() {
           'mute': g.mute,
           'more': g.more!,
           'video': ?g.video,
-          'speaker': ?g.speaker,
-          'bars': ?g.bars,
+          'speaker': g.speaker,
+          'bars': g.bars,
         };
         final face = g.body.inflate(0.01);
         for (final MapEntry(key: name, value: rect) in parts.entries) {
@@ -164,37 +160,33 @@ void main() {
       }
     });
 
-    test('getting shorter: speaker shrinks, then the bars go, then the speaker',
-        () {
-      for (final w in [100.0, 115.0, 178.0, 300.0]) {
-        var radius = double.infinity;
-        var bars = true, speaker = true;
-        for (var h = 900.0; h >= 330; h -= 1) {
-          final g = ChannelGeometry.of(ChannelForm.strip, Size(w, h));
-          final r = (g.speaker?.width ?? 0) / 2;
-          expect(r, lessThanOrEqualTo(radius + 0.01), reason: '$w x $h');
-          if (g.speaker != null) {
-            expect(r, greaterThanOrEqualTo(math.min(44, (w - 26) / 2) - 0.01));
-          }
-          if (g.bars != null) expect(bars, isTrue, reason: 'bars back at $h');
-          if (g.speaker != null) expect(speaker, isTrue, reason: 'back at $h');
-          if (g.speaker == null) expect(g.bars, isNull, reason: '$w x $h');
-          radius = r;
-          bars = g.bars != null;
-          speaker = g.speaker != null;
-        }
-        expect(speaker, isFalse, reason: 'no speaker left at 330, width $w');
+    test('every part is there at every size, and large enough to see', () {
+      for (final (why, g) in _all()) {
+        expect(g.speaker.width, greaterThanOrEqualTo(31), reason: why);
+        expect(g.bars.height, greaterThanOrEqualTo(13), reason: why);
+        expect(g.bars.width, greaterThanOrEqualTo(76), reason: why);
+        expect(g.barCount, greaterThan(9), reason: why);
+        expect(g.text.height, greaterThanOrEqualTo(38), reason: why);
       }
     });
 
-    test('a picture takes the speaker away but not the bars', () {
-      final g = ChannelGeometry.of(ChannelForm.strip, const Size(178, 436),
-          speaker: false);
-      expect(g.speaker, isNull);
-      expect(g.bars, isNotNull);
-      final row = ChannelGeometry.of(ChannelForm.row, const Size(366, 156),
-          speaker: false);
-      expect(row.speaker, isNotNull, reason: 'lying channels keep theirs');
+    test('getting shorter: speaker and bars shrink, and never jump back', () {
+      for (final w in [100.0, 115.0, 178.0, 300.0]) {
+        var radius = double.infinity, bars = double.infinity;
+        for (var h = 900.0; h >= minStandingHeight(w); h -= 1) {
+          final g = ChannelGeometry.of(ChannelForm.strip, Size(w, h));
+          // Beside the name it may be a little larger than above it.
+          final slack = w >= ChannelGeometry.besideWidth ? 5.1 : 0.01;
+          final r = g.speaker.width / 2;
+          expect(r, lessThanOrEqualTo(radius + slack), reason: '$w x $h');
+          if (w < ChannelGeometry.besideWidth) {
+            expect(g.bars.height, lessThanOrEqualTo(bars + 0.01),
+                reason: '$w x $h');
+          }
+          radius = r;
+          bars = g.bars.height;
+        }
+      }
     });
 
     test('without a menu a standing channel has one wide mute key', () {
@@ -243,10 +235,10 @@ void main() {
       expect(row.slot, const Rect.fromLTRB(78, 116, 288, 132));
       expect(row.bars, const Rect.fromLTRB(116, 68, 354, 94));
 
-      final slim = ChannelGeometry.of(ChannelForm.slim, const Size(366, 104));
-      expect(slim.speaker, const Rect.fromLTWH(31, 23, 58, 58));
-      expect(slim.slot, const Rect.fromLTRB(98, 66, 304, 82));
-      expect(slim.bars, isNull);
+      final slim = ChannelGeometry.of(ChannelForm.slim, const Size(366, 112));
+      expect(slim.speaker, const Rect.fromLTWH(31, 26, 58, 58));
+      expect(slim.slot, const Rect.fromLTRB(98, 78, 304, 94));
+      expect(slim.bars, const Rect.fromLTRB(98, 47, 304, 63));
     });
 
     test('the cap runs from the quiet end to the loud end', () {
@@ -283,7 +275,7 @@ void main() {
               textHeight: double.nan, battery: true);
           for (final r in [
             g.body, g.text, g.slot, g.grip, g.mute, g.more!, g.menu, //
-            g.tapeAt(double.nan), ?g.speaker, ?g.bars,
+            g.tapeAt(double.nan), g.speaker, g.bars,
           ]) {
             expect(r.isFinite && r.width >= 0 && r.height >= 0, isTrue,
                 reason: '$form $size $r');

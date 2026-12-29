@@ -29,15 +29,17 @@ class PlainGeometry {
     required this.video,
   });
 
-  /// The shortest slot a standing fader is ever given.
+  /// The shortest slot a standing fader is ever given. It gives way before the
+  /// chart: most people leave it at 100 and use the volume of the phone.
   static const minSlot = 90.0;
 
   static const lyingHeader = 48.0;
   static const _standingHeader = 70.0;
 
-  /// While there is a chart to take from, the slot keeps this much.
-  static const _comfortSlot = 130.0;
   static const _minChart = 36.0, _maxChart = 260.0;
+
+  /// Where that does not fit, the bars alone, without the line of times.
+  static const _smallChart = 20.0, _smallGap = 8.0;
   static const _chartGap = 12.0, _axisGap = 8.0;
 
   final Size size;
@@ -49,13 +51,14 @@ class PlainGeometry {
   /// The band behind name and words.
   final Rect header;
 
-  /// The bars of the last minute. Null when there is no room for them.
-  final Rect? chart;
+  /// The bars of the last minute, in every form.
+  final Rect chart;
 
   /// The line of time labels under [chart]. Null when there is none.
   final Rect? axis;
 
-  /// Where a sentence may stand instead of the chart.
+  /// Where a sentence may stand instead of the chart, empty when that is too
+  /// small.
   final Rect sentence;
 
   /// Current level, beside a standing fader.
@@ -110,7 +113,7 @@ class PlainGeometry {
       );
     }
     final bottom = math.max(0.0, math.min(mute.top, more.top) - 10);
-    final wanted = slot.top - (chart == null ? _chartGap : 40);
+    final wanted = slot.top - (axis == null ? _chartGap : 40);
     bool fits(int columns) =>
         bottom - header.bottom >= (items / columns).ceil() * 44;
     final columns = fits(1) || size.width < 240 ? 1 : 2;
@@ -128,9 +131,7 @@ class PlainGeometry {
 
   /// [headerHeight] is what name and words need now, [headerReserve] what
   /// they may come to need in another state. [valueWidth] is what "100%"
-  /// takes. [pictureOn] gives the fader more of the height: the room is on
-  /// screen, so its chart matters less. [videoKey] asks for a key for the
-  /// picture.
+  /// takes. [videoKey] asks for a key for the picture.
   factory PlainGeometry.of(
     ChannelForm form,
     Size size, {
@@ -138,7 +139,6 @@ class PlainGeometry {
     double headerReserve = 0,
     double valueWidth = 40,
     double textScale = 1,
-    bool pictureOn = false,
     bool videoKey = false,
   }) {
     double sane(double v) => v.isFinite ? v.clamp(0.0, 4000.0) : 0;
@@ -151,7 +151,6 @@ class PlainGeometry {
           sane(headerHeight),
           math.max(sane(headerHeight), sane(headerReserve)),
           sane(textScale),
-          pictureOn,
           videoKey,
         ),
       ChannelForm.row ||
@@ -165,7 +164,7 @@ class PlainGeometry {
       Rect.fromLTRB(l, t, math.max(l, r), math.max(t, b));
 
   static PlainGeometry _standing(double w, double h, double headerHeight,
-      double headerReserve, double textScale, bool pictureOn, bool videoKey) {
+      double headerReserve, double textScale, bool videoKey) {
     final narrow = w < 150, middle = w / 2;
     // Too narrow for three keys in a row: mute gets a row of its own, also in
     // a room without a camera, whose fader stands beside the others.
@@ -183,18 +182,19 @@ class PlainGeometry {
     final axisBlock = _axisGap + axisHeight + 19;
     final room = math.max(0.0, end - _standingHeader);
     final slotHeight =
-        math.max(room * (pictureOn ? 0.6 : 0.5), math.min(_comfortSlot, room));
+        math.max(room * 0.4, math.min(minSlot, room));
     var top = math.min(end - slotHeight, under + axisBlock + _maxChart);
     final chartTop = header.bottom + _chartGap;
     final lowest = math.max(under, headerReserve + _chartGap);
     final hasChart = top - axisBlock - lowest >= _minChart;
-    if (!hasChart) top = lowest;
+    if (!hasChart) top = lowest + _smallChart + _smallGap;
     top = math.max(0, math.min(top, end - minSlot));
 
     final slot = _box(middle - 3, top, middle + 3, end);
     final capSize = Size(w < 120 ? 52 : (narrow ? 60 : 72), 36);
-    final chart =
-        hasChart ? _box(pad, chartTop, w - pad, top - axisBlock) : null;
+    final chart = hasChart
+        ? _box(pad, chartTop, w - pad, top - axisBlock)
+        : _box(pad, top - _smallGap - _smallChart, w - pad, top - _smallGap);
     final keyY = math.max(0.0, h - 64);
     final Rect mute, more;
     Rect? video;
@@ -224,11 +224,11 @@ class PlainGeometry {
       pad: pad,
       header: header,
       chart: chart,
-      axis: chart == null
-          ? null
-          : Rect.fromLTWH(pad, chart.bottom + _axisGap, chart.width,
-              axisHeight),
-      sentence: chart == null
+      axis: hasChart
+          ? Rect.fromLTWH(pad, chart.bottom + _axisGap, chart.width,
+              axisHeight)
+          : null,
+      sentence: !hasChart
           ? Rect.zero
           : _box(pad, header.bottom + 14, w - pad, chart.bottom),
       meter: Rect.fromLTWH(
@@ -257,21 +257,22 @@ class PlainGeometry {
     final faderX = video == null ? 60.0 : 108.0;
     final axisHeight = 13 * textScale;
     final hasAxis = h >= 240;
-    final chart = h >= 140
-        ? _box(pad, 54, w - pad,
-            controls - (hasAxis ? 15 + axisHeight : 4))
-        : null;
+    final isLow = h < 140;
+    final chart = isLow
+        ? _box(pad, lyingHeader, w - pad, math.max(lyingHeader + 10, controls - 2))
+        : _box(pad, 54, w - pad,
+            controls - (hasAxis ? 15 + axisHeight : 4));
     return PlainGeometry._(
       size: Size(w, h),
       standing: false,
       pad: pad,
       header: Rect.fromLTWH(0, 0, w, math.min(h, lyingHeader)),
       chart: chart,
-      axis: chart == null || !hasAxis
+      axis: !hasAxis
           ? null
           : Rect.fromLTWH(
               pad, chart.bottom + _axisGap, chart.width, axisHeight),
-      sentence: chart == null
+      sentence: isLow
           ? Rect.zero
           : _box(pad, 56, w - pad, controls),
       meter: null,

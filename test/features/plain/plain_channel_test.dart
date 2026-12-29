@@ -17,7 +17,7 @@ import 'plain_harness.dart';
 
 const _strip = (form: ChannelForm.strip, size: Size(195, 600));
 const _row = (form: ChannelForm.row, size: Size(390, 156));
-const _slim = (form: ChannelForm.slim, size: Size(390, 104));
+const _slim = (form: ChannelForm.slim, size: Size(390, 112));
 
 /// Sizes a monitor may ask for, at both ends and in between.
 const _shapes = [
@@ -29,8 +29,8 @@ const _shapes = [
   (form: ChannelForm.radio, size: Size(300, 330)),
   (form: ChannelForm.radio, size: Size(390, 666)),
   (form: ChannelForm.radio, size: Size(480, 900)),
-  (form: ChannelForm.slim, size: Size(300, 104)),
-  (form: ChannelForm.slim, size: Size(480, 104)),
+  (form: ChannelForm.slim, size: Size(300, 112)),
+  (form: ChannelForm.slim, size: Size(480, 112)),
   (form: ChannelForm.row, size: Size(300, 140)),
   (form: ChannelForm.row, size: Size(390, 156)),
   (form: ChannelForm.row, size: Size(300, 240)),

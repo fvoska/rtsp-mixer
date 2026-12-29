@@ -61,14 +61,12 @@ void main() {
       expect(l.scrolls, isFalse);
     });
 
-    test('five and six slim rows fit, seven scroll', () {
-      for (final n in [5, 6]) {
-        final l = _layout(_phone, n);
-        expect(_forms(l), everyElement(ChannelForm.slim));
-        expect(l.rooms.map((r) => r.rect.height), everyElement(104));
-        expect(l.scrolls, isFalse, reason: '$n rooms');
-      }
-      expect(_layout(_phone, 7).scrolls, isTrue);
+    test('five slim rows fit, six scroll', () {
+      final five = _layout(_phone, 5);
+      expect(_forms(five), everyElement(ChannelForm.slim));
+      expect(five.rooms.map((r) => r.rect.height), everyElement(112));
+      expect(five.scrolls, isFalse);
+      expect(_layout(_phone, 6).scrolls, isTrue);
     });
   });
 
@@ -106,10 +104,8 @@ void main() {
       for (final r in l.rooms) {
         final tile = r.picture!;
         expect(tile.room, r.room);
-        expect(tile.rect.size, const Size(366, 206));
+        expect(tile.rect.width, greaterThan(350));
         expect(r.rect.top - tile.rect.bottom, 4);
-        // Picture and row together, as on the canvas.
-        expect(r.rect.bottom - tile.rect.top, 314);
       }
       expect(l.scrolls, isFalse);
     });
@@ -124,19 +120,17 @@ void main() {
 
     test('three pictures of three rooms are one large and two small', () {
       final l = _layout(_phone, 3, pictures: {0, 1, 2});
-      expect(l.wallHeight, 313);
-      expect(l.wall.map((t) => t.rect.size), [
-        const Size(366, 206),
-        const Size(180, 101),
-        const Size(180, 101),
-      ]);
+      // The large one gives the three channels their room.
+      expect(l.wall.first.rect.width, greaterThan(300));
+      expect(l.wall.skip(1).map((t) => t.rect.size),
+          everyElement(const Size(180, 101)));
       expect(_forms(l), everyElement(ChannelForm.slim));
       expect(l.scrolls, isFalse);
     });
 
     test('four and six pictures are two columns', () {
       final four = _layout(_phone, 4, pictures: _first(4));
-      expect(four.wallHeight, 208);
+      expect(four.wallHeight, inInclusiveRange(180, 208));
       expect(four.wall, hasLength(4));
       expect(four.scrolls, isFalse);
 
@@ -147,7 +141,7 @@ void main() {
 
     test('an odd number offers a room that has no picture yet', () {
       final l = _layout(_phone, 4, pictures: {0, 1, 3});
-      expect(l.wallHeight, 208);
+      expect(l.wallHeight, inInclusiveRange(180, 208));
       expect(l.wall.last.room, 2);
       expect(l.wall.last.kind, TileKind.offer);
 
@@ -170,12 +164,12 @@ void main() {
   });
 
   group('short phones', () {
-    test('a radio or strips below 330 dp lie down', () {
+    test('a radio below 330 dp and narrow strips below 390 lie down', () {
       expect(_forms(_layout(const Size(390, 352), 1)), [ChannelForm.radio]);
       expect(_forms(_layout(const Size(390, 351), 1)), [ChannelForm.row]);
-      expect(_forms(_layout(const Size(390, 352), 3)),
+      expect(_forms(_layout(const Size(390, 412), 3)),
           everyElement(ChannelForm.strip));
-      expect(_forms(_layout(const Size(390, 351), 3)),
+      expect(_forms(_layout(const Size(390, 411), 3)),
           everyElement(ChannelForm.slim));
     });
 
@@ -274,7 +268,7 @@ void main() {
       expect(l.isPaired, isTrue);
       expect(l.scrolls, isFalse);
       for (final r in l.rooms) {
-        expect(r.picture!.rect.height, greaterThanOrEqualTo(118));
+        expect(r.picture!.rect.height, greaterThanOrEqualTo(112));
         expect(r.picture!.rect.center.dx, r.rect.center.dx);
       }
     });
@@ -410,7 +404,7 @@ void _check(Size size, int n, Set<int> pictures, Set<int> noCamera) {
   for (final r in l.rooms) {
     switch (r.form) {
       case ChannelForm.slim:
-        expect(r.rect.height, 104, reason: why);
+        expect(r.rect.height, 112, reason: why);
         expect(r.rect.width, greaterThanOrEqualTo(204), reason: why);
       case ChannelForm.row:
         expect(r.rect.height, 156, reason: why);

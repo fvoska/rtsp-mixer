@@ -69,7 +69,7 @@ void main() {
     (form: ChannelForm.strip, size: Size(195, 600)),
     (form: ChannelForm.strip, size: Size(100, 340)),
     (form: ChannelForm.row, size: Size(390, 260)),
-    (form: ChannelForm.slim, size: Size(390, 104)),
+    (form: ChannelForm.slim, size: Size(390, 112)),
   ];
 
   for (final MapEntry(key: themeName, value: theme) in plainThemes.entries) {
@@ -145,7 +145,7 @@ void main() {
           camera: state.camera,
           saver: state.saver,
           form: ChannelForm.slim,
-          size: const Size(390, 104)));
+          size: const Size(390, 112)));
       final says = tester
           .widgetList<Text>(find.descendant(
               of: find.byType(PlainChannel), matching: find.byType(Text)))

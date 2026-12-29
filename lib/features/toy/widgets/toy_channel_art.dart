@@ -159,7 +159,8 @@ void paintSticker(
     ..save()
     ..translate(spot.x * r, spot.y * r)
     ..rotate(spot.turn)
-    ..scale(r * 0.33 / radius * spot.scale);
+    // On a small speaker not as small as that would make it.
+    ..scale(math.max(r * 0.33, 7) / radius * spot.scale);
   if (picture != null && isCut) {
     final all = Offset.zero &
         Size(picture.width.toDouble(), picture.height.toDouble());

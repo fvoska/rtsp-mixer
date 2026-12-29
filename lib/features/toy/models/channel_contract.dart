@@ -14,13 +14,13 @@ enum ChannelForm {
   /// Lies down, 156 high.
   row,
 
-  /// Lies down, 104 high.
+  /// Lies down, 112 high.
   slim,
 }
 
 /// Height of the lying forms; the standing ones fill what they are given.
 const kRowChannelHeight = 156.0;
-const kSlimChannelHeight = 104.0;
+const kSlimChannelHeight = 112.0;
 
 /// Everything a channel can ask for. The channel never touches a provider or
 /// a player itself.

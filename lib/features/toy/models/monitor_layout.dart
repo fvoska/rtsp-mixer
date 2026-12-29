@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 
 import 'channel_contract.dart';
+import 'channel_geometry.dart';
 
 /// What a tile of the picture wall shows.
 enum TileKind {
@@ -28,6 +29,12 @@ const kAlwaysInSight = 4;
 
 /// Below this a standing channel has no fader left worth having.
 const kMinStandingHeight = 330.0;
+
+/// The same for channels as narrow as [width]: there the speaker cannot move
+/// beside the name, and nothing may be left out.
+double minStandingHeight(double width) => width < ChannelGeometry.besideWidth
+    ? kMinStandingHeight + 60
+    : kMinStandingHeight;
 
 @immutable
 class PictureSpot {
@@ -316,13 +323,17 @@ class _Planner {
       }
     }
     if (n == 3 && shown.length == 3) {
-      final big = _tileHeight(inner);
-      final small = _grid(shown.sublist(1), 2,
-          top: space.tileTop + big + space.tileGap);
-      final h = big + space.tileGap + small.height;
-      if (h <= wanted) {
+      final low = _grid(shown.sublist(1), 2).height;
+      // The large one gives way, as long as it is still a large one.
+      final full = _tileHeight(inner);
+      final big = math.min(full, (wanted - space.tileGap - low).floorToDouble());
+      final w = big >= full ? inner : _tileWidth(math.max(0, big));
+      if (w > kBigTileWidth) {
+        final small = _grid(shown.sublist(1), 2,
+            top: space.tileTop + big + space.tileGap);
+        final h = big + space.tileGap + small.height;
         return _phoneDesk([
-          _tile(shown.first, pad, space.tileTop, inner, big),
+          _tile(shown.first, (width - w) / 2, space.tileTop, w, big),
           ...small.tiles,
         ], h);
       }
@@ -330,8 +341,29 @@ class _Planner {
 
     // Lines of small pictures. A hole at the end offers another room.
     final lines = (shown.length / 2).ceil();
-    final grid =
-        _grid([...shown, ..._offers(2 * lines - shown.length)], 2);
+    final tiles = [...shown, ..._offers(2 * lines - shown.length)];
+    var grid = _grid(tiles, 2);
+    // Rather a little lower than a channel out of sight.
+    final over = _slimDesk(n) - (height - space.tileTop - grid.height);
+    if (over > 0 && over <= 16 * lines) {
+      final old = grid.tiles.first.rect.height;
+      final h = (old - over / lines).floorToDouble();
+      grid = space.isFlush
+          // Edge to edge they stay as wide and lose a little above and below.
+          ? (
+              tiles: [
+                for (final (i, t) in grid.tiles.indexed)
+                  PictureSpot(
+                    room: t.room,
+                    kind: t.kind,
+                    rect: Rect.fromLTWH(t.rect.left,
+                        t.rect.top - (i ~/ 2) * (old - h), t.rect.width, h),
+                  ),
+              ],
+              height: grid.height - lines * (old - h),
+            )
+          : _grid(tiles, 2, maxTileHeight: h);
+    }
     final left = height - space.tileTop - grid.height;
     // A row and a half still tells that there is more below.
     if (left >= math.min(_slimDesk(n), 168)) {
@@ -372,7 +404,7 @@ class _Planner {
     final standing = left - space.standTop - space.bottom;
     final gap = space.stripGap;
     final w = _share(n, gap);
-    final stands = standing >= kMinStandingHeight &&
+    final stands = standing >= minStandingHeight(w) &&
         (n == 1 ||
             (n <= 3 &&
                 w >= _minStripWidth &&
@@ -402,7 +434,7 @@ class _Planner {
     if (shown.isEmpty) {
       final w = _atMost(260, _share(n, gap));
       final h = _atMost(720, height - space.standTop - bottom);
-      if (w < 140 || h < kMinStandingHeight) {
+      if (w < 140 || h < minStandingHeight(w)) {
         return _lying(const [], 0, columns: 2);
       }
       RoomSpot spot(int i) {
@@ -438,7 +470,7 @@ class _Planner {
     if (column < 140) return null;
     final th = _tileHeight(column);
     final h = _atMost(720, height - space.standTop - th - cable - bottom);
-    if (h < kMinStandingHeight) return null;
+    if (h < minStandingHeight(column)) return null;
     RoomSpot spot(int i) {
       final (x, column) = _place(i, n, gap);
       final w = _atMost(300, column);

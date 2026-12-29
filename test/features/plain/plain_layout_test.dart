@@ -28,7 +28,7 @@ void main() {
     }
   });
 
-  test('lying channels share the height, down to 104', () {
+  test('lying channels share the height, down to 112', () {
     final four = _layout(_phone, 4, 0);
     expect(four.scrolls, isFalse);
     expect([for (final r in four.rooms) r.form],
@@ -43,7 +43,7 @@ void main() {
 
     final seven = _layout(_phone, 7, 0);
     expect(seven.scrolls, isTrue);
-    expect([for (final r in seven.rooms) r.rect.height], everyElement(104));
+    expect([for (final r in seven.rooms) r.rect.height], everyElement(112));
   });
 
   test('pictures as on the canvas', () {
@@ -136,7 +136,7 @@ void _check(MonitorLayout l, Size size, int n, int p) {
 
   // No channel is squeezed, and no strip of ground is left beside or below.
   final smallest = l.rooms.map((r) => r.rect.height).reduce((a, b) => a < b ? a : b);
-  if (smallest < 104) fail('$smallest dp high: $why');
+  if (smallest < 112) fail('$smallest dp high: $why');
   for (final r in l.rooms) {
     if (r.rect.width < 100) fail('${r.rect.width} dp wide: $why');
   }
@@ -149,7 +149,7 @@ void _check(MonitorLayout l, Size size, int n, int p) {
     expect(l.deskHeight, closeTo(l.desk.height, l.rooms.length.toDouble()),
         reason: why);
   }
-  if (l.desk.height < 104) fail('desk of ${l.desk.height}: $why');
+  if (l.desk.height < 112) fail('desk of ${l.desk.height}: $why');
 
   final shown = [
     ...l.wall,

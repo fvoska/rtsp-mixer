@@ -81,9 +81,9 @@ class ToyChannelPainter extends CustomPainter {
     if (geometry.hasHandle) _paintHandle(canvas);
     _paintBody(canvas);
     _paintPlug(canvas);
-    if (geometry.speaker != null && holes != null) _paintSpeaker(canvas);
+    if (holes != null) _paintSpeaker(canvas);
     if (mood.lowBattery != null && !covered) _paintBattery(canvas);
-    if (geometry.bars != null && !mood.resting && !covered) {
+    if (!mood.resting && !covered) {
       _paintBars(canvas);
     }
   }
@@ -216,8 +216,8 @@ class ToyChannelPainter extends CustomPainter {
   }
 
   void _paintSpeaker(Canvas canvas) {
-    final centre = geometry.speaker!.center;
-    final r = geometry.speaker!.width / 2;
+    final centre = geometry.speaker.center;
+    final r = geometry.speaker.width / 2;
     final paint = Paint();
     canvas.save();
     canvas.translate(centre.dx, centre.dy);
@@ -368,7 +368,7 @@ class ToyChannelPainter extends CustomPainter {
   }
 
   void _paintBars(Canvas canvas) {
-    final area = geometry.bars!, paint = Paint();
+    final area = geometry.bars, paint = Paint();
     if (bars.isEmpty) return;
     final step = area.width / bars.length;
     for (var i = 0; i < bars.length; i++) {

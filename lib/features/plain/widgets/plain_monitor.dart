@@ -94,7 +94,6 @@ class _PlainMonitorState extends ConsumerState<PlainMonitor>
           levelThreshold: threshold,
           batterySaver: saver,
           pictureOn: pictures.contains(camera.cameraId),
-          besidePicture: pictures.isNotEmpty,
           actions: actionsFor(camera),
         ),
       );

@@ -30,7 +30,6 @@ class PlainChannel extends StatefulWidget {
     this.levelThreshold = 0.25,
     this.batterySaver = false,
     this.pictureOn = false,
-    this.besidePicture = false,
     this.lift,
   });
 
@@ -46,10 +45,6 @@ class PlainChannel extends StatefulWidget {
   /// and the key for it is filled in.
   final bool pictureOn;
 
-  /// A neighbour's picture is on: the same shape as with one's own, so that
-  /// the faders stay level.
-  final bool besidePicture;
-
   /// Makes the channel itself, without keys and fader, the handle to move it
   /// by.
   final Widget Function(Widget body)? lift;
@@ -59,7 +54,6 @@ class PlainChannel extends StatefulWidget {
 }
 
 class _PlainChannelState extends State<PlainChannel> {
-  bool get _short => widget.pictureOn || widget.besidePicture;
 
   bool _open = false;
 
@@ -98,7 +92,6 @@ class _PlainChannelState extends State<PlainChannel> {
     final key = (
       size,
       widget.form,
-      _short,
       widget.actions.onToggleVideo != null,
       name,
       plainSentence(mood),
@@ -109,7 +102,6 @@ class _PlainChannelState extends State<PlainChannel> {
     );
     if (key != _fitKey) {
       _fit = _Fit.of(size, widget.form, name, mood, measure,
-          pictureOn: _short,
           videoKey: widget.actions.onToggleVideo != null);
       _fitKey = key;
     }
@@ -174,9 +166,9 @@ class _PlainChannelState extends State<PlainChannel> {
           child: Stack(
             children: [
               Positioned.fill(child: PlainPaper(paper: c.paper, hatch: c.hatch)),
-              if (g.chart case final chart? when metered && sentence == null)
+              if (metered && sentence == null)
                 Positioned.fromRect(
-                  rect: chart,
+                  rect: g.chart,
                   child: PlainChart(
                     history: camera.levelHistory,
                     total: camera.levelSamples,
@@ -377,7 +369,6 @@ class _Fit {
     String name,
     ChannelMood mood,
     PlainMeasure measure, {
-    required bool pictureOn,
     required bool videoKey,
   }) {
     const black = Color(0xFF000000);
@@ -400,7 +391,6 @@ class _Fit {
           valueWidth: math.max(
               40, measure('100%', PlainFader.valueStyle(black)).size.width),
           textScale: measure.scaler.scale(13) / 13,
-          pictureOn: pictureOn,
           videoKey: videoKey,
         ),
       );

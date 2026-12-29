@@ -114,9 +114,6 @@ class _ToyMonitorState extends ConsumerState<ToyMonitor> with LiveDeskActions {
           levelThreshold: threshold,
           batterySaver: saver,
           pictureOn: pictures.contains(rooms[spot.room].id),
-          // One picture takes the speaker from every standing channel, so
-          // their faders stay level.
-          showSpeaker: pictures.isEmpty,
           actions: actionsFor(rooms[spot.room].camera),
         );
 

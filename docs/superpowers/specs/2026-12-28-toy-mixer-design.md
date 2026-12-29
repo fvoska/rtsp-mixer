@@ -62,6 +62,7 @@ Anti-goals
   else. A session that picks up again goes first; the question waits.
 - One's own picture can cover a muted speaker, as it is or without its
   background, touched up by hand. The tape stays, so muted stays unmistakable.
+- Every part of a channel is there in every shape; the fader gives way first.
 - Seven plastics and any colour of one's own. The picker leaves out the greys,
   and a typed grey becomes the nearest colour.
 - Eight speakers, eight faders and eight things to stuff into a muted speaker.

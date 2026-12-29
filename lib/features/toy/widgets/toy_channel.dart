@@ -36,7 +36,6 @@ class ToyChannel extends StatefulWidget {
     this.levelThreshold = 0.25,
     this.batterySaver = false,
     this.pictureOn = false,
-    this.showSpeaker = true,
     this.showMenu = true,
     this.lift,
     this.wired = false,
@@ -52,10 +51,6 @@ class ToyChannel extends StatefulWidget {
   /// The room's picture is on screen: standing channels leave out the speaker
   /// so the fader keeps its length, and the video key is lit.
   final bool pictureOn;
-
-  /// False leaves out the speaker of a standing channel although its own
-  /// picture is off, so neighbours of a picture keep faders of one length.
-  final bool showSpeaker;
 
   /// False leaves out the more key and its menu, for a channel that is only
   /// being looked at.
@@ -162,8 +157,6 @@ class _ToyChannelState extends State<ToyChannel>
     final key = (
       widget.form,
       size,
-      widget.pictureOn,
-      widget.showSpeaker,
       widget.showMenu,
       _hasVideoKey,
       battery,
@@ -176,7 +169,6 @@ class _ToyChannelState extends State<ToyChannel>
     ChannelGeometry layOut([double textHeight = 0]) => ChannelGeometry.of(
           widget.form,
           size,
-          speaker: widget.showSpeaker && !widget.pictureOn,
           battery: battery,
           textHeight: textHeight,
           menuKey: widget.showMenu,
@@ -206,7 +198,6 @@ class _ToyChannelState extends State<ToyChannel>
 
   SpeakerHoles? _speakerHoles() {
     final speaker = _geometry.speaker;
-    if (speaker == null) return _holes = null;
     final radius = speaker.width / 2, holes = _holes;
     if (holes != null &&
         holes.radius == radius &&

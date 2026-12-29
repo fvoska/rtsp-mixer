@@ -594,13 +594,12 @@ void main() {
       ]) {
         await _pump(tester, _rooms(rooms), size: size);
         final alone = tester.widget<ToyChannel>(_channel('c1'));
-        expect(alone.showSpeaker, isTrue);
+        expect(alone.pictureOn, isFalse);
         await _show(tester, ['c0']);
         for (var i = 0; i < rooms; i++) {
           final channel = tester.widget<ToyChannel>(_channel('c$i'));
           expect(channel.form, ChannelForm.strip, reason: '$size');
           expect(channel.pictureOn, i == 0);
-          expect(channel.showSpeaker, isFalse);
           expect(grip('c$i').top, grip('c0').top, reason: '$size c$i');
           expect(grip('c$i').height, grip('c0').height, reason: '$size c$i');
         }
