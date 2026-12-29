@@ -51,7 +51,7 @@ class _FakeAuthNotifier extends AuthNotifier {
 
 Future<void> _pumpBar(
   WidgetTester tester, {
-  required int selectedIndex,
+  required bool hidden,
   Session? currentSession,
   bool resumeMonitoring = false,
   List<CameraAudioState>? cameras,
@@ -88,7 +88,7 @@ Future<void> _pumpBar(
         home: Scaffold(
           body: Align(
             alignment: Alignment.bottomCenter,
-            child: ActiveSessionBar(selectedIndex: selectedIndex),
+            child: ActiveSessionBar(hidden: hidden),
           ),
         ),
       ),
@@ -123,14 +123,14 @@ void main() {
         (tester) async {
       await _pumpBar(
         tester,
-        selectedIndex: 0,
+        hidden: true,
         currentSession: _liveSession(),
       );
       expect(find.textContaining('Monitoring'), findsNothing);
     });
 
     testWidgets('hidden when no session and no resume pending', (tester) async {
-      await _pumpBar(tester, selectedIndex: 1);
+      await _pumpBar(tester, hidden: false);
       expect(find.textContaining('Monitoring'), findsNothing);
     });
 
@@ -138,7 +138,7 @@ void main() {
         (tester) async {
       await _pumpBar(
         tester,
-        selectedIndex: 1,
+        hidden: false,
         currentSession: _liveSession(),
       );
       // Uptime format is "7m" for a 7-minute-old session.
@@ -153,7 +153,7 @@ void main() {
       // run yet. The user must still see the bar so they can tap-to-return.
       await _pumpBar(
         tester,
-        selectedIndex: 1,
+        hidden: false,
         resumeMonitoring: true,
       );
       expect(find.text('Monitoring · resuming…', findRichText: true), findsOneWidget);
@@ -164,7 +164,7 @@ void main() {
         (tester) async {
       await _pumpBar(
         tester,
-        selectedIndex: 0,
+        hidden: true,
         resumeMonitoring: true,
       );
       expect(find.textContaining('Monitoring'), findsNothing);
@@ -174,7 +174,7 @@ void main() {
         (tester) async {
       await _pumpBar(
         tester,
-        selectedIndex: 2,
+        hidden: false,
         currentSession: _liveSession(),
         resumeMonitoring: true,
       );
@@ -190,7 +190,7 @@ void main() {
         (tester) async {
       await _pumpBar(
         tester,
-        selectedIndex: 1,
+        hidden: false,
         currentSession: _liveSession(),
         cameras: [_cam(CameraConnectionStatus.reconnecting)],
       );
@@ -201,7 +201,7 @@ void main() {
     testWidgets('says "Stream failed" when a camera errored', (tester) async {
       await _pumpBar(
         tester,
-        selectedIndex: 1,
+        hidden: false,
         currentSession: _liveSession(),
         cameras: [
           _cam(CameraConnectionStatus.playing),
@@ -216,7 +216,7 @@ void main() {
         (tester) async {
       await _pumpBar(
         tester,
-        selectedIndex: 1,
+        hidden: false,
         currentSession: _liveSession(),
         cameras: [_cam(CameraConnectionStatus.connecting)],
       );
@@ -244,7 +244,7 @@ void main() {
     for (final theme in [ToyTheme.day, ToyTheme.night, ToyTheme.nightOled]) {
       testWidgets('is the desk\'s display in Playful', (tester) async {
         await _pumpBar(tester,
-            selectedIndex: 1, currentSession: _liveSession(), theme: theme);
+            hidden: false, currentSession: _liveSession(), theme: theme);
         expect(find.text('Monitoring · 7m', findRichText: true),
             findsOneWidget);
         expect(ground(tester), theme.extension<ToyColors>()!.display);
@@ -265,7 +265,7 @@ void main() {
       testWidgets('turns yellow when a room is lost', (tester) async {
         await _pumpBar(
           tester,
-          selectedIndex: 1,
+          hidden: false,
           currentSession: _liveSession(),
           cameras: [_cam(CameraConnectionStatus.reconnecting)],
           theme: theme,
@@ -280,7 +280,7 @@ void main() {
         (tester) async {
       Future<Set<double>> seen(ThemeData theme) async {
         await _pumpBar(tester,
-            selectedIndex: 1, currentSession: _liveSession(), theme: theme);
+            hidden: false, currentSession: _liveSession(), theme: theme);
         final values = <double>{};
         for (var i = 0; i < 4; i++) {
           await tester.pump(const Duration(seconds: 1));
@@ -303,7 +303,7 @@ void main() {
       ]) {
         await tester.pumpWidget(const SizedBox());
         await _pumpBar(tester,
-            selectedIndex: 1,
+            hidden: false,
             currentSession: _liveSession(),
             cameras: [camera]);
         expect(find.textContaining(words, findRichText: true), findsOneWidget);
@@ -320,7 +320,7 @@ void main() {
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       for (final theme in [ToyTheme.day, AppTheme.light]) {
         await _pumpBar(tester,
-            selectedIndex: 1, currentSession: _liveSession(), theme: theme);
+            hidden: false, currentSession: _liveSession(), theme: theme);
         expect(tester.takeException(), isNull);
       }
     });

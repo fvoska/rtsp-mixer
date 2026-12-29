@@ -95,8 +95,8 @@ class _PairScreenState extends ConsumerState<PairScreen> {
       children: [
         const LookText(
           'On the other phone, open Roomtone, choose "This phone is the '
-          'microphone" and start sharing. It shows up here when both are on '
-          'the same Wi‑Fi.',
+          'microphone" and start sharing. On the same Wi‑Fi it shows up here. '
+          'Away from home, with Tailscale on both phones, scan its QR code.',
         ),
         if (state.error case final error?)
           LookNotice(
@@ -140,6 +140,16 @@ class _PairScreenState extends ConsumerState<PairScreen> {
             icon: const Icon(Icons.keyboard_outlined),
             label: const Text('Enter address and code'),
           ),
+        ),
+        LookGroup(
+          children: [
+            LookLink(
+              icon: Icons.luggage_outlined,
+              title: 'Away from home',
+              subtitle: 'How two phones find each other on mobile data',
+              onTap: () => context.push('/help?topic=away'),
+            ),
+          ],
         ),
       ],
     );
@@ -268,7 +278,9 @@ class _ManualEntryDialogState extends State<_ManualEntryDialog> {
                 decoration: const InputDecoration(
                   labelText: 'Host phone address',
                   hintText: '192.168.1.20',
-                  helperText: 'Shown on the host phone under the QR code.',
+                  helperText: 'Shown on the host phone under the QR code. Through '
+                      'Tailscale take the one marked VPN.',
+                  helperMaxLines: 3,
                 ),
                 validator: (v) =>
                     (v == null || v.trim().isEmpty) ? 'Required' : null,

@@ -17,12 +17,16 @@ class ConnectivityListener {
   ConnectivityListener({
     required this.onDropped,
     required this.onReconnected,
+    this.onMobileOnly,
     this.debounce = const Duration(seconds: 1),
     Stream<List<ConnectivityResult>>? stream,
   }) : _stream = stream ?? Connectivity().onConnectivityChanged;
 
   final void Function() onDropped;
   final void Function() onReconnected;
+
+  /// The phone left the Wi-Fi and goes on with mobile data.
+  final void Function()? onMobileOnly;
   final Duration debounce;
   final Stream<List<ConnectivityResult>> _stream;
 
@@ -33,11 +37,24 @@ class ConnectivityListener {
   /// The phone has mobile data and nothing else: every megabyte counts.
   bool get onMobileData => _onMobileData;
   bool _onMobileData = false;
+  bool _mobilePending = false;
 
   void _note(List<ConnectivityResult> results) => _onMobileData =
       results.contains(ConnectivityResult.mobile) &&
           !results.contains(ConnectivityResult.wifi) &&
           !results.contains(ConnectivityResult.ethernet);
+
+  /// Looks once, for a stream that opens before [start] was called or has its
+  /// first answer. Never throws, and never waits long.
+  Future<void> look() async {
+    try {
+      _note(await Connectivity()
+          .checkConnectivity()
+          .timeout(const Duration(seconds: 1)));
+    } catch (e) {
+      appLog('CONN', 'Kind of network unknown (continuing): $e');
+    }
+  }
 
   /// Start listening. Must pair with cancel().
   ///
@@ -52,7 +69,9 @@ class ConnectivityListener {
     _sub?.cancel();
     _sub = _stream.listen((results) {
       try {
+        final wasMobile = _onMobileData;
         _note(results);
+        if (_onMobileData && !wasMobile) _mobilePending = true;
         final hasWifi = results.contains(ConnectivityResult.wifi);
         final hasEthernet = results.contains(ConnectivityResult.ethernet);
         final lanReachable = hasWifi || hasEthernet;
@@ -85,6 +104,16 @@ class ConnectivityListener {
   void _scheduleDebounce(bool lanReachable) {
     _debounceTimer?.cancel();
     _debounceTimer = Timer(debounce, () {
+      try {
+        final moved = _mobilePending && _onMobileData;
+        _mobilePending = false;
+        if (moved) {
+          appLog('CONN', 'On mobile data now');
+          onMobileOnly?.call();
+        }
+      } catch (e) {
+        appLog('CONN', 'onMobileOnly crashed: $e');
+      }
       try {
         if (_lastKnownHasLan == lanReachable) return;
         final wasOn = _lastKnownHasLan ?? true;

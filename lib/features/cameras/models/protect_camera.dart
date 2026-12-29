@@ -1,3 +1,5 @@
+import '../../peer/helpers/peer_urls.dart' show knownAddresses;
+
 /// Where a camera came from.
 ///
 /// [unifi] cameras are discovered from the Unifi Protect integration API.
@@ -28,6 +30,10 @@ class ProtectCamera {
   /// lease changes, and de-duplicates re-pairing with the same phone.
   final String? peerHostId;
 
+  /// Every address the paired phone has told, best first (peer cameras only):
+  /// how it is found again through a VPN, where discovery does not reach.
+  final List<String> peerAddresses;
+
   /// Available RTSPS stream URLs keyed by quality (high, medium, low).
   /// Manual cameras store their single URL under the `stream` key.
   final Map<String, String> rtspsStreamUrls;
@@ -52,6 +58,7 @@ class ProtectCamera {
     this.source = CameraSource.unifi,
     this.remoteUrl,
     this.peerHostId,
+    this.peerAddresses = const [],
   });
 
   /// Build a manually-entered camera from a raw RTSP/RTSPS URL. The URL is
@@ -85,6 +92,7 @@ class ProtectCamera {
     required String url,
     required String hostId,
     String? name,
+    List<String> addresses = const [],
   }) =>
       ProtectCamera(
         id: id,
@@ -95,6 +103,7 @@ class ProtectCamera {
         rtspsStreamUrls: {'stream': url},
         source: CameraSource.peer,
         peerHostId: hostId,
+        peerAddresses: addresses,
       );
 
   bool get isConnected => state == 'CONNECTED';
@@ -134,6 +143,7 @@ class ProtectCamera {
   ProtectCamera copyWith({
     Map<String, String>? rtspsStreamUrls,
     Object? remoteUrl = _unset,
+    List<String>? peerAddresses,
   }) =>
       ProtectCamera(
         id: id,
@@ -148,6 +158,7 @@ class ProtectCamera {
         remoteUrl:
             identical(remoteUrl, _unset) ? this.remoteUrl : remoteUrl as String?,
         peerHostId: peerHostId,
+        peerAddresses: peerAddresses ?? this.peerAddresses,
       );
 
   Map<String, dynamic> toJson() => {
@@ -162,6 +173,7 @@ class ProtectCamera {
         'source': source.name,
         'remoteUrl': remoteUrl,
         'peerHostId': peerHostId,
+        if (peerAddresses.isNotEmpty) 'peerAddresses': peerAddresses,
       };
 
   factory ProtectCamera.fromJson(Map<String, dynamic> json) => ProtectCamera(
@@ -181,6 +193,7 @@ class ProtectCamera {
         // Absent key (legacy JSON from before remote URLs) → null.
         remoteUrl: json['remoteUrl'] as String?,
         peerHostId: json['peerHostId'] as String?,
+        peerAddresses: knownAddresses(json['peerAddresses']),
       );
 
   static CameraSource _sourceFromName(Object? raw) {

@@ -2,7 +2,10 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show listEquals;
+
 import '../../../core/logging/app_logger.dart';
+import '../helpers/peer_urls.dart';
 import '../models/battery_status.dart';
 
 /// Polls a paired phone's `/status` endpoint for its microphone level and
@@ -18,25 +21,59 @@ class PeerLevelPoller {
     this.interval = const Duration(milliseconds: 500),
     this.timeout = const Duration(milliseconds: 900),
     this.staleAfter = const Duration(seconds: 3),
+    this.onTold,
     Future<Map<String, dynamic>?> Function(String url, Duration timeout)? fetch,
-  }) : _fetch = fetch ?? _httpFetch;
+  }) {
+    _fetch = fetch ?? _fetchOverOne;
+  }
 
   final Duration interval;
   final Duration timeout;
   final Duration staleAfter;
-  final Future<Map<String, dynamic>?> Function(String url, Duration timeout)
-      _fetch;
+  late final Future<Map<String, dynamic>?> Function(
+      String url, Duration timeout) _fetch;
+
+  /// Kept between polls: a connection of its own for each would be more
+  /// traffic than the answers.
+  HttpClient? _client;
+
+  Future<Map<String, dynamic>?> _fetchOverOne(
+      String url, Duration timeout) async {
+    final client = _client ??= HttpClient()
+      ..connectionTimeout = timeout
+      ..idleTimeout = const Duration(seconds: 10);
+    try {
+      return await _get(client, url, timeout);
+    } catch (_) {
+      // It may hang on an address the phone has left.
+      if (identical(_client, client)) _client = null;
+      client.close(force: true);
+      rethrow;
+    }
+  }
+
+  /// What a phone says about its network, whenever that changes: where it can
+  /// be reached, and whether it is on mobile data.
+  final void Function(String cameraId, List<String> addresses, bool mobile)?
+      onTold;
+
+  /// On mobile data: half as often, and with more patience.
+  static const _slowInterval = Duration(seconds: 1);
+  static const _slowTimeout = Duration(seconds: 2);
+  static const _slowStaleAfter = Duration(seconds: 6);
 
   final Map<String, _Entry> _entries = {};
 
   /// Start (or re-target) polling for [cameraId].
-  void start(String cameraId, String? statusUrl) {
+  void start(String cameraId, String? statusUrl, {bool slow = false}) {
     if (statusUrl == null || statusUrl.isEmpty) return;
     final existing = _entries[cameraId];
-    if (existing != null && existing.url == statusUrl) return;
+    if (existing != null && existing.url == statusUrl && existing.slow == slow) {
+      return;
+    }
     existing?.timer.cancel();
-    final entry = _Entry(statusUrl);
-    entry.timer = Timer.periodic(interval, (_) => _tick(cameraId, entry));
+    final entry = _Entry(statusUrl, slow: slow);
+    entry.timer = Timer.periodic(slow ? _slowInterval : interval, (_) => _tick(cameraId, entry));
     _entries[cameraId] = entry;
     // ignore: unawaited_futures
     _tick(cameraId, entry);
@@ -44,6 +81,7 @@ class PeerLevelPoller {
 
   void stop(String cameraId) {
     _entries.remove(cameraId)?.timer.cancel();
+    if (_entries.isEmpty) _closeClient();
   }
 
   void stopAll() {
@@ -51,13 +89,23 @@ class PeerLevelPoller {
       e.timer.cancel();
     }
     _entries.clear();
+    _closeClient();
   }
+
+  void _closeClient() {
+    _client?.close(force: true);
+    _client = null;
+  }
+
+  bool _isStale(_Entry e) =>
+      DateTime.now().difference(e.lastOk!) >
+      (e.slow ? _slowStaleAfter : staleAfter);
 
   /// Latest level in 0..1, or null when unknown/stale.
   double? levelFor(String cameraId) {
     final e = _entries[cameraId];
     if (e == null || e.lastOk == null) return null;
-    if (DateTime.now().difference(e.lastOk!) > staleAfter) return null;
+    if (_isStale(e)) return null;
     return e.level;
   }
 
@@ -66,9 +114,12 @@ class PeerLevelPoller {
   double? dbFor(String cameraId) {
     final e = _entries[cameraId];
     if (e == null || e.lastOk == null || e.levelDb == null) return null;
-    if (DateTime.now().difference(e.lastOk!) > staleAfter) return null;
+    if (_isStale(e)) return null;
     return e.levelDb;
   }
+
+  /// Whether the phone said that it is on mobile data.
+  bool isOnMobileData(String cameraId) => _entries[cameraId]?.mobile ?? false;
 
   /// Latest listener count reported by the host, if known.
   int? listenersFor(String cameraId) => _entries[cameraId]?.listeners;
@@ -79,7 +130,7 @@ class PeerLevelPoller {
   BatteryStatus? batteryFor(String cameraId) {
     final e = _entries[cameraId];
     if (e == null || e.lastOk == null || e.battery == null) return null;
-    if (DateTime.now().difference(e.lastOk!) > staleAfter) return null;
+    if (_isStale(e)) return null;
     return e.battery;
   }
 
@@ -87,7 +138,9 @@ class PeerLevelPoller {
     if (entry.inFlight) return;
     entry.inFlight = true;
     try {
-      final json = await _fetch(entry.url, timeout);
+      final json = await _fetch(entry.url, entry.slow ? _slowTimeout : timeout);
+      // Stopped or re-targeted while the answer was on its way.
+      if (!identical(_entries[cameraId], entry)) return;
       if (json == null) return;
       final level = json['level'];
       if (level is num && level.isFinite) {
@@ -99,6 +152,13 @@ class PeerLevelPoller {
       final listeners = json['listeners'];
       if (listeners is int) entry.listeners = listeners;
       entry.battery = BatteryStatus.tryFromJson(json['battery']);
+      final addresses = knownAddresses(json['addresses']);
+      final mobile = json['mobile'] == true;
+      if (!listEquals(addresses, entry.addresses) || mobile != entry.mobile) {
+        entry.addresses = addresses;
+        entry.mobile = mobile;
+        onTold?.call(cameraId, addresses, mobile);
+      }
     } catch (e) {
       // Logged sparsely: this runs twice a second per phone camera.
       if (entry.failures++ % 20 == 0) {
@@ -109,28 +169,38 @@ class PeerLevelPoller {
     }
   }
 
-  static Future<Map<String, dynamic>?> _httpFetch(
+  /// What the phone at [url] says about itself right now. Throws when it does
+  /// not answer.
+  static Future<Map<String, dynamic>?> fetchStatus(
       String url, Duration timeout) async {
     final client = HttpClient()..connectionTimeout = timeout;
     try {
-      final req = await client.getUrl(Uri.parse(url)).timeout(timeout);
-      final res = await req.close().timeout(timeout);
-      if (res.statusCode != 200) {
-        await res.drain<void>();
-        return null;
-      }
-      final body = await utf8.decoder.bind(res).join().timeout(timeout);
-      final decoded = jsonDecode(body);
-      return decoded is Map<String, dynamic> ? decoded : null;
+      return await _get(client, url, timeout);
     } finally {
       client.close(force: true);
     }
   }
+
+  static Future<Map<String, dynamic>?> _get(
+      HttpClient client, String url, Duration timeout) async {
+    final req = await client.getUrl(Uri.parse(url)).timeout(timeout);
+    final res = await req.close().timeout(timeout);
+    if (res.statusCode != 200) {
+      await res.drain<void>();
+      return null;
+    }
+    final body = await utf8.decoder.bind(res).join().timeout(timeout);
+    final decoded = jsonDecode(body);
+    return decoded is Map<String, dynamic> ? decoded : null;
+  }
 }
 
 class _Entry {
-  _Entry(this.url);
+  _Entry(this.url, {this.slow = false});
   final String url;
+  final bool slow;
+  List<String> addresses = const [];
+  bool mobile = false;
   late Timer timer;
   double level = 0.0;
   double? levelDb;

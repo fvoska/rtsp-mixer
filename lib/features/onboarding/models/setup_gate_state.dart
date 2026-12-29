@@ -51,10 +51,20 @@ enum SetupPhase {
   microphone,
 }
 
+/// Where an app that is set up opens.
+enum Opening { monitor, landing, microphone }
+
 @immutable
 class SetupGateState {
-  const SetupGateState(this.phase, {this.entry = const SetupEntry(SetupStep.look)});
+  const SetupGateState(
+    this.phase, {
+    this.entry = const SetupEntry(SetupStep.look),
+    this.opening = Opening.monitor,
+  });
 
   final SetupPhase phase;
   final SetupEntry entry;
+
+  /// Only of interest at the start, in [SetupPhase.done].
+  final Opening opening;
 }

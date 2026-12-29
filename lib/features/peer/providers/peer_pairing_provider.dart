@@ -12,6 +12,7 @@ import '../models/discovered_host.dart';
 import '../models/pairing_payload.dart';
 import '../services/discovery.dart';
 import '../services/pairing_code.dart';
+import '../services/peer_finder.dart';
 import '../services/peer_pairing_client.dart';
 
 final peerPairingClientProvider =
@@ -117,14 +118,35 @@ class PeerPairingNotifier extends Notifier<PeerPairingState> {
   void clearError() => state = state.copyWith(error: null);
 
   /// Pair from a scanned QR payload.
-  Future<bool> pairWithPayload(PairingPayload payload) {
+  Future<bool> pairWithPayload(PairingPayload payload) async {
+    if (state.pairing) return false;
     if (!payload.isSupportedProtocol) {
       state = state.copyWith(
           error: 'That phone runs a different Roomtone version — update both.');
-      return Future.value(false);
+      return false;
+    }
+    var address = payload.address;
+    if (payload.others.isNotEmpty) {
+      // The code goes to nobody but the phone that showed it.
+      state = state.copyWith(pairing: true, error: null);
+      final found = await findPeer(
+        hostId: payload.hostId,
+        addresses: payload.addresses,
+        ports: [payload.port],
+        probe: ref.read(peerPairingClientProvider).fetchInfo,
+      );
+      if (!ref.mounted) return false;
+      state = state.copyWith(pairing: false);
+      if (found == null) {
+        appLog('PAIR', 'No answer at ${payload.addresses.join(', ')}');
+        state = state.copyWith(
+            error: 'The other phone did not answer. $kSameNetworkHint');
+        return false;
+      }
+      address = found.address;
     }
     return pair(
-      address: payload.address,
+      address: address,
       port: payload.port,
       code: payload.code,
       hostName: payload.hostName,
@@ -177,6 +199,7 @@ class PeerPairingNotifier extends Notifier<PeerPairingState> {
                 hostId: resolvedHostId,
                 url: url,
                 name: name,
+                addresses: result.addresses,
               );
       appLog('PAIR', 'Paired with "$name" ($resolvedHostId) at $address:$port');
       state = state.copyWith(

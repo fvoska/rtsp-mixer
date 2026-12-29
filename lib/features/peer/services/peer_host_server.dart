@@ -15,8 +15,9 @@ import 'wav_stream.dart';
 /// Endpoints (all under [kPeerApiPrefix]):
 ///  - `GET  /info`              identity, unauthenticated
 ///  - `POST /pair`              `{code, clientId, clientName}` → `{token,…}`
-///  - `GET  /status?token=`     `{level, listeners, uptimeSeconds, battery?}`
-///  - `GET  /audio.wav?token=`  endless PCM16 WAV
+///  - `GET  /status?token=`     `{level, listeners, uptimeSeconds, battery?,
+///    addresses, mobile}`
+///  - `GET  /audio.wav?token=`  endless PCM16 WAV, µ-law with `format=ulaw`
 ///
 /// Defensive by contract (CLAUDE.md): a bad request, a slow or vanished
 /// client, or a failing callback is logged and that one connection is
@@ -32,6 +33,8 @@ class PeerHostServer {
     required this.currentLevel,
     this.currentLevelDb,
     this.currentBattery,
+    this.currentAddresses,
+    this.onMobileData,
     this.onListenersChanged,
     this.onPairingAttempt,
     PairingGate? gate,
@@ -62,6 +65,13 @@ class PeerHostServer {
   /// This phone's battery, for the monitor's card. Optional; null (or a
   /// throwing callback) simply omits the field.
   final BatteryStatus? Function()? currentBattery;
+
+  /// Where else this phone can be reached, for monitors that have a token or
+  /// the code. Nobody else is told.
+  final List<String> Function()? currentAddresses;
+
+  /// Whether this phone pays for what it sends.
+  final bool Function()? onMobileData;
 
   /// Reports the number of distinct monitors (see [listenerCount]).
   final void Function(int listeners)? onListenersChanged;
@@ -202,7 +212,24 @@ class PeerHostServer {
         'pairing': true,
         'sampleRate': kPeerSampleRate,
         'channels': kPeerChannels,
+        'mobile': _mobile,
       };
+
+  bool get _mobile {
+    try {
+      return onMobileData?.call() ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  List<String> get _addresses {
+    try {
+      return currentAddresses?.call() ?? const [];
+    } catch (_) {
+      return const [];
+    }
+  }
 
   Map<String, Object?> _statusBody() {
     double level;
@@ -235,6 +262,8 @@ class PeerHostServer {
           started == null ? 0 : DateTime.now().difference(started).inSeconds,
       'name': hostName(),
       'hostId': hostId,
+      'addresses': _addresses,
+      'mobile': _mobile,
     };
   }
 
@@ -287,6 +316,7 @@ class PeerHostServer {
       'protocol': kPeerProtocolVersion,
       'streamPath': kPeerAudioPath,
       'statusPath': kPeerStatusPath,
+      'addresses': _addresses,
     });
   }
 
@@ -309,6 +339,8 @@ class PeerHostServer {
   Future<void> _serveAudio(HttpRequest req) async {
     final res = req.response;
     final remote = _remoteOf(req);
+    final lean =
+        req.uri.queryParameters[kPeerFormatParam] == kPeerFormatLean;
     Socket socket;
     try {
       res.statusCode = 200;
@@ -326,7 +358,8 @@ class PeerHostServer {
     final listener = _AudioListener(
       socket,
       remote: remote,
-      maxBacklogBytes: maxBacklogBytes,
+      maxBacklogBytes: lean ? maxBacklogBytes ~/ 2 : maxBacklogBytes,
+      encoder: lean ? UlawEncoder() : null,
       onClosed: (l) {
         if (_listeners.remove(l)) _notifyListeners();
       },
@@ -334,9 +367,10 @@ class PeerHostServer {
     _listeners.add(listener);
     _notifyListeners();
     appLog('PEER_HOST',
-        'listener connected from $remote (${_listeners.length} connections, $listenerCount monitors)');
+        'listener connected from $remote (${_listeners.length} connections, $listenerCount monitors'
+        '${lean ? ', small format' : ''})');
     try {
-      socket.add(wavStreamHeader());
+      socket.add(lean ? ulawStreamHeader() : wavStreamHeader());
     } catch (e) {
       listener.close('header write failed: $e');
       return;
@@ -381,6 +415,7 @@ class _AudioListener {
     required this.remote,
     required this.maxBacklogBytes,
     required this.onClosed,
+    this.encoder,
   }) {
     // Peer FIN / RST → the read side ends; broken pipe → `done` errors.
     socket.listen(
@@ -399,8 +434,18 @@ class _AudioListener {
   final int maxBacklogBytes;
   final void Function(_AudioListener) onClosed;
 
+  /// Null for the sound as the microphone delivers it.
+  final UlawEncoder? encoder;
+
   StreamSubscription<Uint8List>? _sub;
-  Future<void>? _flush;
+
+  /// A flush is on its way; until it is through the socket takes nothing.
+  bool _flushing = false;
+
+  /// What came meanwhile, in order.
+  final _waiting = BytesBuilder(copy: false);
+
+  /// Bytes the system has not taken over yet.
   int _pending = 0;
   bool _closed = false;
 
@@ -414,22 +459,29 @@ class _AudioListener {
     );
   }
 
-  void _onChunk(Uint8List chunk) {
+  void _onChunk(Uint8List pcm) {
     if (_closed) return;
+    final chunk = encoder?.convert(pcm) ?? pcm;
     _pending += chunk.length;
     if (_pending > maxBacklogBytes) {
       close('too slow (${_pending}B behind)');
       return;
     }
+    _waiting.add(chunk);
+    if (!_flushing) _send();
+  }
+
+  void _send() {
+    if (_closed || _waiting.isEmpty) return;
+    final bytes = _waiting.takeBytes();
+    _flushing = true;
     try {
-      socket.add(chunk);
-      _flush ??= socket.flush().then((_) {
-        _pending = 0;
-        _flush = null;
-      }, onError: (Object e) {
-        _flush = null;
-        close('flush failed: $e');
-      });
+      socket.add(bytes);
+      unawaited(socket.flush().then((_) {
+        _flushing = false;
+        _pending -= bytes.length;
+        _send();
+      }, onError: (Object e) => close('flush failed: $e')));
     } catch (e) {
       close('write threw: $e');
     }
@@ -443,6 +495,7 @@ class _AudioListener {
       unawaited(_sub?.cancel());
     } catch (_) {}
     _sub = null;
+    _waiting.clear();
     try {
       // destroy() drops both directions at once — a live stream has nothing
       // worth flushing to a listener that is going away.

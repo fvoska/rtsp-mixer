@@ -1,11 +1,15 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show listEquals, setEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/logging/app_logger.dart';
 import '../../../core/models/app_error.dart';
+import '../../../core/storage/storage_service.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../peer/helpers/peer_urls.dart' show mergedAddresses;
 import '../models/protect_camera.dart';
+import '../models/room_group.dart';
 import 'camera_state.dart';
 
 class CameraNotifier extends AsyncNotifier<CameraState> {
@@ -28,6 +32,11 @@ class CameraNotifier extends AsyncNotifier<CameraState> {
   /// selectedIds is always this filtered down to cameras that still exist.
   Set<String> _selectedIds = {};
 
+  /// The rooms each group listened to last.
+  final Map<RoomGroup, Set<String>> _groupRooms = {};
+
+  static String _groupKey(RoomGroup group) => 'rooms_${group.name}';
+
   @override
   Future<CameraState> build() async => const CameraState();
 
@@ -37,7 +46,13 @@ class CameraNotifier extends AsyncNotifier<CameraState> {
     final all = [..._unifiCameras, ..._manualCameras, ..._peerCameras];
     final validIds =
         _selectedIds.where((id) => all.any((c) => c.id == id)).toSet();
-    return CameraState(cameras: all, selectedIds: validIds);
+    return CameraState(
+      cameras: all,
+      selectedIds: validIds,
+      groupRooms: {
+        for (final e in _groupRooms.entries) e.key: Set.unmodifiable(e.value),
+      },
+    );
   }
 
   /// Signed out: no camera and no choice is left.
@@ -48,6 +63,7 @@ class CameraNotifier extends AsyncNotifier<CameraState> {
     _manualCameras = [];
     _peerCameras = [];
     _selectedIds = {};
+    _groupRooms.clear();
     _publish();
   }
 
@@ -70,6 +86,7 @@ class CameraNotifier extends AsyncNotifier<CameraState> {
     try {
       final storage = ref.read(storageProvider);
       _selectedIds = (await storage.loadSelectedCameraIds()).toSet();
+      await _loadGroupRooms(storage);
       _manualCameras = await _loadManualCameras(storage);
       appLog('CAM', 'Loaded ${_manualCameras.length} manual cameras');
       _peerCameras = await _loadPeerCameras(storage);
@@ -219,6 +236,57 @@ class CameraNotifier extends AsyncNotifier<CameraState> {
     _publish();
   }
 
+  Future<void> _loadGroupRooms(StorageService storage) async {
+    for (final group in RoomGroup.values) {
+      try {
+        final raw = await storage.read(_groupKey(group));
+        if (raw == null) continue;
+        _groupRooms[group] = {
+          for (final id in jsonDecode(raw) as List<dynamic>)
+            if (id is String) id,
+        };
+      } catch (e) {
+        appLog('CAM', 'Rooms of ${group.name} not read (continuing): $e');
+      }
+    }
+  }
+
+  /// Keeps the rooms that are on as those of their group. Called when they are
+  /// listened to, and before another group takes their place.
+  Future<void> rememberRooms() async {
+    final current = state.value;
+    final group = current?.group;
+    if (current == null || group == null) return;
+    final rooms = current.selectedIds;
+    if (setEquals(_groupRooms[group], rooms)) return;
+    _groupRooms[group] = {...rooms};
+    state = AsyncData(_compose());
+    try {
+      await ref
+          .read(storageProvider)
+          .write(_groupKey(group), jsonEncode(rooms.toList()));
+    } catch (e) {
+      appLog('CAM', 'Rooms of ${group.name} not saved (continuing): $e');
+    }
+  }
+
+  /// Switches on the rooms [group] listened to last. Nothing changes when they
+  /// are on already, or when it has none to offer. Never call this while a
+  /// session runs.
+  ///
+  /// [remember]: false when what is on now is not what its group listened to.
+  Future<void> chooseGroup(RoomGroup group, {bool remember = true}) async {
+    final current = state.value;
+    if (current == null || current.group == group) return;
+    final rooms = current.roomsOf(group);
+    if (rooms.isEmpty) return;
+    if (remember) await rememberRooms();
+    _selectedIds = {...rooms};
+    appLog('CAM', 'Rooms of ${group.name}: ${rooms.length}');
+    _publish();
+    await ref.read(storageProvider).saveSelectedCameraIds(rooms.toList());
+  }
+
   void toggleCamera(String cameraId) {
     final current = state.value;
     if (current == null) return;
@@ -337,6 +405,7 @@ class CameraNotifier extends AsyncNotifier<CameraState> {
     required String hostId,
     required String url,
     String? name,
+    List<String> addresses = const [],
   }) async {
     final trimmedName = name?.trim();
     final displayName =
@@ -350,6 +419,8 @@ class CameraNotifier extends AsyncNotifier<CameraState> {
       url: url.trim(),
       hostId: hostId,
       name: displayName,
+      addresses: mergedAddresses(addresses,
+          existingIdx >= 0 ? _peerCameras[existingIdx].peerAddresses : const []),
     );
     if (existingIdx >= 0) {
       _peerCameras = [..._peerCameras];
@@ -366,8 +437,23 @@ class CameraNotifier extends AsyncNotifier<CameraState> {
     return id;
   }
 
-  /// Re-point a paired phone camera at a new stream URL (the host's LAN
-  /// address changed). No-op for unknown ids or an unchanged URL.
+  /// A paired phone told where else it can be reached. No-op for unknown ids
+  /// and when that is no news.
+  Future<void> updatePeerAddresses(String id, List<String> addresses) async {
+    final idx = _peerCameras.indexWhere((c) => c.id == id);
+    if (idx < 0 || addresses.isEmpty) return;
+    final known = _peerCameras[idx].peerAddresses;
+    final merged = mergedAddresses(addresses, known);
+    if (listEquals(merged, known)) return;
+    _peerCameras = [..._peerCameras];
+    _peerCameras[idx] = _peerCameras[idx].copyWith(peerAddresses: merged);
+    appLog('CAM', 'Phone camera $id can be reached at ${merged.join(', ')}');
+    await _savePeerCameras();
+    _publish();
+  }
+
+  /// Re-point a paired phone camera at a new stream URL (it answered at another
+  /// address). No-op for unknown ids or an unchanged URL.
   Future<void> updatePeerCameraUrl(String id, String url) async {
     final idx = _peerCameras.indexWhere((c) => c.id == id);
     if (idx < 0) return;

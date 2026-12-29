@@ -144,7 +144,7 @@ Do NOT attempt to use lavfi audio filters without first verifying they exist in 
 
 Anything that needs decoded audio (metering, analysis) goes through a separate, disposable `Player` (see `PcmLevelTap`), never the one the parent is listening to — a failure there costs a feature, not the stream.
 
-Paired phone cameras (`CameraSource.peer`, `lib/features/peer/`) stream constant-bitrate PCM16 WAV over HTTP, so the bitrate proxy is blind for them: the tap is their primary meter as well, and the fallback is the dBFS the host phone measures on its own microphone (`/roomtone/v1/status` → `LevelSource.host`), never the bitrate. The same status poll carries the host's battery (`battery: {percent, plugged}`, read via `battery_plus` on the host, optional on the wire so older hosts still pair) into `CameraAudioState.hostBattery` for the card's chip and low-battery warning; it is a courtesy readout and must never affect the stream.
+Paired phone cameras (`CameraSource.peer`, `lib/features/peer/`) stream constant-bitrate PCM16 WAV over HTTP, so the bitrate proxy is blind for them: the tap is their primary meter as well (except on mobile data, see below), and the fallback is the dBFS the host phone measures on its own microphone (`/roomtone/v1/status` → `LevelSource.host`), never the bitrate. The same status poll carries the host's battery (`battery: {percent, plugged}`, read via `battery_plus` on the host, optional on the wire so older hosts still pair) into `CameraAudioState.hostBattery` for the card's chip and low-battery warning; it is a courtesy readout and must never affect the stream.
 
 FFmpeg's log is shared by all players in the process, and libmpv hands it to the player created first. media_kit turns its `tcp: …` lines into errors of that player, so they may be about any room: `mayConcernAnotherRoom` filters them before anything restarts a stream.
 
@@ -190,6 +190,14 @@ The preview on the dress-up screen never shows the real room, only its volume an
 ### Order of the rooms
 
 The live monitor always shows rooms in the user's own order (`AppSettings.cameraOrder`), whatever the picker sorts by: sorted by use, faders would change places from night to night. Only the view is ordered (`MonitoringScreen._roomsOf`); the notifier's list keeps the order rooms were started in, so look a room up by id, never by its place on screen. `LiveDesk` moves channels; a channel puts the `lift` it is given behind its keys and fader, so that holding one of those never lifts it.
+
+### Landing page and what the app opens with
+
+`lib/features/landing/`. It is called landing page in the settings and in code, "Home" in the tab bar, and its title is "Roomtone". `AppSettings.startPage` (home cameras unless changed) says where a start leads; `SetupGate._opening` decides it once, and what was running when the app closed, listening or sharing, comes first. Opening never starts anything. `RoomGroup.cameras` and `.phones` each remember the rooms they last listened to (`CameraNotifier.rememberRooms`, called by `SessionStarter`); `chooseGroup` switches between them and must never be called while a session runs. A choice with one camera in it counts as cameras, so somebody who mixes both keeps the mix. The page only warns when something is wrong; keep it that way.
+
+### Paired phones through a VPN
+
+A VPN carries no broadcast, so discovery finds nobody there. A host therefore tells all its addresses (`localAddresses`, sorted Wi-Fi, VPN, mobile; read again every 10 s) in the QR code, in `/pair` and in `/status`, never in the open `/info`. The monitor keeps them (`ProtectCamera.peerAddresses`), and `findPeer` tries all at once; only an answer with the right host id counts, as a stranger may have the same private address, and only then is the pairing code sent. Tell the kind of an address by its interface, never by its number: carriers use 100.64.0.0/10 like Tailscale. When either phone is on mobile data the URL gets `format=ulaw` (`peerUrlInFormat`; never save that URL) and there is no meter tap: that is 101 instead of 334 MB an hour, measured on a tailnet. `PeerHostServer` must not write to a socket while a flush is on its way, `dart:io` throws then; what comes meanwhile waits in the listener.
 
 ### Copying settings
 

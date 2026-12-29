@@ -35,6 +35,7 @@ import 'package:rtsp_mixer/features/peer/providers/peer_host_provider.dart';
 import 'package:rtsp_mixer/features/peer/providers/peer_pairing_provider.dart';
 import 'package:rtsp_mixer/features/peer/screens/host_screen.dart';
 import 'package:rtsp_mixer/features/peer/screens/pair_screen.dart';
+import 'package:rtsp_mixer/features/peer/services/local_addresses.dart';
 import 'package:rtsp_mixer/features/sessions/widgets/night_tape.dart';
 import 'package:rtsp_mixer/features/sessions/widgets/plain_sessions.dart';
 import 'package:rtsp_mixer/features/settings/screens/settings_screen.dart';
@@ -84,7 +85,11 @@ class _Host extends PeerHostNotifier {
         hostId: 'h',
         name: _long,
         code: '482913',
-        addresses: const ['192.168.1.20'],
+        addresses: const [
+          LocalAddress('192.168.1.20', AddressKind.local),
+          LocalAddress('100.101.102.103', AddressKind.vpn),
+          LocalAddress('10.121.12.13', AddressKind.mobile),
+        ],
         port: 47831,
         micActive: true,
         level: double.nan,

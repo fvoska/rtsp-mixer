@@ -1,3 +1,4 @@
+import '../services/local_addresses.dart';
 import 'battery_status.dart';
 import 'paired_client.dart';
 
@@ -35,8 +36,8 @@ class PeerHostState {
   /// Current pairing code; empty when not running.
   final String code;
 
-  /// LAN IPv4 addresses this phone can be reached on, best first.
-  final List<String> addresses;
+  /// The addresses of this phone, best first.
+  final List<LocalAddress> addresses;
   final int? port;
 
   /// Smoothed microphone level 0..1.
@@ -62,7 +63,16 @@ class PeerHostState {
 
   bool get isRunning => status == PeerHostStatus.running;
   bool get isBusy => status == PeerHostStatus.starting;
-  String? get primaryAddress => addresses.isEmpty ? null : addresses.first;
+
+  bool _has(AddressKind kind) => addresses.any((a) => a.kind == kind);
+
+  /// Every megabyte counts: there is no Wi-Fi, only mobile data.
+  bool get onMobileData => _has(AddressKind.mobile) && !_has(AddressKind.local);
+
+  /// Another phone has a way to this one. Not through mobile data alone.
+  bool get isReachable => _has(AddressKind.local) || _has(AddressKind.vpn);
+
+  bool get hasVpn => _has(AddressKind.vpn);
 
   static const Object _unset = Object();
 
@@ -72,7 +82,7 @@ class PeerHostState {
     String? hostId,
     String? name,
     String? code,
-    List<String>? addresses,
+    List<LocalAddress>? addresses,
     Object? port = _unset,
     double? level,
     int? listeners,

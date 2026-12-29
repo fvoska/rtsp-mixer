@@ -13,13 +13,14 @@ const double _kRailBreakpoint = 600;
 
 /// The tabs in branch order.
 const _tabs = [
+  (LookGlyph.landing, 'Home'),
   (LookGlyph.monitor, 'Monitor'),
   (LookGlyph.sessions, 'Sessions'),
   (LookGlyph.logs, 'Logs'),
   (LookGlyph.settings, 'Settings'),
 ];
 
-/// Top-level shell hosting the four primary tabs.
+/// Top-level shell hosting the five primary tabs.
 ///
 /// Backed by go_router's [StatefulShellRoute.indexedStack]: the injected
 /// [navigationShell] owns one Navigator per branch (each keyed with a
@@ -34,10 +35,11 @@ const _tabs = [
 /// - Width ≥ 600dp → collapsible NavigationRail at the leading edge
 ///
 /// Routing contract (branch index):
-/// - `/monitoring` → 0
-/// - `/sessions` → 1
-/// - `/logs` → 2
-/// - `/settings` → 3
+/// - `/landing` → 0
+/// - `/monitoring` → 1
+/// - `/sessions` → 2
+/// - `/logs` → 3
+/// - `/settings` → 4
 /// - `/sessions/:id` is NOT a branch — it stacks ON TOP of the shell via a
 ///   top-level `MaterialPage` pageBuilder (its own AppBar + back button).
 class MainShell extends ConsumerStatefulWidget {
@@ -79,15 +81,16 @@ class _MainShellState extends ConsumerState<MainShell> {
         // and under the status bar in the bottom-nav layout. The bottom is
         // already this shell's home for cross-tab furniture and needs no
         // SafeArea handling in either the NavigationBar or the rail branch.
-        // Unlike ActiveSessionBar it shows on all four tabs, so it takes no
+        // Unlike ActiveSessionBar it shows on all five tabs, so it takes no
         // selectedIndex. It hides itself when there is no update.
         const UpdateBanner(),
         // ActiveSessionBar sits at the bottom of the body column. On phones it
         // visually floats just above the NavigationBar; on tablet/desktop it
         // floats at the bottom of the main content area, next to the rail.
         // The widget hides itself when no session is running or the user is
-        // already on the Monitor tab.
-        ActiveSessionBar(selectedIndex: selectedIndex),
+        // already on the Monitor tab, or on the landing page, which shows the
+        // session itself.
+        ActiveSessionBar(hidden: selectedIndex <= 1),
       ],
     );
 
@@ -113,7 +116,7 @@ class _MainShellState extends ConsumerState<MainShell> {
         child: Row(
           children: [
             NavigationRail(
-              // Half a screen, held sideways, is too low for four tabs.
+              // Half a screen, held sideways, is too low for five tabs.
               scrollable: true,
               extended: _railExtended,
               selectedIndex: selectedIndex,

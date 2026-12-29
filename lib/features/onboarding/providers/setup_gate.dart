@@ -6,6 +6,9 @@ import '../../../core/logging/app_logger.dart';
 import '../../../core/providers/settings_provider.dart';
 import '../../auth/models/auth_state.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../cameras/models/room_group.dart';
+import '../../cameras/providers/camera_provider.dart';
+import '../../landing/models/start_page.dart';
 import '../../peer/providers/peer_host_provider.dart';
 import '../models/setup_gate_state.dart';
 
@@ -63,14 +66,45 @@ class SetupGate extends Notifier<SetupGateState> {
           ? const SetupGateState(SetupPhase.done)
           : const SetupGateState(SetupPhase.open);
     }
+    if (decided.phase == SetupPhase.done) {
+      decided = SetupGateState(SetupPhase.done, opening: await _opening());
+    }
     if (!ref.mounted) return;
-    appLog('SETUP', '${decided.phase.name} (${decided.entry.step.name})');
+    appLog('SETUP', '${decided.phase.name} (${decided.entry.step.name}), '
+        'opening ${decided.opening.name}');
     _signedIn = _auth?.isAuthenticated ?? false;
     state = decided;
     // Also what brings microphone mode back after a restart.
     ref.listen(peerHostProvider.select((host) => host.isRunning), (was, now) {
       if (now && was != true) _onSharing();
     });
+  }
+
+  /// Where to go first. What was running when the app ended goes on, whatever
+  /// the settings say; the monitor resumes a session by itself.
+  Future<Opening> _opening() async {
+    try {
+      if (_auth?.resumeMonitoring ?? false) return Opening.monitor;
+      final host = await ref.read(storageProvider).loadPeerHostConfig();
+      if (host?['autoResume'] == true) return Opening.microphone;
+      final settings = ref.read(settingsProvider.notifier);
+      await settings.loaded;
+      if (!ref.mounted) return Opening.monitor;
+      final cameras = ref.read(cameraNotifierProvider.notifier);
+      switch (ref.read(settingsProvider).startPage) {
+        case StartPage.landing:
+          return Opening.landing;
+        case StartPage.microphone:
+          return Opening.microphone;
+        case StartPage.cameras:
+          await cameras.chooseGroup(RoomGroup.cameras);
+        case StartPage.phones:
+          await cameras.chooseGroup(RoomGroup.phones);
+      }
+    } catch (e) {
+      appLog('SETUP', 'Where to open is unknown (monitor it is): $e');
+    }
+    return Opening.monitor;
   }
 
   AuthState? get _auth => ref.read(authNotifierProvider).value;

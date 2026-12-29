@@ -1,3 +1,5 @@
+import 'dart:io' show InternetAddress;
+
 import '../peer_protocol.dart';
 
 /// URL construction/parsing for a paired phone camera.
@@ -43,7 +45,9 @@ String? peerStatusUrlFromStream(String? streamUrl) {
     if (uri.path != kPeerAudioPath) return null;
     final token = uri.queryParameters[kPeerTokenParam];
     if (token == null || token.isEmpty) return null;
-    return uri.replace(path: kPeerStatusPath).toString();
+    return uri.replace(
+        path: kPeerStatusPath,
+        queryParameters: {kPeerTokenParam: token}).toString();
   } catch (_) {
     return null;
   }
@@ -70,6 +74,42 @@ String repointPeerUrl(String url, String address, int port) {
     return url;
   }
 }
+
+/// [url] with the smaller sound of [kPeerFormatLean], or without. Anything that
+/// is not a phone's stream stays as it is.
+String peerUrlInFormat(String url, {required bool lean}) {
+  if (!isPeerStreamUrl(url) || isLeanPeerUrl(url) == lean) return url;
+  try {
+    final uri = Uri.parse(url);
+    return uri.replace(queryParameters: {
+      for (final e in uri.queryParameters.entries)
+        if (e.key != kPeerFormatParam) e.key: e.value,
+      if (lean) kPeerFormatParam: kPeerFormatLean,
+    }).toString();
+  } catch (_) {
+    return url;
+  }
+}
+
+/// Whether [url] asks a phone for the smaller sound.
+bool isLeanPeerUrl(String? url) =>
+    isPeerStreamUrl(url) &&
+    Uri.parse(url!).queryParameters[kPeerFormatParam] == kPeerFormatLean;
+
+/// The IP addresses in [raw], which comes from another phone: nothing else
+/// gets through, none twice, and no more than [kPeerMaxAddresses].
+List<String> knownAddresses(Object? raw) {
+  if (raw is! List) return const [];
+  return {
+    for (final a in raw)
+      if (a is String && InternetAddress.tryParse(a) != null) a,
+  }.take(kPeerMaxAddresses).toList();
+}
+
+/// [newest] first, then what is remembered of [before]: a phone that has its
+/// VPN off today may be reached through it tomorrow.
+List<String> mergedAddresses(Iterable<String> newest, Iterable<String> before) =>
+    {...newest, ...before}.take(kPeerMaxAddresses).toList();
 
 /// Human-friendly "192.168.1.20:47831" label for a peer URL (no token).
 String peerAddressLabel(String? url) {

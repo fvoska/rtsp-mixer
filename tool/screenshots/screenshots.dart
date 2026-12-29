@@ -6,6 +6,7 @@
 // ignore_for_file: invalid_use_of_protected_member
 // ignore_for_file: invalid_use_of_visible_for_testing_member
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -23,6 +24,7 @@ import 'package:rtsp_mixer/features/monitoring/models/session.dart';
 import 'package:rtsp_mixer/features/monitoring/providers/media_volume_provider.dart';
 import 'package:rtsp_mixer/features/monitoring/providers/session_history_provider.dart';
 import 'package:rtsp_mixer/features/monitoring/helpers/session_status.dart';
+import 'package:rtsp_mixer/features/peer/models/battery_status.dart';
 import 'package:rtsp_mixer/features/toy/models/channel_contract.dart';
 import 'package:rtsp_mixer/features/toy/models/channel_dress.dart';
 import 'package:rtsp_mixer/features/toy/providers/channel_dress_provider.dart';
@@ -368,6 +370,7 @@ void main() {
     AppLook look = AppLook.toy,
     List<CameraAudioState>? rooms,
     bool fresh = false,
+    bool phone = false,
     Future<void> Function(WidgetTester tester, SetupHarness app)? then,
   }) {
     testWidgets(name, (tester) async {
@@ -378,8 +381,24 @@ void main() {
                 ...SetupHarness.consoleUser,
                 'onboarding_done': 'true',
                 'selected_cameras': '["a","b"]',
+                if (phone)
+                  'peer_cameras': jsonEncode([
+                    ProtectCamera.peer(
+                      id: 'p',
+                      hostId: 'h',
+                      name: 'Old Pixel',
+                      url: 'http://100.64.0.1:47831/roomtone/v1/audio.wav?token=t',
+                    ).toJson(),
+                  ]),
               },
         link: const _ShownLink(),
+        phonesAnswer: true,
+        permissions: FakePermissions(needed: false)
+          ..notification = true
+          ..battery = true,
+        battery: phone
+            ? const BatteryStatus(percent: 62, plugged: false)
+            : null,
         console: FakeConsole(cameras: [
           camera('a', 'Nursery'),
           camera('b', 'Big kid room'),
@@ -508,6 +527,10 @@ void main() {
               knob: ToyKnob.sun,
               emoji: '🔧'));
   });
+  Future<void> landing(WidgetTester tester, SetupHarness app) async =>
+      app.router.go('/landing');
+  shot('playful-landing', phone: true, then: landing);
+  shot('plain-landing', look: AppLook.plain, phone: true, then: landing);
   shot('plain-monitor', look: AppLook.plain, rooms: _evening);
   shot('plain-sessions', look: AppLook.plain, then: sessions);
   shot('setup-look', fresh: true);

@@ -7,47 +7,71 @@ import '../../cameras/models/protect_camera.dart';
 import '../helpers/peer_urls.dart';
 import '../peer_protocol.dart';
 import 'discovery.dart';
+import 'peer_finder.dart';
 
-/// Injectable so the player tests can stub "the host moved" without UDP.
+/// Where a paired phone answers right now.
+class PeerSighting {
+  const PeerSighting(this.url, {this.onMobileData = false});
+
+  /// The stream of the camera, at that address.
+  final String url;
+
+  /// The other phone pays for what it sends.
+  final bool onMobileData;
+}
+
+/// Injectable so the player tests can stub "the host moved" without a network.
 final peerAddressResolverProvider =
-    Provider<PeerAddressResolver>((_) => resolvePeerStreamUrl);
+    Provider<PeerAddressResolver>((_) => resolvePeer);
 
-/// Ask the LAN where a paired phone lives right now.
+/// Finds out where a paired phone is right now: on this network, or at one of
+/// the addresses it once told, which is how it is found through a VPN.
 ///
-/// Returns the camera's stream URL re-pointed at the host's current
-/// address/port when discovery finds it somewhere else, or null when the
-/// address is unchanged, the host didn't answer in time, or anything at all
-/// went wrong. Never throws: the stored URL stays the fallback.
-typedef PeerAddressResolver = Future<String?> Function(ProtectCamera camera);
+/// Null when it answers nowhere. Never throws: when the search itself fails,
+/// the last address is as good as any.
+typedef PeerAddressResolver = Future<PeerSighting?> Function(
+    ProtectCamera camera);
 
-Future<String?> resolvePeerStreamUrl(
+Future<PeerSighting?> resolvePeer(
   ProtectCamera camera, {
-  Duration timeout = const Duration(seconds: 2),
+  Duration timeout = const Duration(seconds: 4),
   int targetPort = kPeerDiscoveryPort,
   Future<List<InternetAddress>> Function()? targets,
+  PeerProbe? probe,
 }) async {
   try {
     final hostId = camera.peerHostId;
     final current = camera.rtspsStreamUrls['stream'];
     if (hostId == null || hostId.isEmpty || current == null) return null;
-    final found = await DiscoveryScanner.findHost(
-      hostId,
+    final uri = Uri.parse(current);
+    final found = await findPeer(
+      hostId: hostId,
+      // What the phone told is in its order. The last address is only known to
+      // have worked, wherever that was.
+      addresses: {...camera.peerAddresses, uri.host}.toList(),
+      ports: [uri.port, kPeerPreferredHttpPort],
       timeout: timeout,
-      targetPort: targetPort,
-      targets: targets,
+      probe: probe,
+      discover: () => DiscoveryScanner.findHost(
+        hostId,
+        timeout: timeout,
+        targetPort: targetPort,
+        targets: targets,
+      ),
     );
+    final name = camera.name ?? camera.id;
     if (found == null) {
-      appLog('PEER', '${camera.name ?? camera.id}: host $hostId not seen on '
-          'the LAN within ${timeout.inSeconds}s — keeping last address');
+      appLog('PEER', '$name: does not answer anywhere');
       return null;
     }
-    final updated = repointPeerUrl(current, found.address, found.port);
-    if (updated == current) return null;
-    appLog('PEER',
-        '${camera.name ?? camera.id}: host moved to ${found.address}:${found.port}');
-    return updated;
+    final url = repointPeerUrl(current, found.address, found.port);
+    if (url != current) {
+      appLog('PEER', '$name: now at ${found.address}:${found.port}');
+    }
+    return PeerSighting(url, onMobileData: found.onMobileData);
   } catch (e) {
-    appLog('PEER', 'resolvePeerStreamUrl failed (keeping last address): $e');
-    return null;
+    appLog('PEER', 'resolvePeer failed (keeping last address): $e');
+    final last = camera.rtspsStreamUrls['stream'];
+    return last == null ? null : PeerSighting(last);
   }
 }
