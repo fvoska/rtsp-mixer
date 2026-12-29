@@ -6,8 +6,8 @@ import '../logging/app_logger.dart';
 /// - Idempotent init (mirrors ForegroundServiceManager pattern)
 /// - Uses `baby_monitor_alert` channel at Importance.max for heads-up display
 /// - Skips full-screen intent (Android 14 restricts FSI to calling/alarm apps)
-/// - POST_NOTIFICATIONS permission is already granted by MonitoringScreen.initState
-///   (covers both FGS and alert channels — app-wide grant)
+/// - The notification permission is asked for in the setup or when a session
+///   is started; the grant is app-wide and covers this channel too
 class LocalNotificationsManager {
   LocalNotificationsManager._();
 
@@ -20,7 +20,7 @@ class LocalNotificationsManager {
   static Future<void> init() async {
     if (_initialized) return;
     try {
-      const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
+      const androidInit = AndroidInitializationSettings('ic_stat_monitor');
       // Windows: `flutter_local_notifications` v21+ requires explicit
       // initialization settings when the plugin loads on Windows, otherwise
       // every show()/cancel() throws "must be initialized before use". The
@@ -109,6 +109,82 @@ class LocalNotificationsManager {
     } catch (e) {
       // Defensive: never let notification failures kill the monitoring loop.
       appLog('NOTIF', 'fireAlert failed for $cameraName: $e');
+    }
+  }
+
+  static const _appGoneId = 257;
+
+  /// Android ended the app while it was listening or sharing its microphone.
+  /// Loud, because until someone opens the app again there is no sound.
+  static Future<void> fireAppGone() async {
+    try {
+      await init();
+      await _plugin.show(
+        id: _appGoneId,
+        title: 'Roomtone was closed by Android',
+        body: 'Nothing is playing. Tap to start again.',
+        notificationDetails: const NotificationDetails(
+          android: AndroidNotificationDetails(
+            'baby_monitor_alert',
+            'Camera Offline Alerts',
+            importance: Importance.max,
+            priority: Priority.high,
+            category: AndroidNotificationCategory.alarm,
+            ticker: 'Roomtone was closed',
+          ),
+        ),
+      );
+    } catch (e) {
+      appLog('NOTIF', 'fireAppGone failed: $e');
+    }
+  }
+
+  static const _lowVolumeId = 258;
+
+  /// The phone was turned down while it is listening. A channel of its own, so
+  /// that Android can silence this one alone.
+  static Future<void> fireLowVolume(double volume) async {
+    try {
+      await init();
+      final percent = (volume * 100).round();
+      appLog('NOTIF', 'The phone is at $percent %');
+      await _plugin.show(
+        id: _lowVolumeId,
+        title: percent == 0 ? 'Phone is silent' : 'Phone volume is low',
+        body: percent == 0
+            ? 'You will not hear the rooms. Turn the media volume up.'
+            : 'Media volume is at $percent%. You may not hear the rooms.',
+        notificationDetails: const NotificationDetails(
+          android: AndroidNotificationDetails(
+            'low_volume',
+            'Phone turned down',
+            channelDescription:
+                'When the media volume is too low while listening',
+            importance: Importance.high,
+            priority: Priority.high,
+            ticker: 'Phone volume is low',
+          ),
+        ),
+      );
+    } catch (e) {
+      appLog('NOTIF', 'fireLowVolume failed: $e');
+    }
+  }
+
+  static Future<void> cancelLowVolume() async {
+    try {
+      await _plugin.cancel(id: _lowVolumeId);
+    } catch (e) {
+      appLog('NOTIF', 'cancelLowVolume failed: $e');
+    }
+  }
+
+  /// The app listens again.
+  static Future<void> cancelAppGone() async {
+    try {
+      await _plugin.cancel(id: _appGoneId);
+    } catch (e) {
+      appLog('NOTIF', 'cancelAppGone failed: $e');
     }
   }
 

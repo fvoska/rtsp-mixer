@@ -1,3 +1,4 @@
+import 'dart:async' show unawaited;
 import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -6,16 +7,21 @@ import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/logging/app_logger.dart';
+import 'core/look/app_look.dart';
+import 'core/look/look_launcher.dart';
 import 'core/providers/settings_provider.dart';
 import 'core/router/app_router.dart';
 import 'core/services/foreground_service.dart';
 import 'core/theme/app_theme.dart';
+import 'core/theme/toy_theme.dart';
 import 'features/desktop_control/control_protocol.dart';
 import 'features/desktop_control/control_server.dart';
 import 'features/desktop_control/monitoring_control_target.dart';
+import 'features/monitoring/helpers/session_starter.dart';
 import 'features/monitoring/helpers/session_status.dart';
 import 'features/monitoring/providers/audio_player_provider.dart';
 import 'features/peer/providers/peer_host_provider.dart';
+import 'features/monitoring/providers/media_volume_provider.dart';
 
 class App extends ConsumerStatefulWidget {
   const App({super.key});
@@ -24,12 +30,14 @@ class App extends ConsumerStatefulWidget {
   ConsumerState<App> createState() => _AppState();
 }
 
-class _AppState extends ConsumerState<App> {
+class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
   ControlServer? _controlServer;
+  final _lookLauncher = LookLauncher();
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     if (!kIsWeb && Platform.isAndroid) {
       FlutterForegroundTask.addTaskDataCallback(_onTaskData);
     }
@@ -38,11 +46,40 @@ class _AppState extends ConsumerState<App> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     if (!kIsWeb && Platform.isAndroid) {
       FlutterForegroundTask.removeTaskDataCallback(_onTaskData);
     }
     _controlServer?.stop();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Sends nothing when nothing changed; repeats what got lost.
+    if (state == AppLifecycleState.resumed && mounted) _syncLauncher();
+  }
+
+  /// The launcher icon and the splash follow the look, but never while the app
+  /// listens or serves as a microphone: changing them can close its task.
+  void _syncLauncher() {
+    try {
+      final settings = ref.read(settingsProvider);
+      final player = ref.read(audioPlayerProvider);
+      final session = player.value;
+      final host = ref.read(peerHostProvider);
+      unawaited(_lookLauncher.update(
+        look: settings.look,
+        match: settings.matchLauncher,
+        busy: player.isLoading ||
+            session == null ||
+            session.cameras.isNotEmpty ||
+            host.isRunning ||
+            host.isBusy,
+      ));
+    } catch (e) {
+      appLog('LOOK', 'Launcher not updated (continuing): $e');
+    }
   }
 
   /// Linux: answer the Omarchy bar widget (linux/omarchy-plugin) on a private
@@ -85,20 +122,16 @@ class _AppState extends ConsumerState<App> {
             // it does not promise "Listening".
             title: _currentNotificationTitle(),
             text: _currentNotificationText(),
-            notificationButtons: const [
-              NotificationButton(id: 'pause', text: 'Pause'),
-              NotificationButton(id: 'stop', text: 'Stop'),
-            ],
+            notificationButtons:
+                ForegroundServiceManager.monitorButtons(paused: false),
           );
         } else {
           notifier.muteAll();
           ForegroundServiceManager.updateNotification(
             title: 'Paused',
-            text: 'All cameras muted',
-            notificationButtons: const [
-              NotificationButton(id: 'pause', text: 'Resume'),
-              NotificationButton(id: 'stop', text: 'Stop'),
-            ],
+            text: 'All rooms muted',
+            notificationButtons:
+                ForegroundServiceManager.monitorButtons(paused: true),
           );
         }
       } catch (e) {
@@ -106,7 +139,7 @@ class _AppState extends ConsumerState<App> {
       }
     } else if (data == 'stop') {
       try {
-        notifier.stopMonitoringAndCleanup();
+        ref.read(sessionStarterProvider).stop();
       } catch (e) {
         appLog('FGS', 'Error handling stop: $e');
       }
@@ -125,21 +158,40 @@ class _AppState extends ConsumerState<App> {
     return sessionNotificationText(monState.cameras);
   }
 
-  String _currentNotificationTitle() => sessionNotificationTitle(
-    resolveSessionStatus(ref.read(audioPlayerProvider)),
-  );
+  String _currentNotificationTitle() =>
+      monitorTitle(ref.read(audioPlayerProvider).value?.cameras ?? const [],
+          lowVolume: ref.read(lowVolumeProvider));
 
   @override
   Widget build(BuildContext context) {
     final router = ref.watch(appRouterProvider);
     final settings = ref.watch(settingsProvider);
+    // The state changes many times a second; only these matter here.
+    ref.listen(
+      audioPlayerProvider.select(
+          // A start fills the session before it opens the first room.
+          (s) =>
+              s.isLoading || s.value == null || s.value!.cameras.isNotEmpty),
+      (_, _) => _syncLauncher(),
+    );
+    ref.listen(
+      peerHostProvider.select((s) => s.isRunning || s.isBusy),
+      (_, _) => _syncLauncher(),
+    );
+    ref.listen(
+      settingsProvider.select((s) => (s.look, s.matchLauncher)),
+      (_, _) => _syncLauncher(),
+    );
+    final isToy = settings.look == AppLook.toy;
     final Widget app = MaterialApp.router(
       title: 'Roomtone',
-      theme: AppTheme.light,
+      theme: isToy ? ToyTheme.day : AppTheme.light,
       // The OLED variant is chosen here, not via themeMode, so it applies to
       // OS-resolved dark (ThemeMode.system) exactly as it does to the
       // explicitly-chosen Dark setting.
-      darkTheme: AppTheme.darkFor(oled: settings.oledDark),
+      darkTheme: isToy
+          ? ToyTheme.darkFor(oled: settings.oledDark)
+          : AppTheme.darkFor(oled: settings.oledDark),
       themeMode: settings.themeMode,
       routerConfig: router,
       debugShowCheckedModeBanner: false,

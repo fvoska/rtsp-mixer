@@ -4,14 +4,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/providers/settings_provider.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/status_colors.dart';
+import '../../../core/theme/toy_theme.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../helpers/session_status.dart';
 import '../helpers/uptime_format.dart';
 import '../providers/audio_player_provider.dart';
 import '../providers/session_history_provider.dart';
+import '../providers/media_volume_provider.dart';
 
 /// Mini-bar shown above the bottom NavigationBar while monitoring is active
 /// and the user is NOT on the Monitor tab. Reassures the parent that audio
@@ -83,32 +86,40 @@ class _ActiveSessionBarState extends ConsumerState<ActiveSessionBar> {
         ? SessionStatus.connecting
         : resolveSessionStatus(ref.watch(audioPlayerProvider));
     final healthy = session == null || status.isHealthy;
-    final dotColor = sessionStatusColor(status, context.statusColors);
+    final cameras =
+        ref.watch(audioPlayerProvider).value?.cameras ?? const [];
+    final unheard = session != null &&
+        cameras.isNotEmpty &&
+        cameras.every((c) => c.isInaudible);
+    final lowVolume = ref.watch(lowVolumeProvider);
+    // The clock alone would say that all is well.
+    final named = unheard ||
+        (session != null && cameras.isNotEmpty && lowVolume != null);
+    final dress = _BarDress.of(theme, status, healthy: healthy);
+    // One blink a second, on the tick that moves the clock along.
+    final dim = dress.blinks &&
+        !_pulseHi &&
+        !MediaQuery.disableAnimationsOf(context) &&
+        !ref.watch(settingsProvider.select((s) => s.batterySaverMode));
 
     final semanticsLabel = session == null
         ? 'Resuming monitoring'
         : healthy
-            ? 'Return to monitoring, uptime $formatted'
+            ? 'Return to monitoring, '
+                '${named ? '${monitorTitle(cameras, lowVolume: lowVolume)}, ' : ''}'
+                'uptime $formatted'
             : 'Return to monitoring, ${sessionStatusLabel(status)}';
 
-    return Semantics(
+    final bar = Semantics(
       label: semanticsLabel,
       button: true,
       container: true,
       child: Material(
-        color: theme.colorScheme.secondaryContainer,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.only(
-            topLeft: Radius.circular(12),
-            topRight: Radius.circular(12),
-          ),
-        ),
+        color: dress.ground,
+        shape: RoundedRectangleBorder(borderRadius: dress.corners),
         child: InkWell(
           onTap: () => context.go('/monitoring'),
-          borderRadius: const BorderRadius.only(
-            topLeft: Radius.circular(12),
-            topRight: Radius.circular(12),
-          ),
+          borderRadius: dress.corners,
           child: SizedBox(
             height: 48,
             width: double.infinity,
@@ -116,14 +127,13 @@ class _ActiveSessionBarState extends ConsumerState<ActiveSessionBar> {
               padding: const EdgeInsets.symmetric(horizontal: Spacing.md),
               child: Row(
                 children: [
-                  AnimatedOpacity(
-                    opacity: _pulseHi ? 1.0 : 0.5,
-                    duration: const Duration(milliseconds: 800),
+                  Opacity(
+                    opacity: dim ? 0.4 : 1.0,
                     child: Container(
                       width: 8,
                       height: 8,
                       decoration: BoxDecoration(
-                        color: dotColor,
+                        color: dress.dot,
                         shape: BoxShape.circle,
                       ),
                     ),
@@ -137,11 +147,13 @@ class _ActiveSessionBarState extends ConsumerState<ActiveSessionBar> {
                     child: Text.rich(
                       healthy
                           ? TextSpan(
-                              text: 'Monitoring · ',
+                              text: named
+                                  ? '${monitorTitle(cameras, lowVolume: lowVolume)} · '
+                                  : 'Monitoring · ',
                               children: [
                                 TextSpan(
                                   text: formatted,
-                                  style: AppTypography.tabular(
+                                  style: dress.numbers(
                                     theme.textTheme.titleSmall,
                                   ),
                                 ),
@@ -150,18 +162,15 @@ class _ActiveSessionBarState extends ConsumerState<ActiveSessionBar> {
                           // No uptime next to a degraded state: "Reconnecting…
                           // · 6h 12m" reads as six hours of reconnecting.
                           : TextSpan(text: sessionStatusLabel(status)),
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        color: healthy
-                            ? theme.colorScheme.onSecondaryContainer
-                            : dotColor,
-                      ),
+                      style: theme.textTheme.titleSmall
+                          ?.copyWith(color: dress.words),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
                   Icon(
                     Icons.expand_less,
-                    color: theme.colorScheme.onSecondaryContainer,
+                    color: dress.icon,
                   ),
                 ],
               ),
@@ -170,5 +179,67 @@ class _ActiveSessionBarState extends ConsumerState<ActiveSessionBar> {
         ),
       ),
     );
+    return dress.floats
+        ? Padding(padding: const EdgeInsets.fromLTRB(12, 4, 12, 4), child: bar)
+        : bar;
   }
+}
+
+/// How the theme wants the bar to look.
+class _BarDress {
+  const _BarDress({
+    required this.ground,
+    required this.words,
+    required this.dot,
+    required this.icon,
+    required this.corners,
+    required this.toy,
+  });
+
+  final Color ground;
+  final Color words;
+  final Color dot;
+  final Color icon;
+  final BorderRadius corners;
+  final bool toy;
+
+  /// Plain has nothing that moves by itself.
+  bool get blinks => toy;
+  bool get floats => toy;
+
+  factory _BarDress.of(
+    ThemeData theme,
+    SessionStatus status, {
+    required bool healthy,
+  }) {
+    final toy = theme.extension<ToyColors>();
+    if (toy != null) {
+      // The desk's display: black, and yellow when something needs attention.
+      final words = healthy ? toy.displayInk : ToyColors.black;
+      return _BarDress(
+        ground: healthy ? toy.display : ToyColors.yellow,
+        words: words,
+        dot: words,
+        icon: words,
+        corners: const BorderRadius.all(Radius.circular(16)),
+        toy: true,
+      );
+    }
+    final dot = sessionStatusColor(status, theme.statusColors);
+    final ink = theme.colorScheme.onSecondaryContainer;
+    return _BarDress(
+      ground: theme.colorScheme.secondaryContainer,
+      words: healthy ? ink : dot,
+      dot: dot,
+      icon: ink,
+      corners: const BorderRadius.vertical(top: Radius.circular(12)),
+      toy: false,
+    );
+  }
+
+  /// Figures that do not shuffle while they count.
+  TextStyle? numbers(TextStyle? style) => (toy
+          ? style?.copyWith(fontFeatures: const [FontFeature.tabularFigures()])
+          : AppTypography.tabular(style))
+      ?.copyWith(color: words);
 }

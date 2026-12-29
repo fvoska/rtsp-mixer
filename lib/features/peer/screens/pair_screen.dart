@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_typography.dart';
 import '../../../core/theme/spacing.dart';
+import '../../../core/widgets/look_page.dart';
 import '../models/discovered_host.dart';
 import '../models/pairing_payload.dart';
 import '../peer_protocol.dart';
@@ -70,7 +71,6 @@ class _PairScreenState extends ConsumerState<PairScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final state = ref.watch(peerPairingProvider);
 
     // Pop back to the picker once paired; the camera is already selected.
@@ -79,7 +79,7 @@ class _PairScreenState extends ConsumerState<PairScreen> {
       if (next != null && prev == null && mounted) {
         final name = ref.read(peerPairingProvider).pairedHostName ?? 'phone';
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Paired with "$name" — ready to monitor.')),
+          SnackBar(content: Text('Paired with "$name" — ready to listen.')),
         );
         // Normally pushed from the picker; a deep link (`go`) has no stack.
         if (context.canPop()) {
@@ -90,134 +90,58 @@ class _PairScreenState extends ConsumerState<PairScreen> {
       }
     });
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Add phone camera')),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(Spacing.lg),
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 560),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  'On the other phone, open Roomtone → "Phone as camera" and '
-                  'start sharing. It will show up below on the same Wi‑Fi.',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: Spacing.lg),
-                SizedBox(
-                  height: 52,
-                  child: FilledButton.icon(
-                    onPressed: state.pairing ? null : _scanQr,
-                    icon: const Icon(Icons.qr_code_scanner),
-                    label: const Text('Scan QR code'),
-                  ),
-                ),
-                const SizedBox(height: Spacing.lg),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'Phones on your network',
-                        style: theme.textTheme.labelLarge?.copyWith(
-                          color: theme.colorScheme.primary,
-                        ),
-                      ),
-                    ),
-                    if (state.scanning)
-                      const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: Spacing.sm),
-                if (state.hosts.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: Spacing.sm),
-                    child: Text(
-                      state.scanning
-                          ? 'Looking for phones sharing their microphone…'
-                          : 'Auto-discovery is unavailable on this network. '
-                              'Scan the QR or enter the address manually.',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  )
-                else
-                  Card.filled(
-                    margin: EdgeInsets.zero,
-                    child: Column(
-                      children: [
-                        for (final host in state.hosts)
-                          ListTile(
-                            leading: const Icon(Icons.phone_android),
-                            title: Text(host.name),
-                            subtitle: Text(
-                              '${host.address}:${host.port}',
-                              style: AppTypography.tabular(
-                                  theme.textTheme.bodySmall),
-                            ),
-                            trailing: const Icon(Icons.chevron_right),
-                            enabled: !state.pairing,
-                            onTap: () => _pairWithHost(host),
-                          ),
-                      ],
-                    ),
-                  ),
-                const SizedBox(height: Spacing.lg),
-                OutlinedButton.icon(
-                  onPressed: state.pairing ? null : _pairManually,
-                  icon: const Icon(Icons.keyboard_outlined),
-                  label: const Text('Enter address and code manually'),
-                ),
-                if (state.pairing) ...[
-                  const SizedBox(height: Spacing.lg),
-                  const Center(child: CircularProgressIndicator()),
-                  const SizedBox(height: Spacing.sm),
-                  const Center(child: Text('Pairing…')),
-                ],
-                if (state.error != null) ...[
-                  const SizedBox(height: Spacing.lg),
-                  Container(
-                    padding: const EdgeInsets.all(Spacing.md),
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.errorContainer,
-                      borderRadius: BorderRadius.circular(Radii.inner),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(Icons.error_outline,
-                            color: theme.colorScheme.onErrorContainer),
-                        const SizedBox(width: Spacing.sm),
-                        Expanded(
-                          child: Text(
-                            state.error!,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: theme.colorScheme.onErrorContainer,
-                            ),
-                          ),
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.close),
-                          onPressed: () => ref
-                              .read(peerPairingProvider.notifier)
-                              .clearError(),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ],
-            ),
+    return LookPage(
+      title: 'Pair a spare phone',
+      children: [
+        const LookText(
+          'On the other phone, open Roomtone, choose "This phone is the '
+          'microphone" and start sharing. It shows up here when both are on '
+          'the same Wi‑Fi.',
+        ),
+        if (state.error case final error?)
+          LookNotice(
+            error,
+            onClose: () => ref.read(peerPairingProvider.notifier).clearError(),
+          ),
+        LookGroup(
+          title: 'Phones on your network',
+          children: [
+            for (final host in state.hosts)
+              ListTile(
+                leading: const Icon(Icons.phone_android_rounded),
+                title: Text(host.name),
+                subtitle: Text('${host.address}:${host.port}'),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                enabled: !state.pairing,
+                onTap: () => _pairWithHost(host),
+              ),
+            if (state.pairing)
+              const LookLine.busy('Pairing with the other phone')
+            else if (state.scanning)
+              LookLine.busy(state.hosts.isEmpty
+                  ? 'Looking for phones that share their microphone'
+                  : 'Looking for more phones')
+            else if (state.hosts.isEmpty)
+              const LookLine('Phones cannot be found by themselves on this '
+                  'network. Scan the QR code or enter the address.'),
+          ],
+        ),
+        LookInset(
+          bottom: 12,
+          child: FilledButton.icon(
+            onPressed: state.pairing ? null : _scanQr,
+            icon: const Icon(Icons.qr_code_scanner_rounded),
+            label: const Text('Scan QR code'),
           ),
         ),
-      ),
+        LookInset(
+          child: OutlinedButton.icon(
+            onPressed: state.pairing ? null : _pairManually,
+            icon: const Icon(Icons.keyboard_outlined),
+            label: const Text('Enter address and code'),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -258,6 +182,7 @@ class _CodeDialogState extends State<_CodeDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      scrollable: true,
       title: Text('Pair with ${widget.hostName}'),
       content: Form(
         key: _formKey,
@@ -274,7 +199,6 @@ class _CodeDialogState extends State<_CodeDialog> {
           decoration: const InputDecoration(
             hintText: '123 456',
             helperText: 'The 6-digit code on the host phone\'s screen.',
-            border: OutlineInputBorder(),
           ),
           validator: _validateCode,
           onFieldSubmitted: (_) => _submit(),
@@ -329,11 +253,11 @@ class _ManualEntryDialogState extends State<_ManualEntryDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      scrollable: true,
       title: const Text('Pair by address'),
       content: Form(
         key: _formKey,
-        child: SingleChildScrollView(
-          child: Column(
+        child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               TextFormField(
@@ -345,7 +269,6 @@ class _ManualEntryDialogState extends State<_ManualEntryDialog> {
                   labelText: 'Host phone address',
                   hintText: '192.168.1.20',
                   helperText: 'Shown on the host phone under the QR code.',
-                  border: OutlineInputBorder(),
                 ),
                 validator: (v) =>
                     (v == null || v.trim().isEmpty) ? 'Required' : null,
@@ -357,7 +280,6 @@ class _ManualEntryDialogState extends State<_ManualEntryDialog> {
                 keyboardType: TextInputType.number,
                 decoration: const InputDecoration(
                   labelText: 'Port',
-                  border: OutlineInputBorder(),
                 ),
                 validator: (v) {
                   final p = int.tryParse((v ?? '').trim());
@@ -374,13 +296,11 @@ class _ManualEntryDialogState extends State<_ManualEntryDialog> {
                 decoration: const InputDecoration(
                   labelText: 'Pairing code',
                   hintText: '123 456',
-                  border: OutlineInputBorder(),
                 ),
                 validator: _validateCode,
                 onFieldSubmitted: (_) => _submit(),
               ),
             ],
-          ),
         ),
       ),
       actions: [

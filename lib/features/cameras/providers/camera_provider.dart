@@ -11,6 +11,10 @@ import 'camera_state.dart';
 class CameraNotifier extends AsyncNotifier<CameraState> {
   bool _loading = false;
 
+  /// Moves with every sign-out, so that an answer from the console that was
+  /// still on its way does not bring its cameras back.
+  int _signOuts = 0;
+
   /// Cameras discovered from the Unifi Protect API (empty in manual-only mode).
   List<ProtectCamera> _unifiCameras = [];
 
@@ -34,6 +38,17 @@ class CameraNotifier extends AsyncNotifier<CameraState> {
     final validIds =
         _selectedIds.where((id) => all.any((c) => c.id == id)).toSet();
     return CameraState(cameras: all, selectedIds: validIds);
+  }
+
+  /// Signed out: no camera and no choice is left.
+  void forget() {
+    _signOuts++;
+    _loading = false;
+    _unifiCameras = [];
+    _manualCameras = [];
+    _peerCameras = [];
+    _selectedIds = {};
+    _publish();
   }
 
   void _publish() => state = AsyncData(_compose());
@@ -102,6 +117,7 @@ class CameraNotifier extends AsyncNotifier<CameraState> {
       e.type == AppErrorType.timeout;
 
   Future<void> _refreshFromApi(String host, [String? fallbackHost]) async {
+    final signOuts = _signOuts;
     try {
       final client = ref.read(apiClientProvider);
       final storage = ref.read(storageProvider);
@@ -143,20 +159,64 @@ class CameraNotifier extends AsyncNotifier<CameraState> {
       }
       appLog('CAM', 'RTSPS URLs: ${enrichedCameras.where((c) => c.rtspsStreamUrls.isNotEmpty).length}/${cameras.length}');
 
+      if (signOuts != _signOuts) return;
       await _saveCachedCameras(storage, enrichedCameras);
 
       _unifiCameras = enrichedCameras;
       _publish();
     } catch (e) {
       appLog('CAM', 'Error refreshing cameras from API: $e');
+      if (signOuts != _signOuts) return;
       if (_unifiCameras.isNotEmpty ||
           _manualCameras.isNotEmpty ||
           _peerCameras.isNotEmpty) {
         appLog('CAM', 'Keeping cached camera list');
+      } else {
+        // Nothing to show instead: say so, or the list loads forever.
+        state = AsyncError(e, StackTrace.current);
       }
     } finally {
-      _loading = false;
+      if (signOuts == _signOuts) _loading = false;
     }
+  }
+
+  /// Takes over [cameras] and the choice of rooms from another phone. Cameras
+  /// that were added on this one stay, with their own on or off.
+  ///
+  /// [otherConsole]: what the console listed so far is not worth keeping.
+  /// Whoever calls this loads the new list afterwards.
+  Future<void> adopt({
+    required List<ProtectCamera> cameras,
+    required Set<String> selected,
+    required bool otherConsole,
+  }) async {
+    // An answer that is still on its way belongs to the old settings.
+    _signOuts++;
+    _loading = false;
+    final storage = ref.read(storageProvider);
+    _manualCameras = await _loadManualCameras(storage);
+    _peerCameras = await _loadPeerCameras(storage);
+    final before = (await storage.loadSelectedCameraIds()).toSet();
+    final ids = {for (final c in cameras) c.id};
+    final urls = {for (final c in cameras) c.defaultStreamUrl};
+    _manualCameras = [
+      for (final c in _manualCameras)
+        if (!ids.contains(c.id) && !urls.contains(c.defaultStreamUrl)) c,
+      ...cameras,
+    ];
+    final own = {
+      for (final c in [..._manualCameras, ..._peerCameras])
+        if (!ids.contains(c.id)) c.id,
+    };
+    _selectedIds = {...selected, ...before.where(own.contains)};
+    if (otherConsole) {
+      _unifiCameras = [];
+      await storage.delete('cached_cameras');
+    }
+    await _saveManualCameras();
+    await storage.saveSelectedCameraIds(_selectedIds.toList());
+    appLog('CAM', 'Took over ${cameras.length} cameras by address');
+    _publish();
   }
 
   void toggleCamera(String cameraId) {

@@ -1,0 +1,581 @@
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+
+import '../../../core/logging/app_logger.dart';
+import '../models/video_view.dart';
+
+/// How far a double-tap zooms in.
+const kDoubleTapZoom = 2.5;
+
+/// How far beside the picture the second finger of a pinch may land. A picture
+/// is only about 160 px tall on a phone; less than the row of buttons under
+/// it, so a pinch never reaches the volume slider.
+const kPinchReach = 32.0;
+
+/// One tap on + or -.
+const _zoomStep = 1.5;
+
+/// One [_holdTick] of holding + or - down.
+const _holdStep = 1.04;
+const _holdTick = Duration(milliseconds: 40);
+
+/// What the owner of a [ZoomSurface] draws its buttons from and drives them
+/// with. Every change of the view runs the surface's builder again.
+abstract interface class ZoomHandle {
+  /// The part of the picture on screen at this moment.
+  VideoView get shown;
+
+  /// Where a running animation is going, else [shown]. Buttons follow this so
+  /// they do not lag behind the finger.
+  VideoView get heading;
+
+  bool get canZoomIn;
+  bool get canZoomOut;
+
+  /// One tap on + or -. Quick taps add up.
+  void stepIn();
+  void stepOut();
+
+  /// Holding + or -. [stopZoom] may be called more than once.
+  void startZoomIn();
+  void startZoomOut();
+  void stopZoom();
+
+  void showAll();
+}
+
+typedef ZoomSurfaceBuilder = Widget Function(
+  BuildContext context,
+  ZoomHandle zoom,
+  Widget picture,
+);
+
+/// A picture that zooms and pans, whatever its size, also inside a page that
+/// scrolls.
+///
+/// * Two fingers always zoom, even if the page had already started to scroll
+///   under the first one, or the second one landed just beside the picture.
+/// * One finger moves the picture while it is zoomed, and scrolls the page
+///   when the picture is whole or already at that edge.
+/// * Double-tap zooms to the spot, and back. The mouse wheel zooms.
+///
+/// [builder] places the picture, which fills the size it is given there, and
+/// whatever belongs around it. A zoomed picture is drawn larger than its
+/// place, so the builder has to clip it.
+class ZoomSurface extends StatefulWidget {
+  const ZoomSurface({
+    super.key,
+    required this.view,
+    required this.onViewChanged,
+    required this.builder,
+    required this.child,
+    this.reach = kPinchReach,
+  });
+
+  final VideoView view;
+
+  /// Called once per finished change, not for every frame of a gesture.
+  final ValueChanged<VideoView> onViewChanged;
+  final ZoomSurfaceBuilder builder;
+
+  /// See [kPinchReach]; less where something to drag is closer than that.
+  final double reach;
+  final Widget child;
+
+  @override
+  State<ZoomSurface> createState() => _ZoomSurfaceState();
+}
+
+class _ZoomSurfaceState extends State<ZoomSurface>
+    with SingleTickerProviderStateMixin
+    implements ZoomHandle {
+  late VideoView _view = widget.view;
+
+  /// Where a running animation is heading. Repeated taps on + add up from
+  /// here instead of from the in-between frame they interrupt.
+  VideoView? _target;
+  VideoView _from = VideoView.whole;
+  late final AnimationController _glide = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 180),
+  )..addListener(_onGlide);
+
+  Size _size = Size.zero;
+
+  // Pinch, from raw touches: it must work even when the page won the gesture.
+  // The first finger arrives through the picture; from then on every touch is
+  // followed app-wide, because a scrolling page hides its content from new
+  // touches (Scrollable ignores pointers while it moves).
+  final GlobalKey _frameKey = GlobalKey();
+  final Map<int, Offset> _touches = {};
+  Offset _pinchFocal = Offset.zero;
+  double _pinchSpan = 1;
+  VideoView _pinchBase = VideoView.whole;
+  ScrollHoldController? _pageHold;
+  double? _pageHeldAt;
+  bool get _pinching => _touches.length >= 2;
+
+  // One finger, mouse or trackpad.
+  VideoView? _dragBase;
+  Offset _dragFocal = Offset.zero;
+
+  Offset _doubleTapAt = Offset.zero;
+  Timer? _holdTimer;
+
+  @override
+  void didUpdateWidget(ZoomSurface old) {
+    super.didUpdateWidget(old);
+    // The remembered view can arrive after the first frame. Never pull the
+    // picture out from under a finger.
+    if (widget.view != old.view &&
+        !_pinching &&
+        _dragBase == null &&
+        _holdTimer == null &&
+        widget.view != (_target ?? _view)) {
+      _glide.stop();
+      _target = null;
+      _view = widget.view;
+    }
+  }
+
+  @override
+  void dispose() {
+    _holdTimer?.cancel();
+    _releasePage();
+    _stopFollowingTouches();
+    _glide.dispose();
+    super.dispose();
+  }
+
+  void _show(VideoView next) {
+    if (next == _view) return;
+    setState(() => _view = next);
+  }
+
+  void _stopGlide() {
+    _glide.stop();
+    _target = null;
+  }
+
+  void _onGlide() {
+    final to = _target;
+    if (to == null) return;
+    final t = Curves.easeOut.transform(_glide.value);
+    double mix(double a, double b) => a + (b - a) * t;
+    setState(() {
+      _view = _glide.isCompleted
+          ? to
+          : VideoView(
+              scale: mix(_from.scale, to.scale),
+              centerX: mix(_from.centerX, to.centerX),
+              centerY: mix(_from.centerY, to.centerY),
+            );
+    });
+    if (_glide.isCompleted) _target = null;
+  }
+
+  void _glideTo(VideoView next) {
+    if (next == (_target ?? _view)) return;
+    if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
+      _stopGlide();
+      _show(next);
+    } else {
+      _from = _view;
+      _target = next;
+      _glide.forward(from: 0);
+    }
+    widget.onViewChanged(next);
+  }
+
+  double _fx(Offset p) => _size.width > 0 ? p.dx / _size.width : 0.5;
+  double _fy(Offset p) => _size.height > 0 ? p.dy / _size.height : 0.5;
+
+  VideoView _moved(VideoView base, double factor, Offset from, Offset to) =>
+      base
+          .zoomedTo(base.scale * factor, focalX: _fx(from), focalY: _fy(from))
+          .pannedBy(_fx(to) - _fx(from), _fy(to) - _fy(from));
+
+  // --- pinch ---------------------------------------------------------------
+
+  (Offset, double) _focalAndSpan() {
+    final points = _touches.values;
+    final focal =
+        points.reduce((a, b) => a + b) / points.length.toDouble();
+    final span =
+        points.fold(0.0, (sum, p) => sum + (p - focal).distance) /
+            points.length;
+    // Fingers that start almost on top of each other would zoom wildly.
+    return (focal, math.max(span, 12));
+  }
+
+  void _restartPinch() {
+    final (focal, span) = _focalAndSpan();
+    _pinchFocal = focal;
+    _pinchSpan = span;
+    _pinchBase = _view;
+  }
+
+  void _onPictureTouched(PointerDownEvent event) {
+    if (event.kind != PointerDeviceKind.touch || _touches.isNotEmpty) return;
+    _touches[event.pointer] = event.localPosition;
+    GestureBinding.instance.pointerRouter.addGlobalRoute(_onAnyTouch);
+  }
+
+  void _stopFollowingTouches() {
+    if (_touches.isEmpty) return;
+    _touches.clear();
+    GestureBinding.instance.pointerRouter.removeGlobalRoute(_onAnyTouch);
+  }
+
+  void _onAnyTouch(PointerEvent event) {
+    final known = _touches.containsKey(event.pointer);
+    if (event is PointerDownEvent) {
+      if (!known && event.kind == PointerDeviceKind.touch) _onNextTouch(event);
+    } else if (!known) {
+      return;
+    } else if (event is PointerMoveEvent) {
+      _onTouchMove(event);
+    } else if (event is PointerUpEvent || event is PointerCancelEvent) {
+      _onTouchGone(event.pointer);
+    }
+  }
+
+  Offset? _toPicture(Offset global) {
+    final box = _frameKey.currentContext?.findRenderObject();
+    return box is RenderBox && box.attached ? box.globalToLocal(global) : null;
+  }
+
+  void _onNextTouch(PointerDownEvent event) {
+    final at = _toPicture(event.position);
+    if (at == null ||
+        !(Offset.zero & _size).inflate(widget.reach).contains(at)) {
+      return;
+    }
+    _touches[event.pointer] = at;
+    _stopGlide();
+    _dragBase = null;
+    _holdPage();
+    _restartPinch();
+  }
+
+  void _onTouchMove(PointerMoveEvent event) {
+    final at = _toPicture(event.position);
+    if (at == null) return;
+    _touches[event.pointer] = at;
+    if (!_pinching) return;
+    // A finger beside the picture can still set the page moving. Stop it.
+    _holdPage();
+    final (focal, span) = _focalAndSpan();
+    _show(_moved(_pinchBase, span / _pinchSpan, _pinchFocal, focal));
+  }
+
+  void _onTouchGone(int pointer) {
+    final wasPinching = _pinching;
+    if (_touches.length == 1) {
+      _stopFollowingTouches();
+    } else {
+      _touches.remove(pointer);
+    }
+    if (!wasPinching) return;
+    if (_pinching) {
+      _restartPinch();
+      return;
+    }
+    _releasePage();
+    widget.onViewChanged(_view);
+  }
+
+  /// Keeps the page still while two fingers are down. Holding is what a finger
+  /// resting on a moving list does, and it drops the drag in progress. A new
+  /// drag can still begin and move the page once before the next call; that
+  /// step is taken back.
+  void _holdPage() {
+    try {
+      final page = Scrollable.maybeOf(context)?.position;
+      if (page == null || !page.hasPixels) return;
+      final heldAt = _pageHeldAt ??= page.pixels;
+      if (page.pixels != heldAt) page.jumpTo(heldAt);
+      _pageHold ??= page.hold(() => _pageHold = null);
+    } catch (e) {
+      appLog('VIDEO', 'Could not hold the page while zooming: $e');
+    }
+  }
+
+  void _releasePage() {
+    _pageHold?.cancel();
+    _pageHold = null;
+    _pageHeldAt = null;
+  }
+
+  // --- one finger, mouse, trackpad -----------------------------------------
+
+  void _onDragStart(ScaleStartDetails d) {
+    if (_pinching) return;
+    _stopGlide();
+    _dragBase = _view;
+    _dragFocal = d.localFocalPoint;
+  }
+
+  void _onDragUpdate(ScaleUpdateDetails d) {
+    if (_pinching) return;
+    final base = _dragBase;
+    if (base == null) {
+      // One finger left after a pinch: carry on from where that ended.
+      _dragBase = _view;
+      _dragFocal = d.localFocalPoint;
+      return;
+    }
+    _show(_moved(base, d.scale, _dragFocal, d.localFocalPoint));
+  }
+
+  void _onDragEnd(ScaleEndDetails d) {
+    if (_dragBase == null) return;
+    _dragBase = null;
+    widget.onViewChanged(_view);
+  }
+
+  void _onDoubleTap() {
+    final now = _target ?? _view;
+    _glideTo(
+      now.isZoomed
+          ? VideoView.whole
+          : now.zoomedTo(
+              kDoubleTapZoom,
+              focalX: _fx(_doubleTapAt),
+              focalY: _fy(_doubleTapAt),
+            ),
+    );
+  }
+
+  void _onSignal(PointerSignalEvent event) {
+    if (event is! PointerScrollEvent) return;
+    final next = _view.zoomedTo(
+      _view.scale *
+          math.exp(-event.scrollDelta.dy / kDefaultMouseScrollToScaleFactor),
+      focalX: _fx(event.localPosition),
+      focalY: _fy(event.localPosition),
+    );
+    // Nothing left to zoom: let the page have the wheel.
+    if (next == _view) return;
+    GestureBinding.instance.pointerSignalResolver.register(event, (_) {
+      _stopGlide();
+      _show(next);
+      widget.onViewChanged(next);
+    });
+  }
+
+  // --- the owner's buttons ---------------------------------------------------
+
+  @override
+  VideoView get shown => _view;
+
+  @override
+  VideoView get heading => _target ?? _view;
+
+  @override
+  bool get canZoomIn => heading.scale < kMaxVideoZoom;
+
+  @override
+  bool get canZoomOut => heading.isZoomed;
+
+  @override
+  void stepIn() => _step(_zoomStep);
+
+  @override
+  void stepOut() => _step(1 / _zoomStep);
+
+  @override
+  void showAll() => _glideTo(VideoView.whole);
+
+  @override
+  void startZoomIn() => _startHold(_holdStep);
+
+  @override
+  void startZoomOut() => _startHold(1 / _holdStep);
+
+  void _step(double factor) =>
+      _glideTo(heading.zoomedTo(heading.scale * factor));
+
+  void _startHold(double factor) {
+    _stopGlide();
+    _holdTimer?.cancel();
+    _holdTimer = Timer.periodic(_holdTick, (_) {
+      if (!mounted) return;
+      // From the whole picture one small step would snap straight back.
+      final from = _view.isZoomed ? _view.scale : 1.03;
+      _show(_view.zoomedTo(from * factor));
+    });
+  }
+
+  @override
+  void stopZoom() {
+    if (_holdTimer == null) return;
+    _holdTimer?.cancel();
+    _holdTimer = null;
+    widget.onViewChanged(_view);
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(
+        context,
+        this,
+        LayoutBuilder(
+          builder: (context, constraints) {
+            _size = constraints.biggest;
+            return _gestures(
+              Transform(
+                transform: _view.toMatrix(_size),
+                child: widget.child,
+              ),
+            );
+          },
+        ),
+      );
+
+  Widget _gestures(Widget child) => Listener(
+        key: _frameKey,
+        onPointerDown: _onPictureTouched,
+        onPointerSignal: _onSignal,
+        child: RawGestureDetector(
+          behavior: HitTestBehavior.opaque,
+          gestures: {
+            _PictureDragRecognizer:
+                GestureRecognizerFactoryWithHandlers<_PictureDragRecognizer>(
+              _PictureDragRecognizer.new,
+              (r) => r
+                ..canPan = ((moved) => _view.canPan(moved.dx, moved.dy))
+                ..onStart = _onDragStart
+                ..onUpdate = _onDragUpdate
+                ..onEnd = _onDragEnd,
+            ),
+            DoubleTapGestureRecognizer:
+                GestureRecognizerFactoryWithHandlers<DoubleTapGestureRecognizer>(
+              DoubleTapGestureRecognizer.new,
+              (r) => r
+                ..onDoubleTapDown = ((d) => _doubleTapAt = d.localPosition)
+                ..onDoubleTap = _onDoubleTap,
+            ),
+          },
+          child: child,
+        ),
+      );
+}
+
+/// Wins the drag early where the picture should have it, so the page around
+/// it does not take the gesture first (its slop is 18, a scale's is 36).
+class _PictureDragRecognizer extends ScaleGestureRecognizer {
+  /// Whether moving this way would still move the picture.
+  bool Function(Offset moved) canPan = (_) => false;
+
+  static const _claimAfter = 8.0;
+  final Map<int, Offset> _downAt = {};
+
+  @override
+  void handleEvent(PointerEvent event) {
+    super.handleEvent(event);
+    if (event is PointerDownEvent) {
+      _downAt[event.pointer] = event.position;
+      if (_downAt.length >= 2) resolve(GestureDisposition.accepted);
+    } else if (event is PointerMoveEvent) {
+      final from = _downAt[event.pointer];
+      if (from != null) _claimIfPanning(event.position - from);
+    } else if (event is PointerPanZoomUpdateEvent) {
+      _claimIfPanning(event.pan);
+    } else if (event is PointerUpEvent || event is PointerCancelEvent) {
+      _downAt.remove(event.pointer);
+    }
+  }
+
+  void _claimIfPanning(Offset moved) {
+    if (moved.distance > _claimAfter && canPan(moved)) {
+      resolve(GestureDisposition.accepted);
+    }
+  }
+
+  @override
+  void rejectGesture(int pointer) {
+    _downAt.remove(pointer);
+    super.rejectGesture(pointer);
+  }
+}
+
+/// 1, 1.5, 2.3: a zoom as the buttons show it.
+String zoomTimes(double scale) {
+  final text = scale.toStringAsFixed(1);
+  return text.endsWith('.0') ? text.substring(0, text.length - 2) : text;
+}
+
+/// A small map of the picture with the visible part marked. Says at a glance
+/// that this is a close-up, which matters now that a zoom is remembered.
+class PictureMap extends StatelessWidget {
+  const PictureMap({
+    super.key,
+    required this.view,
+    this.width = 56,
+    this.background = const Color(0x99000000),
+    this.color = Colors.white,
+    this.stroke = 1.5,
+  });
+
+  final VideoView view;
+  final double width;
+  final Color background;
+  final Color color;
+  final double stroke;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        label: 'Part of the picture is shown',
+        child: CustomPaint(
+          key: const ValueKey('picture-map'),
+          size: Size(width, width * 9 / 16),
+          painter: _PictureMapPainter(view, background, color, stroke),
+        ),
+      );
+}
+
+class _PictureMapPainter extends CustomPainter {
+  const _PictureMapPainter(this.view, this.background, this.color, this.stroke);
+  final VideoView view;
+  final Color background;
+  final Color color;
+  final double stroke;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Offset.zero & size,
+        Radius.circular(size.width / 14),
+      ),
+      Paint()..color = background,
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromCenter(
+          center: Offset(
+            view.centerX * size.width,
+            view.centerY * size.height,
+          ),
+          width: size.width / view.scale,
+          height: size.height / view.scale,
+        ).deflate(stroke / 2),
+        const Radius.circular(2),
+      ),
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = stroke,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_PictureMapPainter old) =>
+      old.view != view ||
+      old.background != background ||
+      old.color != color ||
+      old.stroke != stroke;
+}

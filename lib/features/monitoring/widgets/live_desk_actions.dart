@@ -1,0 +1,134 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/logging/app_logger.dart';
+import '../../toy/models/channel_contract.dart';
+import '../../toy/widgets/room_sheets.dart';
+import '../models/player_state.dart';
+import '../helpers/desk_reading.dart';
+import '../models/video_view.dart';
+import '../providers/audio_player_provider.dart';
+import '../providers/video_views_provider.dart';
+import 'room_order_sheet.dart';
+
+/// What people can do on the live monitor, the same in both looks.
+///
+/// Rooms can come and go at any moment, so every action looks up the camera's
+/// place by its id when it runs.
+mixin LiveDeskActions<W extends ConsumerStatefulWidget> on ConsumerState<W> {
+  LiveDeskProps get props;
+
+  /// One camera's picture over the whole screen, in this look.
+  Route<void> pictureRoute(
+      String cameraId, Widget? Function(String cameraId) picture);
+
+  /// Only in a look that has something to dress up.
+  void dressUp(String id) {}
+
+  CameraAudioState? _camera(String id) {
+    for (final c in props.cameras) {
+      if (c.cameraId == id) return c;
+    }
+    return null;
+  }
+
+  /// Runs [act] with the camera's place in the session right now; does nothing
+  /// when it is gone.
+  void _onRoom(String id, void Function(AudioPlayerNotifier, int) act) {
+    try {
+      final cameras = ref.read(audioPlayerProvider).value?.cameras ?? const [];
+      final index = cameras.indexWhere((c) => c.cameraId == id);
+      if (index < 0) return;
+      act(ref.read(audioPlayerProvider.notifier), index);
+    } catch (e) {
+      appLog('UI', 'Action on $id failed (continuing): $e');
+    }
+  }
+
+  /// Ids of the pictures on screen, without leftovers of removed cameras.
+  Set<String> get pictures => {
+        for (final c in props.cameras)
+          if (!c.isPeer && props.pictures.contains(c.cameraId)) c.cameraId,
+      };
+
+  void setPicture(String id, bool on) {
+    final camera = _camera(id);
+    if (camera == null || camera.isPeer) return;
+    final next = pictures;
+    if (on ? !next.add(id) : !next.remove(id)) return;
+    props.onPictures(next);
+  }
+
+  /// Remembers which part of a picture somebody zoomed to.
+  void setView(String id, VideoView view) {
+    try {
+      ref.read(videoViewsProvider.notifier).setView(id, view);
+    } catch (e) {
+      appLog('VIDEO', 'Could not remember picture zoom: $e');
+    }
+  }
+
+  void showAllPictures() => props.onPictures({
+        for (final c in props.cameras)
+          if (!c.isPeer) c.cameraId,
+      });
+
+  void openPage(Route<void> route) =>
+      Navigator.of(context, rootNavigator: true).push(route);
+
+  void openPicture(String id) {
+    if (_camera(id) == null) return;
+    // Through the widget, so the page follows a later change of the props.
+    openPage(pictureRoute(
+      id,
+      (cameraId) => mounted ? props.picture(cameraId) : null,
+    ));
+  }
+
+  Future<void> _remove(String id) async {
+    final camera = _camera(id);
+    if (camera == null) return;
+    final sure = await confirmRemoveRoom(context, camera);
+    if (sure && mounted && _camera(id) != null) props.onRemoveRoom(id);
+  }
+
+  void _reorder() => showRoomOrder(
+        context,
+        rooms: [
+          for (final c in props.cameras) (id: c.cameraId, name: roomName(c)),
+        ],
+        onReorder: (ids) {
+          if (mounted) props.onReorder(ids);
+        },
+      );
+
+  RoomActions actionsFor(CameraAudioState camera) {
+    final id = camera.cameraId;
+    return RoomActions(
+      onVolume: (v) {
+        if (!v.isFinite) return;
+        _onRoom(id, (player, i) => player.setVolume(i, v.clamp(0.0, 100.0)));
+      },
+      onToggleMute: () => _onRoom(id, (player, i) => player.toggleMute(i)),
+      onToggleVideo: camera.isPeer
+          ? null
+          : () => setPicture(id, !pictures.contains(id)),
+      onDressUp: () => dressUp(id),
+      onQuality: camera.availableQualities.length < 2
+          ? null
+          : () => showRoomQuality(
+                context,
+                cameraId: id,
+                onPick: (q) =>
+                    _onRoom(id, (player, i) => player.switchQuality(i, q)),
+              ),
+      onDetails: () => showRoomDetails(
+        context,
+        cameraId: id,
+        pictureOn: pictures.contains(id),
+      ),
+      onRemove: () => _remove(id),
+      onReorder: props.cameras.length < 2 ? null : _reorder,
+    );
+  }
+}

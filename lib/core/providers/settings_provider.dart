@@ -1,10 +1,14 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart' show ThemeMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/auth/providers/auth_provider.dart';
+import '../../features/cameras/models/camera_sort.dart';
+import '../../features/monitoring/models/output_loss.dart';
 import '../logging/app_logger.dart';
+import '../look/app_look.dart';
 
 /// Persisted as a stable string rather than the enum index: reordering
 /// [ThemeMode] in a future SDK must never silently flip a user's theme.
@@ -25,6 +29,10 @@ ThemeMode _themeModeFromName(Object? raw) {
   }
   return ThemeMode.system;
 }
+
+/// Tolerant list decode: anything that is not a list of strings is skipped.
+List<String> _stringList(Object? raw) =>
+    raw is List ? raw.whereType<String>().toList() : const [];
 
 /// Tolerant bool decode: anything that is not a real `true` reads as false.
 bool _boolOrFalse(Object? raw) => raw is bool && raw;
@@ -133,6 +141,30 @@ class AppSettings {
   /// metadata work that feeds the on-screen meter and debug panel is cut.
   final bool batterySaverMode;
 
+  /// Playful (toy mixing desk) or Plain. Picks the theme and the widgets of
+  /// the live monitor; never anything about the streams.
+  final AppLook look;
+
+  /// Android: the launcher icon and the splash follow [look].
+  final bool matchLauncher;
+
+  /// Android: say so when the media volume of the phone is too low to hear the
+  /// rooms.
+  final bool warnLowVolume;
+
+  /// What happens to the sound when headphones or a car disconnect.
+  final OutputLoss outputLoss;
+
+  /// Order of the camera selection list.
+  final CameraSort cameraSort;
+
+  /// Window, in days, that [CameraSort.mostUsed] counts sessions over.
+  final int cameraSortDays;
+
+  /// Camera ids in the user's own order ([CameraSort.custom]). Empty until
+  /// they drag something; cameras missing from it go last.
+  final List<String> cameraOrder;
+
   const AppSettings({
     this.useRtsp = false,
     this.audioBufferSeconds = 0.5,
@@ -142,6 +174,13 @@ class AppSettings {
     this.themeMode = ThemeMode.system,
     this.oledDark = false,
     this.batterySaverMode = false,
+    this.look = AppLook.toy,
+    this.matchLauncher = true,
+    this.warnLowVolume = true,
+    this.outputLoss = OutputLoss.keepPlaying,
+    this.cameraSort = CameraSort.custom,
+    this.cameraSortDays = kDefaultCameraSortDays,
+    this.cameraOrder = const [],
   });
 
   AppSettings copyWith({
@@ -153,6 +192,13 @@ class AppSettings {
     ThemeMode? themeMode,
     bool? oledDark,
     bool? batterySaverMode,
+    AppLook? look,
+    bool? matchLauncher,
+    bool? warnLowVolume,
+    OutputLoss? outputLoss,
+    CameraSort? cameraSort,
+    int? cameraSortDays,
+    List<String>? cameraOrder,
   }) =>
       AppSettings(
         useRtsp: useRtsp ?? this.useRtsp,
@@ -164,6 +210,13 @@ class AppSettings {
         themeMode: themeMode ?? this.themeMode,
         oledDark: oledDark ?? this.oledDark,
         batterySaverMode: batterySaverMode ?? this.batterySaverMode,
+        look: look ?? this.look,
+        matchLauncher: matchLauncher ?? this.matchLauncher,
+        warnLowVolume: warnLowVolume ?? this.warnLowVolume,
+        outputLoss: outputLoss ?? this.outputLoss,
+        cameraSort: cameraSort ?? this.cameraSort,
+        cameraSortDays: cameraSortDays ?? this.cameraSortDays,
+        cameraOrder: cameraOrder ?? this.cameraOrder,
       );
 
   @override
@@ -177,7 +230,14 @@ class AppSettings {
           levelThreshold == other.levelThreshold &&
           themeMode == other.themeMode &&
           oledDark == other.oledDark &&
-          batterySaverMode == other.batterySaverMode;
+          batterySaverMode == other.batterySaverMode &&
+          look == other.look &&
+          matchLauncher == other.matchLauncher &&
+          warnLowVolume == other.warnLowVolume &&
+          outputLoss == other.outputLoss &&
+          cameraSort == other.cameraSort &&
+          cameraSortDays == other.cameraSortDays &&
+          listEquals(cameraOrder, other.cameraOrder);
 
   @override
   int get hashCode => Object.hash(
@@ -189,6 +249,13 @@ class AppSettings {
         themeMode,
         oledDark,
         batterySaverMode,
+        look,
+        matchLauncher,
+        warnLowVolume,
+        outputLoss,
+        cameraSort,
+        cameraSortDays,
+        Object.hashAll(cameraOrder),
       );
 
   Map<String, dynamic> toJson() => {
@@ -200,6 +267,13 @@ class AppSettings {
         'themeMode': _themeModeToName(themeMode),
         'oledDark': oledDark,
         'batterySaverMode': batterySaverMode,
+        'look': appLookToName(look),
+        'matchLauncher': matchLauncher,
+        'warnLowVolume': warnLowVolume,
+        'outputLoss': outputLossToName(outputLoss),
+        'cameraSort': cameraSortToName(cameraSort),
+        'cameraSortDays': cameraSortDays,
+        'cameraOrder': cameraOrder,
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> json) => AppSettings(
@@ -221,15 +295,32 @@ class AppSettings {
         // that — so one wrong-typed field would silently reset every setting.
         oledDark: _boolOrFalse(json['oledDark']),
         batterySaverMode: _boolOrFalse(json['batterySaverMode']),
+        look: appLookFromName(json['look']),
+        // On unless switched off: an older blob does not know it.
+        matchLauncher: json['matchLauncher'] != false,
+        warnLowVolume: json['warnLowVolume'] != false,
+        outputLoss: outputLossFromName(json['outputLoss']),
+        cameraSort: cameraSortFromName(json['cameraSort']),
+        cameraSortDays: _clampedDouble(
+          json['cameraSortDays'],
+          kDefaultCameraSortDays.toDouble(),
+          1,
+          kMaxCameraSortDays.toDouble(),
+        ).round(),
+        cameraOrder: _stringList(json['cameraOrder']),
       );
 }
 
 class SettingsNotifier extends Notifier<AppSettings> {
   static const _storageKey = 'app_settings';
 
+  /// Done once the stored settings are in place. Never fails.
+  Future<void> get loaded => _loaded;
+  Future<void> _loaded = Future.value();
+
   @override
   AppSettings build() {
-    _loadFromStorage();
+    _loaded = _loadFromStorage();
     return const AppSettings();
   }
 
@@ -253,6 +344,15 @@ class SettingsNotifier extends Notifier<AppSettings> {
     try {
       await ref.read(storageProvider).write(_storageKey, jsonEncode(state.toJson()));
     } catch (_) {}
+  }
+
+  /// Everything at once, from another phone or a file.
+  Future<void> adopt(AppSettings value) async {
+    // What was stored here must not arrive afterwards and win.
+    await _loaded;
+    state = value;
+    appLog('SETTINGS', 'Took over settings');
+    await _save();
   }
 
   void setUseRtsp(bool value) {
@@ -297,6 +397,49 @@ class SettingsNotifier extends Notifier<AppSettings> {
   void setLevelThreshold(double value) {
     state = state.copyWith(levelThreshold: value);
     appLog('SETTINGS', 'Level threshold: $value');
+    _save();
+  }
+
+  void setLook(AppLook value) {
+    state = state.copyWith(look: value);
+    appLog('SETTINGS', 'Look: ${appLookToName(value)}');
+    _save();
+  }
+
+  void setMatchLauncher(bool value) {
+    state = state.copyWith(matchLauncher: value);
+    appLog('SETTINGS', 'Launcher follows the look: $value');
+    _save();
+  }
+
+  void setWarnLowVolume(bool value) {
+    state = state.copyWith(warnLowVolume: value);
+    appLog('SETTINGS', 'Low volume warning: $value');
+    _save();
+  }
+
+  void setOutputLoss(OutputLoss value) {
+    state = state.copyWith(outputLoss: value);
+    appLog('SETTINGS', 'When audio disconnects: ${outputLossToName(value)}');
+    _save();
+  }
+
+  void setCameraSort(CameraSort value) {
+    state = state.copyWith(cameraSort: value);
+    appLog('SETTINGS', 'Camera sort: ${cameraSortToName(value)}');
+    _save();
+  }
+
+  void setCameraSortDays(int value) {
+    final days = value.clamp(1, kMaxCameraSortDays);
+    state = state.copyWith(cameraSortDays: days);
+    appLog('SETTINGS', 'Camera sort window: $days days');
+    _save();
+  }
+
+  void setCameraOrder(List<String> ids) {
+    state = state.copyWith(cameraOrder: List.unmodifiable(ids));
+    appLog('SETTINGS', 'Camera order: ${ids.length} cameras');
     _save();
   }
 

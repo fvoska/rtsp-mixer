@@ -4,8 +4,8 @@ milestone: v1.0
 milestone_name: milestone
 status: executing
 stopped_at: Phase 4 UI-SPEC approved
-last_updated: "2026-04-24T10:25:55.850Z"
-last_activity: 2026-09-20 -- Quick task 260920-bat (host phone battery on the monitor)
+last_updated: "2026-12-28T14:00:00.000Z"
+last_activity: 2026-12-28 -- Phase 5 built and reviewed, phone check open
 progress:
   total_phases: 4
   completed_phases: 3
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-04-01)
 Phase: 04 (reliability-overnight-monitoring) — EXECUTING
 Plan: 1 of 5
 Status: Executing Phase 04
-Last activity: 2026-09-27 -- Completed quick task 260927-qqp (PCM level tap on Windows via named pipe)
+Last activity: 2026-12-28 -- Phase 05 (toy-mixer) built and reviewed; the checks on a real phone in 05-SUMMARY.md are open
 
 Progress: [█████░░░░░] 50%
 
@@ -118,6 +118,8 @@ None yet.
 | 260920-cnq | 2026-09-20 | add-an-in-app-update-checker-that-querie | In-app update check on launch: `UpdateChecker` hits GitHub's public unauthenticated `releases/latest` endpoint for fvoska/rtsp-mixer (own Dio, normal TLS verification, 5s/8s timeouts), parses tag/asset/draft-prerelease tolerantly into `AppUpdate`, and `selectUpdate` compares it against the running `package_info_plus` version with per-version dismissal persisted via `StorageService`; every failure mode (offline, 403/404/500, malformed JSON, unparseable tag) resolves to no banner + one `UPDATE` log line, never a crash. `UpdateBanner` renders a dismissible Material 3 strip in `MainShell` (above `ActiveSessionBar`, shown on all tabs) with a Download action via the existing `openExternalLink` guard (APK asset on Android, release page elsewhere); off the network entirely under `flutter test`. No new dependency. 593→654 tests | [PLAN](quick/260920-cnq-add-an-in-app-update-checker-that-querie/260920-cnq-PLAN.md) · [SUMMARY](quick/260920-cnq-add-an-in-app-update-checker-that-querie/260920-cnq-SUMMARY.md) |
 | 260927-qqp | 2026-09-27 | add-windows-support-to-the-pcm-level-tap | PCM level tap (activity meter + waveform) now runs on Windows: `PcmFifo` gains a kernel32 named-pipe backend (`\\.\pipe\roomtone-<pid>-tap-<id>`, `PIPE_NOWAIT`, Peek+Read) that mpv's `ao_pcm` opens like a file; previously Windows fell back to the flat bitrate proxy | [PLAN](quick/260927-qqp-add-windows-support-to-the-pcm-level-tap/260927-qqp-PLAN.md) · [SUMMARY](quick/260927-qqp-add-windows-support-to-the-pcm-level-tap/260927-qqp-SUMMARY.md) |
 | 261212-lnx | 2026-12-12 | linux-desktop-build | Linux/Omarchy build: logind sleep inhibitor while monitoring (`systemd-inhibit … cat`, released if the app dies); launcher entry + `install.sh`; release job publishes a linux-x64 tarball (system mpv); plain RTSP on Linux (GnuTLS can't do Protect RTSPS); Linux notification init; `LinuxStorageBackend` keeps api_key/manual/peer cameras in the keyring via secret-tool and the rest in `~/.config/roomtone/config.json` (plugin's single-blob keyring lost the login); resume with empty selection no longer hangs; Omarchy bar widget (`linux/omarchy-plugin/fvoska.roomtone`) over a private control socket with per-camera volume and level meters; single-instance app | [PLAN](quick/261212-lnx-linux-desktop-build/261212-lnx-PLAN.md) · [SUMMARY](quick/261212-lnx-linux-desktop-build/261212-lnx-SUMMARY.md) |
+| 261228-cif | 2026-12-28 | fix-live-session-add-remove-bugs-and-add | An added camera shows its card at once as connecting (only the connect is queued; removal or Stop mid-connect releases it); level tap moved from 8 to 48 kHz because mpv's `ao_pcm` fills 65536 samples before its first write, plus fast probe and no PCM warm-up: first reading 10.3 s → ~1.6 s, measured; notification and media item list the cameras in the session after every add/remove; level poll merges onto the latest state; camera picker ordering (custom drag, A to Z, recently used, most used in the last X days, default 7) from session history. 708→744 tests | [PLAN](quick/261228-cif-fix-live-session-add-remove-bugs-and-add/261228-cif-PLAN.md) · [SUMMARY](quick/261228-cif-fix-live-session-add-remove-bugs-and-add/261228-cif-SUMMARY.md) |
+| 261228-izm | 2026-12-28 | video-zoom-and-pan-remembered-per-camera | `ZoomablePicture` replaces `InteractiveViewer` + nine overlay buttons on the video preview: pinch follows raw touches through a global route and holds the page (a moving `Scrollable` ignores new pointers, so the second finger never arrived), one finger pans only while zoomed and not at an edge, double-tap, hold-to-zoom row below the picture, position map; `VideoView` (scale + fractional centre) stored per camera id under `video_views`. 744→780 tests | [PLAN](quick/261228-izm-video-zoom-and-pan-remembered-per-camera/261228-izm-PLAN.md) · [SUMMARY](quick/261228-izm-video-zoom-and-pan-remembered-per-camera/261228-izm-SUMMARY.md) |
 
 ### Blockers/Concerns
 

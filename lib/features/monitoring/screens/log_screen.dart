@@ -1,19 +1,23 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/logging/app_logger.dart';
+import '../../../core/widgets/look_page.dart';
+import '../helpers/save_log.dart';
+import '../widgets/log_lines.dart';
 
-class LogScreen extends StatefulWidget {
+/// What the app has logged since it was started. The log of one session is in
+/// the session itself.
+class LogScreen extends ConsumerStatefulWidget {
   const LogScreen({super.key});
 
   @override
-  State<LogScreen> createState() => _LogScreenState();
+  ConsumerState<LogScreen> createState() => _LogScreenState();
 }
 
-class _LogScreenState extends State<LogScreen> {
+class _LogScreenState extends ConsumerState<LogScreen> {
   final _scrollController = ScrollController();
   bool _autoScroll = true;
-  String _filter = '';
 
   @override
   void initState() {
@@ -40,23 +44,12 @@ class _LogScreenState extends State<LogScreen> {
     }
   }
 
-  List<String> get _filteredLines {
-    final lines = AppLogger.instance.lines;
-    if (_filter.isEmpty) return lines;
-    final upper = _filter.toUpperCase();
-    return lines.where((l) => l.toUpperCase().contains(upper)).toList();
-  }
-
   @override
-  Widget build(BuildContext context) {
-    final lines = _filteredLines;
-    final theme = Theme.of(context);
-
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Logs'),
+  Widget build(BuildContext context) => LookPage.filled(
+        title: 'Logs',
         actions: [
           PopupMenuButton<_LogAction>(
+            style: lookIconKeyStyle(context),
             onSelected: _onMenuAction,
             itemBuilder: (_) => [
               CheckedPopupMenuItem(
@@ -67,79 +60,39 @@ class _LogScreenState extends State<LogScreen> {
               const PopupMenuItem(
                 value: _LogAction.copyAll,
                 child: ListTile(
-                  leading: Icon(Icons.copy),
+                  leading: Icon(Icons.copy_rounded),
                   title: Text('Copy all to clipboard'),
-                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                ),
+              ),
+              const PopupMenuItem(
+                value: _LogAction.save,
+                child: ListTile(
+                  leading: Icon(Icons.save_alt_rounded),
+                  title: Text('Save to a file'),
                   contentPadding: EdgeInsets.zero,
                 ),
               ),
             ],
           ),
         ],
-      ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-            child: TextField(
-              style: theme.textTheme.bodySmall,
-              decoration: InputDecoration(
-                hintText: 'Filter (e.g. AUDIO, FGS, ERROR)',
-                hintStyle: theme.textTheme.bodySmall,
-                prefixIcon: const Icon(Icons.filter_list, size: 18),
-                isDense: true,
-                contentPadding: const EdgeInsets.symmetric(vertical: 8),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-              ),
-              onChanged: (v) => setState(() => _filter = v),
-            ),
-          ),
-          Expanded(
-            child: ListView.builder(
-              controller: _scrollController,
-              itemCount: lines.length,
-              itemBuilder: (_, i) {
-                final line = lines[i];
-                return Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
-                  child: Text(
-                    line,
-                    style: TextStyle(
-                      fontFamily: 'monospace',
-                      fontSize: 11,
-                      color: _colorForLine(line, theme),
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+        body: LogLines(
+          lines: AppLogger.instance.lines,
+          controller: _scrollController,
+        ),
+      );
 
   void _onMenuAction(_LogAction action) {
     switch (action) {
       case _LogAction.toggleAutoScroll:
         setState(() => _autoScroll = !_autoScroll);
       case _LogAction.copyAll:
-        Clipboard.setData(ClipboardData(text: AppLogger.instance.exportFromDisk));
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Logs copied to clipboard')),
-        );
+        copyLog(context, AppLogger.instance.exportFromDisk);
+      case _LogAction.save:
+        saveLog(context, ref, 'roomtone-log.txt',
+            AppLogger.instance.exportFromDisk);
     }
-  }
-
-  Color _colorForLine(String line, ThemeData theme) {
-    if (line.contains('[ERROR]') || line.contains('error') || line.contains('Error')) {
-      return theme.colorScheme.error;
-    }
-    if (line.contains('[FGS]')) return Colors.tealAccent;
-    if (line.contains('[LIFECYCLE]')) return Colors.amberAccent;
-    if (line.contains('[UI]')) return Colors.lightBlueAccent;
-    return theme.colorScheme.onSurface.withValues(alpha: 0.8);
   }
 }
 
-enum _LogAction { toggleAutoScroll, copyAll }
+enum _LogAction { toggleAutoScroll, copyAll, save }

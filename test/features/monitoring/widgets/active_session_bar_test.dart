@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rtsp_mixer/core/theme/app_theme.dart';
+import 'package:rtsp_mixer/core/theme/toy_theme.dart';
 import 'package:rtsp_mixer/features/auth/models/auth_state.dart';
 import 'package:rtsp_mixer/features/auth/providers/auth_provider.dart';
 import 'package:rtsp_mixer/features/monitoring/models/player_state.dart';
@@ -54,6 +55,7 @@ Future<void> _pumpBar(
   Session? currentSession,
   bool resumeMonitoring = false,
   List<CameraAudioState>? cameras,
+  ThemeData? theme,
 }) async {
   // Default to an all-live mix so the bar's healthy copy is the baseline; the
   // degraded cases pass their own camera states.
@@ -82,7 +84,7 @@ Future<void> _pumpBar(
         ),
       ],
       child: MaterialApp(
-        theme: AppTheme.dark,
+        theme: theme ?? AppTheme.dark,
         home: Scaffold(
           body: Align(
             alignment: Alignment.bottomCenter,
@@ -220,6 +222,107 @@ void main() {
       );
       expect(find.text('Connecting…', findRichText: true), findsOneWidget);
       expect(find.textContaining('Monitoring ·'), findsNothing);
+    });
+  });
+
+  group('ActiveSessionBar look', () {
+    Color ground(WidgetTester tester) => tester
+        .widget<Material>(find.descendant(
+          of: find.byType(ActiveSessionBar),
+          matching: find.byType(Material),
+        ))
+        .color!;
+    Color ink(WidgetTester tester) =>
+        tester.widget<Icon>(find.byIcon(Icons.expand_less)).color!;
+    double dot(WidgetTester tester) => tester
+        .widget<Opacity>(find.descendant(
+          of: find.byType(ActiveSessionBar),
+          matching: find.byType(Opacity),
+        ))
+        .opacity;
+
+    for (final theme in [ToyTheme.day, ToyTheme.night, ToyTheme.nightOled]) {
+      testWidgets('is the desk\'s display in Playful', (tester) async {
+        await _pumpBar(tester,
+            selectedIndex: 1, currentSession: _liveSession(), theme: theme);
+        expect(find.text('Monitoring · 7m', findRichText: true),
+            findsOneWidget);
+        expect(ground(tester), theme.extension<ToyColors>()!.display);
+        expect(ink(tester), ToyColors.yellow);
+        TextStyle? uptime;
+        tester
+            .widget<RichText>(
+                find.text('Monitoring · 7m', findRichText: true))
+            .text
+            .visitChildren((span) {
+          if (span is TextSpan && span.text == '7m') uptime = span.style;
+          return true;
+        });
+        expect(uptime?.color, ToyColors.yellow,
+            reason: 'the theme\'s own ink is black on black by day');
+      });
+
+      testWidgets('turns yellow when a room is lost', (tester) async {
+        await _pumpBar(
+          tester,
+          selectedIndex: 1,
+          currentSession: _liveSession(),
+          cameras: [_cam(CameraConnectionStatus.reconnecting)],
+          theme: theme,
+        );
+        expect(find.text('Reconnecting…', findRichText: true), findsOneWidget);
+        expect(ground(tester), ToyColors.yellow);
+        expect(ink(tester), ToyColors.black);
+      });
+    }
+
+    testWidgets('the dot blinks in Playful and rests in Plain',
+        (tester) async {
+      Future<Set<double>> seen(ThemeData theme) async {
+        await _pumpBar(tester,
+            selectedIndex: 1, currentSession: _liveSession(), theme: theme);
+        final values = <double>{};
+        for (var i = 0; i < 4; i++) {
+          await tester.pump(const Duration(seconds: 1));
+          values.add(dot(tester));
+        }
+        return values;
+      }
+
+      expect(await seen(ToyTheme.night), hasLength(2));
+      expect(await seen(AppTheme.dark), {1.0});
+    });
+
+    testWidgets('never calls a silent or unheard session monitoring',
+        (tester) async {
+      final live = _cam(CameraConnectionStatus.playing);
+      for (final (camera, words) in [
+        (live.copyWith(silenceDuration: 45), 'No sound from a room'),
+        (live.copyWith(isMuted: true), 'Paused · '),
+        (live.copyWith(volume: 0), 'Volume is at 0 · '),
+      ]) {
+        await tester.pumpWidget(const SizedBox());
+        await _pumpBar(tester,
+            selectedIndex: 1,
+            currentSession: _liveSession(),
+            cameras: [camera]);
+        expect(find.textContaining(words, findRichText: true), findsOneWidget);
+        expect(find.textContaining('Monitoring', findRichText: true),
+            findsNothing);
+      }
+    });
+
+    testWidgets('large text fits', (tester) async {
+      tester.view.physicalSize = const Size(320, 480);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      for (final theme in [ToyTheme.day, AppTheme.light]) {
+        await _pumpBar(tester,
+            selectedIndex: 1, currentSession: _liveSession(), theme: theme);
+        expect(tester.takeException(), isNull);
+      }
     });
   });
 }

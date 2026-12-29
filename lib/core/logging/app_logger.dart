@@ -3,14 +3,19 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
+import 'without_secrets.dart';
+
 /// Simple app-wide logger that writes to:
 /// 1. debugPrint (visible in `flutter run` terminal output)
 /// 2. A file at /tmp/rtsp_mixer.log (readable from disk)
 /// 3. An in-memory ring buffer (displayed in the app UI)
+/// 4. [sink], the log of the running session, when there is one
+///
+/// Passwords, tokens and stream keys are taken out first ([withoutSecrets]).
 ///
 /// ## How to read logs
 ///
-/// **In the app:** A log panel is shown at the bottom of the login screen.
+/// **In the app:** The Logs tab, and "Details" on the connect step of the setup.
 ///
 /// **In the terminal:** Logs appear as `flutter:` prefixed lines when running
 /// with `flutter run -d macos`. Look for lines starting with the tag.
@@ -37,6 +42,9 @@ class AppLogger {
 
   final _buffer = ListQueue<String>();
   final _listeners = <VoidCallback>[];
+
+  /// Gets every line as well. Must neither throw nor log.
+  void Function(DateTime at, String tag, String message)? sink;
 
   List<String> get lines => _buffer.toList();
 
@@ -80,11 +88,14 @@ class AppLogger {
   void resetForTest() {
     _buffer.clear();
     _listeners.clear();
+    sink = null;
   }
 
   /// Log a message with a tag.
-  void log(String tag, String message) {
-    final ts = DateTime.now().toString().substring(11, 19);
+  void log(String tag, String text) {
+    final now = DateTime.now();
+    final message = withoutSecrets(text);
+    final ts = now.toString().substring(11, 19);
     final line = '$ts [$tag] $message';
 
     // 1. debugPrint → terminal
@@ -102,7 +113,37 @@ class AppLogger {
     while (_buffer.length > _maxLines) {
       _buffer.removeFirst();
     }
+
+    // 4. Session log
+    try {
+      sink?.call(now, tag, message);
+    } catch (_) {}
     _notify();
+  }
+
+  String? _lastUncaught;
+
+  /// Writes down errors nobody caught. What happens to them stays as it was.
+  void watchUncaught() {
+    void note(Object error, StackTrace? stack) {
+      final top = '$stack'.split('\n').take(12).join('\n');
+      final text = '$error\n$top';
+      // A widget that fails does so in every frame.
+      if (text == _lastUncaught) return;
+      _lastUncaught = text;
+      log('ERROR', 'Uncaught: $text');
+    }
+
+    final before = FlutterError.onError;
+    FlutterError.onError = (details) {
+      note(details.exceptionAsString(), details.stack);
+      before?.call(details);
+    };
+    final others = PlatformDispatcher.instance.onError;
+    PlatformDispatcher.instance.onError = (error, stack) {
+      note(error, stack);
+      return others?.call(error, stack) ?? false;
+    };
   }
 }
 

@@ -3,11 +3,21 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/monitoring/widgets/active_session_bar.dart';
+import '../providers/settings_provider.dart';
+import 'look_icons.dart';
 import 'update_banner.dart';
 
 /// Width at which we swap the bottom NavigationBar for a side NavigationRail.
 /// 600dp is the canonical Material 3 "compact → medium" breakpoint.
 const double _kRailBreakpoint = 600;
+
+/// The tabs in branch order.
+const _tabs = [
+  (LookGlyph.monitor, 'Monitor'),
+  (LookGlyph.sessions, 'Sessions'),
+  (LookGlyph.logs, 'Logs'),
+  (LookGlyph.settings, 'Settings'),
+];
 
 /// Top-level shell hosting the four primary tabs.
 ///
@@ -58,6 +68,7 @@ class _MainShellState extends ConsumerState<MainShell> {
   @override
   Widget build(BuildContext context) {
     final selectedIndex = widget.navigationShell.currentIndex;
+    final look = ref.watch(settingsProvider.select((s) => s.look));
     final useRail = MediaQuery.sizeOf(context).width >= _kRailBreakpoint;
 
     final body = Column(
@@ -86,26 +97,12 @@ class _MainShellState extends ConsumerState<MainShell> {
         bottomNavigationBar: NavigationBar(
           selectedIndex: selectedIndex,
           onDestinationSelected: _goBranch,
-          destinations: const [
-            NavigationDestination(
-              icon: Icon(Icons.monitor_heart_outlined),
-              selectedIcon: Icon(Icons.monitor_heart),
-              label: 'Monitor',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.history),
-              label: 'Sessions',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.article_outlined),
-              selectedIcon: Icon(Icons.article),
-              label: 'Logs',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.settings_outlined),
-              selectedIcon: Icon(Icons.settings),
-              label: 'Settings',
-            ),
+          destinations: [
+            for (final (glyph, label) in _tabs)
+              NavigationDestination(
+                icon: LookIcon(glyph, look: look),
+                label: label,
+              ),
           ],
         ),
       );
@@ -116,6 +113,8 @@ class _MainShellState extends ConsumerState<MainShell> {
         child: Row(
           children: [
             NavigationRail(
+              // Half a screen, held sideways, is too low for four tabs.
+              scrollable: true,
               extended: _railExtended,
               selectedIndex: selectedIndex,
               onDestinationSelected: _goBranch,
@@ -127,26 +126,12 @@ class _MainShellState extends ConsumerState<MainShell> {
                 onPressed: () =>
                     setState(() => _railExtended = !_railExtended),
               ),
-              destinations: const [
-                NavigationRailDestination(
-                  icon: Icon(Icons.monitor_heart_outlined),
-                  selectedIcon: Icon(Icons.monitor_heart),
-                  label: Text('Monitor'),
-                ),
-                NavigationRailDestination(
-                  icon: Icon(Icons.history),
-                  label: Text('Sessions'),
-                ),
-                NavigationRailDestination(
-                  icon: Icon(Icons.article_outlined),
-                  selectedIcon: Icon(Icons.article),
-                  label: Text('Logs'),
-                ),
-                NavigationRailDestination(
-                  icon: Icon(Icons.settings_outlined),
-                  selectedIcon: Icon(Icons.settings),
-                  label: Text('Settings'),
-                ),
+              destinations: [
+                for (final (glyph, label) in _tabs)
+                  NavigationRailDestination(
+                    icon: LookIcon(glyph, look: look),
+                    label: Text(label),
+                  ),
               ],
             ),
             const VerticalDivider(width: 1, thickness: 1),

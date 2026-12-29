@@ -4,6 +4,12 @@
 
 **A baby monitor that streams live audio from two (or more) RTSP cameras at once and keeps listening all night.** It runs reliably overnight on Android with the screen off, per-camera volume mixing in your ear — something the UniFi app and VLC simply can't do.
 
+| Playful | Plain | When a room drops | When the phone is turned down |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/playful-monitor.png" width="200" alt="The live monitor as a toy mixing desk: a red channel for the Nursery reads Loud, a yellow one for the Big kid room reads Quiet, and the Guest room is taped over as Muted"> | <img src="docs/screenshots/plain-monitor.png" width="200" alt="The same three rooms in the Plain look: a 60-second chart and a fader each, the muted room hatched"> | <img src="docs/screenshots/playful-trouble.png" width="200" alt="The display is yellow and reads Reconnecting, and the lost room has turned grey with its cable pulled out"> | <img src="docs/screenshots/playful-volume.png" width="200" alt="The display is yellow and reads Volume is low, phone is at 13%, turn it up"> |
+
+Built for nurseries, and just as happy listening to a dog's corner, a workshop or a relative's room.
+
 ## Camera sources
 
 Point it at whatever cameras you already have.
@@ -20,8 +26,20 @@ No camera at all? Two phones are enough.
 - **Auto-discovery** — the monitoring phone finds hosts on the same Wi‑Fi by itself; no IP addresses to type.
 - **Pairing by code or QR** — the host shows a one-time 6-digit code and a QR code; type the code or scan it once, and the pairing is remembered on both ends. Wrong-code guessing is throttled, each code is spent after use, and the host lists paired monitors and can unpair them any time.
 - **Same pipeline as every other camera** — a paired phone is just another camera in the mix: per-camera volume, reconnect-forever, zombie detection, alerts, and session history all apply. If the host's Wi‑Fi address changes, the monitor finds it again by id.
-- **Host battery on the monitor** — the phone in the nursery reports its battery level and whether it is plugged in; the monitoring phone shows it on that camera's card and warns before you fall asleep if the host is running down unplugged.
+- **Host battery on the monitor** — the phone in the nursery reports its battery level and whether it is plugged in; the monitoring phone shows it with that room and warns before you fall asleep if the host is running down unplugged.
 - Everything stays on your LAN; nothing is relayed through the cloud.
+
+## Setting up
+
+From the first start to hearing every room in a few minutes.
+
+- **Six steps on Android** — pick a look, say where the sound comes from, connect, choose rooms, allow what Android needs, and end with a **sound check**, so you hear every room before you rely on it. You can run it again from Settings.
+- **Someone at home already uses Roomtone?** Copy their settings instead: scan one QR code on their phone and yours fetches everything straight from it over your WiFi, or open a file. The look, the order and dress of the rooms come along, and the cameras too if they choose. You see what is in it before anything changes. The transfer is encrypted with a key that is only in the code. A file is not encrypted: with the cameras in it, it holds the API key and camera passwords, so whoever has it can listen in.
+- **Updating keeps everything** — cameras, sign-in and settings stay. Coming from a version without looks, you are asked once which one you want, and never while a session is picking up again.
+
+| Pick a look | Choose your rooms | Copy settings |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/setup-look.png" width="250" alt="The first page of the setup: a card for the Playful look above a card for the Plain look"> | <img src="docs/screenshots/playful-rooms.png" width="250" alt="The list of rooms: Nursery and Big kid room are on, the Guest room is off and pale, and the Front door says that RTSP is off for this camera"> | <img src="docs/screenshots/playful-copy.png" width="250" alt="Copy settings: one QR code for the other phone to scan"> |
 
 ## Listening & mixing
 
@@ -31,16 +49,46 @@ Your ears, your mix.
 - **Per-camera volume and mute** — turn one room down, silence another, all live.
 - More than two cameras allowed (with a gentle performance warning when you go higher).
 - **Quick-add** a camera to a session that's already running, without interrupting the streams you're already listening to.
+- **Your order on the monitor** — hold a room and drag it to another place, or use **Reorder** in its menu. It is the same order as "Your order" in the camera list.
+
+## Two looks
+
+One app, two faces, switchable during setup and in Settings.
+
+- **Playful** — the live monitor is a toy mixing desk with a plastic channel for every room. A muted room has something stuffed into its speaker and tape across it, a lost room turns grey with its cable hanging loose.
+- **Dress up each room** — any colour, eight speakers, eight faders, and a sticker: any emoji or your own picture, wherever you want it on the speaker, in any size and turned any way. Only grey is not on offer: it always means that a room is lost.
+- **Stuff something into a muted speaker** — a sock, a teddy, a rubber duck, or your own picture.
+- **An editor for your own pictures**, for stickers and muted speakers alike — as they are, see-through parts included, round, or cut out of their background, with a brush to rub out and paint back. Pictures never leave the phone; Android fetches Google's model for finding the background the first time.
+- **Plain** — the same controls and layouts as charts and faders, and nothing that moves by itself.
+- **Any number of rooms** — one room fills the screen, more share it. Speaker, sticker, sound of the last minute and all keys are there in every size; the volume slider is the first to give way.
+- **Phone, tablet and desktop** — the desk uses the space it gets.
+- **App icon and splash follow the look** (Android, can be turned off).
+
+| Dress up a room | In any colour | Your own picture when muted |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/playful-dress-up.png" width="250" alt="Dressing up the Nursery: plastic, speaker, fader, sticker, and what goes into the speaker when it is muted"> | <img src="docs/screenshots/playful-colour.png" width="250" alt="The colour picker over the Big kid room, which is now mint with a honeycomb speaker and a fox sticker"> | <img src="docs/screenshots/playful-cover.png" width="250" alt="The editor: a toy fox without its background lies on the muted speaker, with tools to move it, rub out and bring back"> |
+
+<img src="docs/screenshots/playful-tablet.png" width="780" alt="The Playful monitor on a tablet with four rooms side by side, each in its own colours; the Guest room is muted, with a teddy in its speaker">
 
 ## Audio-first by design
 
+- **Headphones or the car switch off? Your choice** — the rooms go on playing from the phone, or go quiet. Monitoring itself never stops because a Bluetooth device left (Android).
 - **Audio-only by default** — video decoding is turned off (`vid=no`) to save CPU and battery, which is what matters for an all-night monitor.
-- Optional **per-camera video preview** toggle for when you want to peek — it stays off unless you ask for it.
+- Optional **video preview per room**, one tap on the room's camera key, for when you want to peek. It stays off unless you ask for it, and pauses while the app is in the background.
+- **Several pictures at once** — up to four are always on screen together, and only the channels below them scroll. In Playful a cable leads from a room to its picture.
+- **Zoom and position are remembered per camera** — pinch or double-tap a picture on the monitor or in full screen, and drag to move. The next session opens on the same spot.
+
+<img src="docs/screenshots/playful-pictures.png" width="780" alt="A phone held sideways: the pictures of three rooms side by side, each above its own controls">
+
+<img src="docs/screenshots/playful-picture.png" width="250" alt="One picture above three rooms, with a cable from the Nursery to it">
+
+The scenes in these pictures are drawn.
 
 ## Overnight reliability — never silently dies
 
 The whole point: you fall asleep trusting it's still listening.
 
+- **Made for weak WiFi** — at night only the sound is fetched, about 0.03 Mbit/s a room instead of several with the picture. After a stall the app jumps back to live on the same connection, and after an outage it reconnects the moment the network is back. A picture has a connection of its own and never holds up the sound.
 - **Auto-reconnect** with exponential backoff and retry-forever — a dropped stream comes back on its own.
 - **Zombie-stream detection** catches connections that are TCP-open but silently dead and forces a real reconnect.
 - **Live-edge catch-up** — every stall leaves a little backlog; the player quietly speeds up (pitch-corrected) until it's back at the live edge, and only rebuilds the connection if the backlog is too big to trim.
@@ -53,25 +101,33 @@ The whole point: you fall asleep trusting it's still listening.
 - **Lock-screen media controls** and a **wakelock** to keep the CPU alive through the night.
 - Guided **battery-optimization** and **notification permission** prompts to get past OEM power management.
 - **Auto-resume** monitoring after an app or device restart.
+- **Warns when the phone is turned down** — below 20% media volume the display and the notification say so, a tap brings up the phone's slider, and you get one alert if you are not looking.
+- **Tells you when Android ended the app** — a loud alert instead of a notification that still says "Listening".
 
 ## Health & observability
 
 Know it's working — and know why if it isn't.
 
-- **Health-summary screen** with a per-camera event log.
-- **Persisted session history** (up to 100 sessions) you can review later.
+- **Every session at a glance** — as a cassette or a chart, with a timeline per room that shows when it dropped and how long it was gone.
+- **What happened, in plain words** — open a session for everything that happened: connection lost, trying again, back again. Up to 100 sessions are kept.
+- **A full log per session** — for the last 30, with the state of every room every 5 minutes, to read, filter or save to a file when a night went wrong. Passwords and stream keys are taken out.
+- **Never a false all-clear** — a room that is connected but silent, muted or turned down to 0 is named as such in the app and in the notification.
 - **Active-session mini-bar** that keeps the current session in reach as you move between tabs.
 - **Live log viewer** with filtering and color-coded severity.
 - **Local notifications** when a stream runs into trouble.
+
+| Sessions, Playful | Sessions, Plain |
+| :---: | :---: |
+| <img src="docs/screenshots/playful-sessions.png" width="250" alt="Sessions as cassettes; under the latest one the tape of each room, spliced where the Nursery dropped for 40 seconds"> | <img src="docs/screenshots/plain-sessions.png" width="250" alt="The same sessions as a list, the latest as a timeline per room"> |
 
 ## Audio activity at a glance
 
 See sound without turning the volume up.
 
 - A **real level meter** per camera, measured from the decoded audio itself: a second, silent decoder taps each stream and reads its true loudness. It learns how quiet the nursery normally is and shows how far above that the sound is right now — no per-camera calibration, no false glow from a noisy microphone.
-- **Cards that glow with the sound.** The border and halo brighten as the level rises and fade as the room settles, so a cry reads from across the room and a steady hum stays dark.
-- A **60-second waveform** of that same level, with the parts that lit the card drawn in green and the trigger threshold marked, so you can see what happened while you dozed.
-- One **sensitivity slider** in Settings that sets how far above the room's quiet level a card lights up.
+- **Speakers that light up with the sound** in Playful, a live level bar in Plain, and the words next to it: quiet, some noise, loud. A cry reads from across the room, and a steady hum stays dark.
+- The **last 60 seconds** of that same level, with everything above your trigger lit, so you can see what happened while you dozed.
+- One **sensitivity slider** in Settings that sets how far above the room's quiet level a room lights up.
 
 ## Connectivity flexibility
 
@@ -81,11 +137,12 @@ See sound without turning the volume up.
 
 ## Persistence & UX
 
+- **Sort the camera list your way** — drag it into your own order, or sort A to Z, by recently used, or by most used in the last 7 days (3 to 90).
 - **Volume and mute persisted** across restarts.
 - **Cached cameras** for instant startup, refreshed in the background.
 - Credentials stored in **platform secure storage** (with an in-memory fallback).
-- **Responsive layout** for phone, tablet, and desktop, built with **Material 3**.
-- A dedicated **Settings** tab.
+- **Light, dark and OLED black** in both looks.
+- Works with **large text, screen readers and reduced motion**.
 - In-app **Help & Setup** guides — UniFi API key, Reolink, Tapo, VPN/Tailscale, and general RTSP tips.
 - An **About** page with the app version, changelog, and open-source licenses.
 - An **update check on launch** — when a newer release is published on GitHub, a dismissible strip offers the download in one tap.

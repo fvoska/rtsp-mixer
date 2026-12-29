@@ -10,7 +10,7 @@ import 'pcm_fifo.dart';
 
 /// A real loudness meter for one camera, built from parts this app already
 /// ships: a SECOND, silent mpv player that decodes the same RTSP stream and
-/// writes 8 kHz mono PCM into a named pipe, and [PcmLevelMeter] reading it.
+/// writes 48 kHz mono PCM into a named pipe, and [PcmLevelMeter] reading it.
 ///
 /// Why a second player: the prebuilt FFmpeg inside media_kit has no audio
 /// analysis filters on any platform (`--disable-filters` on Android, only
@@ -19,7 +19,7 @@ import 'pcm_fifo.dart';
 /// exists in this process is the decoded PCM, and mpv's `ao=pcm` output is
 /// the one way to get at it. It cannot be the main player's output — the
 /// parent needs to hear the stream — so the tap decodes it a second time.
-/// AAC decode at 8 kHz mono is a rounding error on CPU; the extra RTSP
+/// AAC decode is a rounding error on CPU; the extra RTSP
 /// session to the console is the real cost, and the NVR serves several
 /// viewers per camera routinely.
 ///
@@ -35,6 +35,7 @@ class PcmLevelTap {
     required this.cameraName,
     required this.url,
     required this.tune,
+    this.fastProbe = true,
   });
 
   final String cameraId;
@@ -48,6 +49,11 @@ class PcmLevelTap {
   /// freshly created native player. Shared with the main player so both
   /// speak to the console the same way.
   final Future<void> Function(NativePlayer) tune;
+
+  /// Take the stream's own description of its audio instead of reading a few
+  /// seconds of it first. RTSP and WAV both describe themselves; the owner
+  /// turns this off after a tap that never delivered.
+  final bool fastProbe;
 
   /// How long an open may take before the tap is declared failed.
   static const openTimeout = Duration(seconds: 15);
@@ -121,8 +127,14 @@ class PcmLevelTap {
       await np.setProperty('ao', 'pcm');
       await np.setProperty('ao-pcm-file', fifo.path);
       await np.setProperty('ao-pcm-waveheader', 'no');
-      // Tiny, fixed format so the meter maths is trivial and the pipe
-      // carries 16 KB/s: signed 16-bit, mono, 8 kHz (mpv resamples).
+      if (fastProbe) {
+        // From mpv's own low-latency profile. Probing a camera stream costs
+        // 2-5 s, most of it spent on video this player never decodes.
+        await np.setProperty('demuxer-lavf-analyzeduration', '0.1');
+        await np.setProperty('demuxer-lavf-probe-info', 'nostreams');
+      }
+      // Fixed format so the meter maths is trivial: signed 16-bit, mono. The
+      // rate is what decides how soon the meter starts, see kPcmSampleRate.
       await np.setProperty('audio-format', 's16');
       await np.setProperty('audio-channels', 'mono');
       await np.setProperty('audio-samplerate', '$kPcmSampleRate');

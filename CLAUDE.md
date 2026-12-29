@@ -62,7 +62,7 @@ A baby monitor app that connects to Unifi Protect cameras, extracts audio from R
 ### Audio Level Metering
 | Technology | Version | Purpose | Why |
 |------------|---------|---------|-----|
-| PCM tap level metering (`ao=pcm` → named pipe) | -- | Visual audio activity indicator | The prebuilt media_kit FFmpeg has NO audio analysis filters on ANY platform: the Android build is configured with `--disable-filters` and re-enables only `overlay`/`equalizer` (verified by reading the `libmpv.so` configure string), and macOS lacks `ebur128`/`astats`/`aformat` too. Encoded AAC bitrate barely tracks loudness (near-CBR). So the meter is a SECOND, silent mpv `Player` per camera (`PcmLevelTap`, `lib/features/monitoring/services/pcm_level_tap.dart`) with `ao=pcm`, `ao-pcm-file=<FIFO>`, `audio-format=s16`, `audio-channels=mono`, `audio-samplerate=8000`; Dart reads the FIFO non-blocking through libc FFI (`PcmFifo`) every 250 ms (on Windows the same `PcmFifo` API is a Win32 named pipe `\\.\pipe\roomtone-<pid>-tap-<id>` via kernel32 `CreateNamedPipeW` + `PIPE_NOWAIT`, since mpv's `ao_pcm` opens its file with a plain `CreateFileW`) and `PcmLevelMeter` computes short-term RMS in dBFS. `AudioLevelTracker` turns that into a noise-floor-relative 0..1 level (rolling 5-min floor/ceiling, fast attack / slow release) that drives the card border, level bar and 60 s waveform. If the tap cannot start (no FIFO support, console refuses the extra session) the level falls back to the `audio-bitrate` proxy; the main player is never touched. `audio-pts` tracks stream flow (silence detection). |
+| PCM tap level metering (`ao=pcm` → named pipe) | -- | Visual audio activity indicator | The prebuilt media_kit FFmpeg has NO audio analysis filters on ANY platform: the Android build is configured with `--disable-filters` and re-enables only `overlay`/`equalizer` (verified by reading the `libmpv.so` configure string), and macOS lacks `ebur128`/`astats`/`aformat` too. Encoded AAC bitrate barely tracks loudness (near-CBR). So the meter is a SECOND, silent mpv `Player` per camera (`PcmLevelTap`, `lib/features/monitoring/services/pcm_level_tap.dart`) with `ao=pcm`, `ao-pcm-file=<FIFO>`, `audio-format=s16`, `audio-channels=mono`, `audio-samplerate=48000` (the rate sets how fast the meter starts: mpv's `ao_pcm` writes nothing until 65536 samples have queued, i.e. 8.2 s at 8 kHz vs 1.4 s at 48 kHz — do not lower it), plus `demuxer-lavf-probe-info=nostreams` to skip the 2-5 s stream probe; Dart reads the FIFO non-blocking through libc FFI (`PcmFifo`) every 250 ms (on Windows the same `PcmFifo` API is a Win32 named pipe `\\.\pipe\roomtone-<pid>-tap-<id>` via kernel32 `CreateNamedPipeW` + `PIPE_NOWAIT`, since mpv's `ao_pcm` opens its file with a plain `CreateFileW`) and `PcmLevelMeter` computes short-term RMS in dBFS. `AudioLevelTracker` turns that into a noise-floor-relative 0..1 level (rolling 5-min floor/ceiling, fast attack / slow release) that drives the card border, level bar and 60 s waveform. If the tap cannot start (no FIFO support, console refuses the extra session) the level falls back to the `audio-bitrate` proxy; the main player is never touched. `audio-pts` tracks stream flow (silence detection). |
 ### Supporting Libraries
 | Library | Version | Purpose | When to Use |
 |---------|---------|---------|-------------|
@@ -151,15 +151,71 @@ Anything that needs decoded audio (metering, analysis) goes through a separate, 
 
 Paired phone cameras (`CameraSource.peer`, `lib/features/peer/`) stream constant-bitrate PCM16 WAV over HTTP, so the bitrate proxy is blind for them: the tap is their primary meter as well, and the fallback is the dBFS the host phone measures on its own microphone (`/roomtone/v1/status` → `LevelSource.host`), never the bitrate. The same status poll carries the host's battery (`battery: {percent, plugged}`, read via `battery_plus` on the host, optional on the wire so older hosts still pair) into `CameraAudioState.hostBattery` for the card's chip and low-battery warning; it is a courtesy readout and must never affect the stream.
 
+FFmpeg's log is shared by all players in the process, and libmpv hands it to the player created first. media_kit turns its `tcp: …` lines into errors of that player, so they may be about any room: `mayConcernAnotherRoom` filters them before anything restarts a stream.
+
 ### Live edge, latency and stream modes
 
 A live stream's demuxer packet cache can only grow: mpv reads as fast as the network delivers and plays at exactly 1x, so every stall (Doze, audio-focus duck, WiFi hiccup, the NVR's start-up burst) leaves a backlog that nothing drains. Facts verified against the mpv manual, do not re-derive them:
 
 - With `cache=yes`, `demuxer-readahead-secs` is **ignored** (`cache-secs`, default ~1000 s, wins); only `demuxer-max-bytes` bounds the cache. Keep that cap generous so a backlog stays *visible* in `demuxer-cache-duration` instead of backing up into the TCP socket.
 - media_kit sets `cache-on-disk=yes` on every player; `_applyPlaybackTuning` pins it to `no`.
-- Catch-up is a `speed` nudge (`DriftWatchdog`, `lib/features/monitoring/services/drift_watchdog.dart`): `audio-pitch-correction` auto-inserts mpv's **built-in** `scaletempo2` (mpv C code, not an FFmpeg lavfi filter, so the stripped FFmpeg build is irrelevant). stop+open is the last resort, only past a 10 s hard limit — never the first response to lag.
+- A weak WiFi does not slow a stream down, it stops it: TCP doubles its wait with every packet lost again (0.2 s, 0.4 … 6.4), so nothing comes for 6, 13 or 27 s and then all of it at once. That connection is fine again. `DriftWatchdog` therefore skips (`drop-buffers`, live within half a second) and reconnects only when that did not help.
+- After an outage TCP may wait as long again although the way is free. `StallBreaker` tries the way itself while nothing arrives and has the room reconnected the moment it is open. When the way was never gone the fault is at the camera or the console; a new connection would only add a gap.
+- The sound has a connection of its own that asks for nothing else (`allowed_media_types=audio`, `_soundOnlyFor`); with `vid=no` alone the picture is still sent, a hundred times the data. The meter does the same. A camera that cannot be opened that way is asked for everything (`_noteOpened`). A picture is a separate player (`PictureStream`), so it can neither delay nor interrupt the sound. Never put the two back into one stream.
+- Skips and stalls are written down with `missedDetail`: that sound was never heard, so the session counts it as a drop although the connection held.
+- Catch-up is a `speed` nudge (`DriftWatchdog`, `lib/features/monitoring/services/drift_watchdog.dart`): `audio-pitch-correction` auto-inserts mpv's **built-in** `scaletempo2` (mpv C code, not an FFmpeg lavfi filter, so the stripped FFmpeg build is irrelevant). Past a 5 s limit it skips; stop+open is the last resort, never the first response to lag.
 - `StreamMode.realtime`: `cache-pause=no` (a dropout beats a pause), lavf `fflags=+nobuffer`, trim to ~0.2 s. `StreamMode.buffered`: mpv's native jitter buffer, `cache-pause=yes` + `cache-pause-initial=yes` + `cache-pause-wait=<bufferedDelaySeconds>`, trim back to that depth.
 - `audio-buffer` (the "Audio buffer" slider) is the decoded-sample buffer in front of the device. It is unrelated to the packet cache; never compare the two.
+
+### Video preview gestures
+
+`ZoomSurface` (`lib/features/monitoring/widgets/zoom_surface.dart`; used by `ToyPictureScreen`, the full screen of both looks, and by `CroppedPicture`, the pictures on the monitor) replaces `InteractiveViewer`, which loses to the page around it: `Scrollable` claims a vertical drag after 18 px (a scale needs 36), and while it moves it ignores new pointers on its content, so the second finger of a pinch never arrives. Hence the pinch follows raw touches through a global pointer route and holds the page; one finger pans only while the picture is zoomed and not at that edge. The view is stored as a scale plus a centre in fractions of the picture (`VideoView`), per camera id, under the storage key `video_views`. Never store pixels: the frame size differs between phone, tablet and orientation.
+
+Always build the picture with `cameraVideo()` (`CameraPicture` on the monitor): media_kit's `Video` pauses its player when the app goes to the background and never resumes it.
+
+### Looks
+
+Two looks over one app: `AppLook.toy` ("Playful", a toy mixing desk) and `AppLook.plain`. Design: `docs/superpowers/specs/2026-12-28-toy-mixer-design.md`. States and wording come from `ChannelMood`, layouts from `MonitorLayout`, both shared by the looks; a channel only gets state and `RoomActions` and never touches a provider or player. Grey plastic means lost, masking tape means muted, a yellow display means attention: use them for nothing else. Every part of a channel is there in every shape and size: speaker (with sticker and muffler), bars of the last minute, name, words, fader and keys. Where space is short the fader gives way first, as most people leave it at 100 and use the volume of the phone; `channel_geometry_test.dart` and `plain_geometry_test.dart` check it. Idle motion stays at or below 10 frames a second and stops with reduced motion, battery saver and a hidden screen.
+
+Pages around the monitor (settings, help, logs, session details, phones) are built from `lib/core/widgets/look_page.dart`: `LookPage` instead of `Scaffold` + `AppBar`, `LookGroup` instead of `Card`, `LookNotice` for errors, `lookDangerStyle` for buttons that take something away. These read the look from the theme. Buttons, switches, segments, list tiles and text fields are styled in `ToyTheme`/`AppTheme`, so leave their `style` and `border` alone. `test/features/look/pages_test.dart` sweeps every page in both looks; add new pages there.
+
+### Colours, stickers and cables
+
+A `ToyPlastic` is one of seven named colours or any colour (`ToyPlastic.own`), which is moved away from grey, as grey means lost; `ChannelPalette` works out its edges and inks. A `ChannelDress` has one place for a sticker, an `emoji` or a `picture`; `copyWith` with one clears the other. A picture is packed like a cover (below) at 160 px, white rim included, so that it travels with copied settings. The first ones were square JPEGs without that packing (`isCutSticker` is false) and are still worn. Open both only through `openSticker`, which refuses files that claim to be huge. Where the sticker is (`StickerSpot`) is kept in radii of the speaker from its middle, so it is right in every layout; it is painted below words and keys and never hides them.
+
+A `cover` is a picture in place of the `muffler`, made in `PictureEditorScreen` (which also makes the stickers, `PictureUse`): a 224 px JPEG with its transparency packed beside it (`packCover`, `openCover`), as a PNG would be five times as long. `BackgroundRemover` asks ML Kit through `CutOut.kt` on Android (Play services load the model on first use; the ready-made plugin needs AGP 9) and falls back to `plainBackground`, so it works, less well, on every platform. It must never be needed: rubbing out by hand always works.
+
+Cables to pictures come from `pictureWires`, which routes them clear of every other channel (`picture_wires_test.dart` checks all combinations). A channel draws only its own end (`wired`). Without a wire the cable bows over the edge and goes behind the channel (`ToyArt.cableLoop`, `looseLoop`): painted before the body, its rising half once more after it. No cable ends in the air.
+
+### Order of the rooms
+
+The live monitor always shows rooms in the user's own order (`AppSettings.cameraOrder`), whatever the picker sorts by: sorted by use, faders would change places from night to night. Only the view is ordered (`MonitoringScreen._roomsOf`); the notifier's list keeps the order rooms were started in, so look a room up by id, never by its place on screen. `LiveDesk` moves channels; a channel puts the `lift` it is given behind its keys and fader, so that holding one of those never lifts it.
+
+### Copying settings
+
+`lib/features/transfer/`: `SettingsBundle` is what goes to another phone, as a JSON file or directly over the WiFi (`SettingsLink`). For the latter one QR code (`SettingsTicket`) holds the addresses of the phone that gives, a port, an id and a fresh AES-256-GCM key; the other phone fetches the whole file from there, sealed with that key, which never crosses the network. The offer lasts as long as the code is on screen, until it was fetched. Never log a ticket or a code, and never put settings into the code itself: they do not fit. A bundle is input from outside: `tryParse` never throws, limits the size, and takes only addresses a camera can have. A new setting travels with `AppSettings` by itself; anything else that is worth copying has to be added to the bundle. Never include sessions, paired phones (their token is for one phone) or volumes, and never log a bundle: it can hold the API key. `SettingsTransfer.apply` refuses while listening.
+
+### The bars of the last minute
+
+Always through `levelBars(history, count, total: levelSamples)`. Bars are tied to the running number of a sample, not to its place in the window; otherwise every new sample shifts the borders and bars change height while they move.
+
+### Starting, stopping, restarting
+
+Everything that opens or closes players goes through `AudioPlayerNotifier._runLifecycle`. Code outside it uses `SessionStarter` to start and stop, never `startMonitoring` or `stopMonitoringAndCleanup` directly. Two of these steps at once leave a player nobody owns, which keeps sounding after Stop. Every surface that names the state of a session uses `sessionStatusOf`/`monitorTitle`; a connected room that sends no sound is `SessionStatus.silent`, not healthy.
+
+A start puts every chosen room into the state as `connecting` before the first one opens, and connects them one after the other through `_connectCard`, which writes onto the card that is there by then. Never replace the whole list afterwards: rooms may have been muted, removed or added meanwhile.
+
+### Logs
+
+Everything goes through `appLog`, which takes passwords, tokens and stream keys out (`withoutSecrets`) before anything is shown, stored or handed on; add a pattern there when a new kind of secret can end up in a line. While a session runs `SessionLog` also writes every line to a file of its own (`session_logs/<id>.log`, the last 30, middle cut out beyond 600 KB) and goes on with it when the app was ended and resumes. It must not use `appLog` itself. `SessionPulse` adds the state of every room every 5 minutes and says when the app stood still. `sessionReport` is what a session saves to a file.
+
+### Phone turned down
+
+`lowVolumeProvider` holds the media volume of the phone (`MediaVolume.kt`, Android only) while it is below 20 %, and null otherwise or when the setting is off. Every surface that says "Listening" takes it: `DeskReading.of` and `monitorTitle` (`lowVolume:`). A lost or silent room is said first, and rooms muted on purpose are not a warning. The app never changes the volume itself; it only shows the slider of the phone. `VolumeAlert` notifies once, after 20 s, and only while the app is not on screen.
+
+### Media keys and lost audio devices
+
+A car or a pair of headphones sends "pause" or "stop" as it switches off, and audio_service delivers it like a key someone pressed. `OutputGuard` (`lib/features/monitoring/services/output_guard.dart`) tells the two apart by the device leaving within 10 s of the key, before or after (and ignores the "play" many cars press as they connect, which Android reports as the same key); `AppSettings.outputLoss` then decides. A lost device must never end monitoring. The notification's own Stop is a custom action (`MonitoringAudioHandler.stopAction`) so that it is never mistaken for a device's stop key.
 
 ### Authentication
 

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rtsp_mixer/features/monitoring/helpers/audio_level_meter.dart';
 import 'package:rtsp_mixer/features/monitoring/helpers/pcm_level.dart';
 
 /// s16-LE mono PCM of [samples].
@@ -39,8 +40,19 @@ void main() {
   });
 
   group('PcmLevelMeter', () {
-    test('window is 50 ms of 8 kHz audio', () {
-      expect(kPcmWindowSamples, 400);
+    test('window is 50 ms at the tap rate', () {
+      expect(kPcmWindowSamples, 2400);
+    });
+
+    test('the tap rate starts the meter fast and still fits the pipe', () {
+      // mpv's ao_pcm writes nothing until a 65536-sample buffer has filled.
+      expect(65536 / kPcmSampleRate, lessThan(1.5));
+      // One poll's worth of bytes must fit a 64 KB pipe with room to spare.
+      final perPoll = kPcmSampleRate *
+          kPcmBytesPerSample *
+          kLevelPollInterval.inMilliseconds /
+          1000;
+      expect(perPoll, lessThan(64 * 1024 / 2));
     });
 
     test('a full-scale sine reads about -3 dBFS (sine RMS = peak/√2)', () {

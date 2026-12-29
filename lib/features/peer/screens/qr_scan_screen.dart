@@ -3,21 +3,51 @@ import 'package:go_router/go_router.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../../../core/logging/app_logger.dart';
-import '../../../core/theme/spacing.dart';
+import '../../../core/widgets/look_page.dart';
 import '../models/pairing_payload.dart';
 
-/// Full-screen QR scanner. Pops with a [PairingPayload] on the first valid
-/// Roomtone code; foreign codes are ignored silently. Camera failures
-/// (no permission, no camera on a tablet/desktop) render an inline message
-/// with a way back to typing the code — never a crash.
-class QrScanScreen extends StatefulWidget {
+/// Scans the pairing code of a host. Pops with a [PairingPayload] on the first
+/// valid one; foreign codes are ignored silently.
+class QrScanScreen extends StatelessWidget {
   const QrScanScreen({super.key});
 
   @override
-  State<QrScanScreen> createState() => _QrScanScreenState();
+  Widget build(BuildContext context) => QrScanner(
+        hint: 'Point at the QR code on the other phone.',
+        otherwise: 'Type the code instead',
+        onCode: (raw) {
+          final payload = PairingPayload.tryParse(raw);
+          if (payload == null) return false;
+          appLog('PAIR', 'Scanned pairing QR for "${payload.hostName}"');
+          context.pop(payload);
+          return true;
+        },
+      );
 }
 
-class _QrScanScreenState extends State<QrScanScreen> {
+/// Full-screen QR scanner. Camera failures (no permission, no camera on a
+/// tablet/desktop) render an inline message with a way back — never a crash.
+class QrScanner extends StatefulWidget {
+  const QrScanner({
+    super.key,
+    required this.hint,
+    required this.otherwise,
+    required this.onCode,
+  });
+
+  final String hint;
+
+  /// What the person can do without a camera, on the way back.
+  final String otherwise;
+
+  /// Gets every code that is seen. True when that was the one.
+  final bool Function(String raw) onCode;
+
+  @override
+  State<QrScanner> createState() => _QrScannerState();
+}
+
+class _QrScannerState extends State<QrScanner> {
   final MobileScannerController _controller = MobileScannerController(
     detectionSpeed: DetectionSpeed.noDuplicates,
     formats: const [BarcodeFormat.qrCode],
@@ -35,11 +65,10 @@ class _QrScanScreenState extends State<QrScanScreen> {
     if (_done) return;
     try {
       for (final barcode in capture.barcodes) {
-        final payload = PairingPayload.tryParse(barcode.rawValue);
-        if (payload != null) {
+        final raw = barcode.rawValue;
+        if (raw == null || !mounted) continue;
+        if (widget.onCode(raw)) {
           _done = true;
-          appLog('PAIR', 'Scanned pairing QR for "${payload.hostName}"');
-          if (mounted) context.pop(payload);
           return;
         }
       }
@@ -59,18 +88,7 @@ class _QrScanScreenState extends State<QrScanScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Scan pairing code'),
-        actions: [
-          IconButton(
-            icon: Icon(_torch ? Icons.flashlight_off : Icons.flashlight_on),
-            tooltip: _torch ? 'Torch off' : 'Torch on',
-            onPressed: _toggleTorch,
-          ),
-        ],
-      ),
       body: Stack(
         fit: StackFit.expand,
         children: [
@@ -80,30 +98,40 @@ class _QrScanScreenState extends State<QrScanScreen> {
             errorBuilder: (context, error) => _ScanError(
               message: switch (error.errorCode) {
                 MobileScannerErrorCode.permissionDenied =>
-                  'Camera permission was denied. Allow it in system settings, '
-                      'or type the code instead.',
+                  'Camera permission was denied. Allow it in system settings.',
                 MobileScannerErrorCode.unsupported =>
-                  'No camera available on this device — type the code instead.',
-                _ => 'The camera could not be started — type the code instead.',
+                  'No camera available on this device.',
+                _ => 'The camera could not be started.',
               },
+              otherwise: widget.otherwise,
             ),
           ),
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.all(Spacing.lg),
-                child: Text(
-                  'Point at the QR code on the host phone\'s "Phone as '
-                  'camera" screen.',
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: Colors.white,
-                    shadows: const [Shadow(blurRadius: 6, color: Colors.black)],
+          SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      _KeyOnPicture(
+                        icon: Icons.arrow_back_rounded,
+                        tooltip: MaterialLocalizations.of(context)
+                            .backButtonTooltip,
+                        onPressed: () => Navigator.maybePop(context),
+                      ),
+                      _KeyOnPicture(
+                        icon: _torch
+                            ? Icons.flashlight_off_rounded
+                            : Icons.flashlight_on_rounded,
+                        tooltip: _torch ? 'Torch off' : 'Torch on',
+                        onPressed: _toggleTorch,
+                      ),
+                    ],
                   ),
-                ),
+                  const Spacer(),
+                  _Hint(widget.hint),
+                ],
               ),
             ),
           ),
@@ -113,32 +141,86 @@ class _QrScanScreenState extends State<QrScanScreen> {
   }
 }
 
-class _ScanError extends StatelessWidget {
-  const _ScanError({required this.message});
-  final String message;
+/// Readable over whatever the camera sees.
+class _KeyOnPicture extends StatelessWidget {
+  const _KeyOnPicture({
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onPressed;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Container(
-      color: theme.colorScheme.surface,
-      padding: const EdgeInsets.all(Spacing.xl),
-      child: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.no_photography_outlined,
-                size: 56, color: theme.colorScheme.onSurfaceVariant),
-            const SizedBox(height: Spacing.md),
-            Text(message, textAlign: TextAlign.center),
-            const SizedBox(height: Spacing.lg),
-            FilledButton.tonal(
-              onPressed: () => context.pop(),
-              child: const Text('Type the code instead'),
+  Widget build(BuildContext context) => IconButton(
+        icon: Icon(icon),
+        tooltip: tooltip,
+        onPressed: onPressed,
+        style: lookIconKeyStyle(context) ??
+            IconButton.styleFrom(
+              backgroundColor: Colors.black.withValues(alpha: 0.7),
+              foregroundColor: Colors.white,
+              minimumSize: const Size(48, 48),
             ),
-          ],
+      );
+}
+
+class _Hint extends StatelessWidget {
+  const _Hint(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: double.infinity,
+        constraints: const BoxConstraints(maxWidth: 480),
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+        decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: 0.85),
+          borderRadius: BorderRadius.circular(context.isToy ? 18 : 10),
         ),
-      ),
-    );
-  }
+        child: Text(
+          text,
+          textAlign: TextAlign.center,
+          style: Theme.of(context)
+              .textTheme
+              .titleSmall
+              ?.copyWith(fontSize: 16, color: Colors.white),
+        ),
+      );
+}
+
+class _ScanError extends StatelessWidget {
+  const _ScanError({required this.message, required this.otherwise});
+
+  final String message;
+  final String otherwise;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        color: context.pageGround,
+        alignment: Alignment.center,
+        padding: const EdgeInsets.fromLTRB(24, 84, 24, 84),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.no_photography_outlined, size: 56),
+              const SizedBox(height: 16),
+              Text(
+                message,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodyLarge,
+              ),
+              const SizedBox(height: 24),
+              FilledButton(
+                onPressed: () => context.pop(),
+                child: Text(otherwise),
+              ),
+            ],
+          ),
+        ),
+      );
 }

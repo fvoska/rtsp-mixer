@@ -5,12 +5,15 @@ void main() {
   late DriftWatchdog watchdog;
   late List<String> fires;
   late List<String> speeds;
+  late List<String> skips;
 
   setUp(() {
     fires = [];
     speeds = [];
+    skips = [];
     watchdog = DriftWatchdog(
       onSetSpeed: (id, speed) => speeds.add('$id|$speed'),
+      onSkip: (id, seconds) => skips.add('$id|${seconds.toStringAsFixed(1)}'),
       onFire: (id, detail) => fires.add('$id|$detail'),
       hardLimitSeconds: 10,
       confirmWindow: const Duration(seconds: 2),
@@ -102,6 +105,7 @@ void main() {
     test('an onSetSpeed exception is swallowed and state still advances', () {
       final wd = DriftWatchdog(
         onSetSpeed: (_, _) => throw StateError('player gone'),
+        onSkip: (_, _) {},
         onFire: (_, _) {},
       );
       expect(
@@ -125,53 +129,77 @@ void main() {
     });
   });
 
-  group('tier 2: hard-limit resync with confirm window + cooldown', () {
-    test('a backlog below the hard limit never fires, however long', () {
+  group('tier 2: skip to the live edge', () {
+    test('a backlog below the hard limit is only played faster', () {
       // 10.2 = target + hardLimit exactly: must exceed.
       feed(cache: 10.2, times: 100);
-      expect(fires, isEmpty);
-      expect(speeds, ['cam1|1.1'], reason: 'tier 1 still engages');
+      expect(skips, isEmpty);
+      expect(speeds, ['cam1|1.1']);
     });
 
-    test('over the hard limit for less than the confirm window does not fire',
-        () {
+    test('only once the confirm window is over', () {
       // confirmWindow is 2 s; 3 polls of 500 ms = 1.5 s.
       feed(cache: 30, times: 3);
-      expect(fires, isEmpty);
+      expect(skips, isEmpty);
+      feed(cache: 30);
+      expect(skips, ['cam1|29.8']);
     });
 
-    test('over the hard limit for the confirm window fires once', () {
-      feed(cache: 30, times: 4);
-      expect(fires.length, 1);
-      expect(fires.first, startsWith('cam1|'));
-      expect(fires.first, contains('cache=30.00s'));
-      expect(fires.first, contains('> 10.20s'));
-    });
-
-    test('a dip under the hard limit resets the confirm accumulator', () {
+    test('a dip under the hard limit starts the window again', () {
       feed(cache: 30, times: 3);
       feed(cache: 5);
       feed(cache: 30, times: 3);
+      expect(skips, isEmpty);
+    });
+
+    test('a night of stalls never reconnects', () {
+      for (var i = 0; i < 171; i++) {
+        // 14 s nothing, then all of it at once.
+        feed(cache: 0, times: 28);
+        feed(cache: 13.6, times: 4);
+        feed(cache: 0.1, times: 60);
+      }
+      expect(skips, hasLength(171));
       expect(fires, isEmpty);
-      feed(cache: 30);
-      expect(fires.length, 1);
+      expect(watchdog.isCatchingUp('cam1'), isFalse, reason: 'back at 1.0');
     });
 
-    test('cooldown suppresses a second fire for the same camera', () {
-      feed(cache: 30, times: 4);
-      feed(cache: 30, times: 40);
-      expect(fires.length, 1);
-    });
-
-    test('cooldown is per camera', () {
+    test('of one camera is not that of another', () {
       feed(cam: 'a', cache: 30, times: 4);
       feed(cam: 'b', cache: 30, times: 4);
-      expect(fires.length, 2);
+      expect(skips, ['a|29.8', 'b|29.8']);
+      expect(fires, isEmpty);
+    });
+
+    test('takes what the mode wants to keep into account', () {
+      feed(cache: 12, target: 2, times: 20);
+      expect(skips, isEmpty);
+      feed(cache: 12.5, target: 2, times: 4);
+      expect(skips, ['cam1|10.5']);
+    });
+  });
+
+  group('tier 3: reconnect when the skip did not help', () {
+    test('the backlog is still there right after it', () {
+      feed(cache: 30, times: 4);
+      expect(fires, isEmpty);
+      feed(cache: 30, times: 4);
+      expect(skips, hasLength(1));
+      expect(fires.single, startsWith('cam1|'));
+      expect(fires.single, contains('cache=30.00s'));
+      expect(fires.single, contains('> 10.20s'));
+    });
+
+    test('cooldown keeps it from doing that all the time', () {
+      feed(cache: 30, times: 60);
+      expect(fires, hasLength(1));
+      expect(skips.length, greaterThan(1), reason: 'the skip is tried again');
     });
 
     test('an onFire exception is swallowed', () {
       final wd = DriftWatchdog(
         onSetSpeed: (_, _) {},
+        onSkip: (_, _) => throw StateError('boom'),
         onFire: (_, _) => throw StateError('boom'),
         confirmWindow: const Duration(milliseconds: 500),
       );
@@ -193,23 +221,24 @@ void main() {
       watchdog.reset('cam1');
       expect(watchdog.isCatchingUp('cam1'), isFalse);
       feed(cache: 30, times: 3);
-      expect(fires, isEmpty, reason: 'accumulator restarted from zero');
+      expect(skips, isEmpty, reason: 'accumulator restarted from zero');
       // A fresh player is at 1.0, so the next over-margin reading engages
       // again rather than assuming the old speed is still applied.
       expect(speeds, ['cam1|1.1', 'cam1|1.1']);
     });
 
-    test('reset keeps the cooldown', () {
-      feed(cache: 30, times: 4);
+    test('a new connection gets a skip first, and keeps the cooldown', () {
+      feed(cache: 30, times: 8);
+      expect((skips.length, fires.length), (1, 1));
       watchdog.reset('cam1');
-      feed(cache: 30, times: 4);
-      expect(fires.length, 1);
+      feed(cache: 30, times: 8);
+      expect((skips.length, fires.length), (2, 1));
     });
 
     test('resetAll clears the cooldown too', () {
-      feed(cache: 30, times: 4);
+      feed(cache: 30, times: 8);
       watchdog.resetAll();
-      feed(cache: 30, times: 4);
+      feed(cache: 30, times: 8);
       expect(fires.length, 2);
     });
   });

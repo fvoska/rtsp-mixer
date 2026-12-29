@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rtsp_mixer/core/look/app_look.dart';
+import 'package:rtsp_mixer/core/providers/settings_provider.dart';
 import 'package:rtsp_mixer/features/auth/models/auth_state.dart';
 import 'package:rtsp_mixer/features/auth/providers/auth_provider.dart';
 import 'package:rtsp_mixer/features/cameras/models/protect_camera.dart';
@@ -20,6 +22,13 @@ class _FakeAudio extends AudioPlayerNotifier {
   final MonitoringState _s;
   @override
   Future<MonitoringState> build() async => _s;
+}
+
+class _Settings extends SettingsNotifier {
+  _Settings(this._look);
+  final AppLook _look;
+  @override
+  AppSettings build() => AppSettings(look: _look);
 }
 
 class _FakeSession extends SessionHistoryNotifier {
@@ -47,6 +56,7 @@ Future<void> _pumpLive(
   List<CameraAudioState> cams, {
   double widthDp = 800,
   List<ProtectCamera>? allCameras,
+  AppLook look = AppLook.plain,
 }) async {
   tester.view.physicalSize = Size(widthDp * 2, 2000);
   tester.view.devicePixelRatio = 2.0;
@@ -65,6 +75,7 @@ Future<void> _pumpLive(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        settingsProvider.overrideWith(() => _Settings(look)),
         audioPlayerProvider
             .overrideWith(() => _FakeAudio(MonitoringState(cameras: cams))),
         sessionHistoryProvider
@@ -81,12 +92,6 @@ Future<void> _pumpLive(
 }
 
 void main() {
-  // Regression: the live monitoring view must render without throwing. A
-  // previous version typed _LiveMonitoringView.monitoringState as the untyped
-  // `AsyncValue`, so `state` was dynamic and the showSourceBadge computation
-  // `state.cameras.any((c) => c.isManual)` threw a runtime TypeError
-  // ((dynamic)=>dynamic is not a subtype of (CameraAudioState)=>bool),
-  // painting the whole body as a gray RenderErrorBox while audio kept playing.
   const fiona = CameraAudioState(
     cameraId: 'fiona',
     cameraName: 'Fiona',
@@ -103,151 +108,157 @@ void main() {
     activeStreamUrl: 'rtsps://x/high',
     availableQualities: {'high': 'c'},
   );
+  const third = CameraAudioState(
+    cameraId: 'third',
+    cameraName: 'Backyard',
+    connectionStatus: CameraConnectionStatus.playing,
+    activeQuality: 'low',
+    availableQualities: {'low': 'a'},
+  );
 
-  testWidgets('renders two live Unifi cameras without throwing', (tester) async {
-    await _pumpLive(tester, [fiona, porch]);
+  void expectClean(WidgetTester tester) {
     expect(tester.takeException(), isNull);
-    expect(find.text('Fiona'), findsOneWidget);
-    expect(find.text('Porch'), findsOneWidget);
     // No gray RenderErrorBox in the body.
     expect(find.byType(ErrorWidget), findsNothing);
-  });
+  }
 
-  testWidgets('renders a mixed Unifi + manual mix without throwing',
-      (tester) async {
-    const manual = CameraAudioState(
-      cameraId: 'manual',
-      cameraName: 'Nursery',
-      connectionStatus: CameraConnectionStatus.playing,
-      activeQuality: 'stream',
-      activeStreamUrl: 'rtsp://192.168.1.50:554/stream',
-      availableQualities: {'stream': 'rtsp://192.168.1.50:554/stream'},
-      isManual: true,
-    );
-    await _pumpLive(tester, [fiona, manual]);
-    expect(tester.takeException(), isNull);
-    expect(find.byType(ErrorWidget), findsNothing);
-  });
+  for (final look in AppLook.values) {
+    group(appLookLabel(look), () {
+      // Regression: a runtime TypeError in the live view painted the whole
+      // body as a gray RenderErrorBox while audio kept playing.
+      testWidgets('renders two live Unifi cameras without throwing',
+          (tester) async {
+        await _pumpLive(tester, [fiona, porch], look: look);
+        expectClean(tester);
+        expect(find.text('Fiona'), findsOneWidget);
+        expect(find.text('Porch'), findsOneWidget);
+      });
 
-  testWidgets('tolerates a camera with a blank quality key', (tester) async {
-    const blank = CameraAudioState(
-      cameraId: 'blank',
-      cameraName: 'Blank',
-      connectionStatus: CameraConnectionStatus.playing,
-      activeQuality: '',
-      activeStreamUrl: 'rtsps://x/blank',
-      availableQualities: {'': 'a'},
-    );
-    await _pumpLive(tester, [blank]);
-    expect(tester.takeException(), isNull);
-    expect(find.byType(ErrorWidget), findsNothing);
-  });
+      testWidgets('renders a mixed Unifi + manual mix without throwing',
+          (tester) async {
+        const manual = CameraAudioState(
+          cameraId: 'manual',
+          cameraName: 'Nursery',
+          connectionStatus: CameraConnectionStatus.playing,
+          activeQuality: 'stream',
+          activeStreamUrl: 'rtsp://192.168.1.50:554/stream',
+          availableQualities: {'stream': 'rtsp://192.168.1.50:554/stream'},
+          isManual: true,
+        );
+        await _pumpLive(tester, [fiona, manual], look: look);
+        expectClean(tester);
+      });
 
-  // Regression: the live-view toolbar ("Cameras" + Show details / Show video)
-  // overflowed on a phone-width card. It must collapse to icon-only toggles
-  // instead of overflowing.
-  for (final w in [340.0, 360.0, 411.0]) {
-    testWidgets('live toolbar + cards fit at ${w}dp (2 cameras)',
-        (tester) async {
-      await _pumpLive(tester, [fiona, porch], widthDp: w);
-      expect(tester.takeException(), isNull);
-      expect(find.byType(ErrorWidget), findsNothing);
+      testWidgets('tolerates a camera with a blank quality key',
+          (tester) async {
+        const blank = CameraAudioState(
+          cameraId: 'blank',
+          cameraName: 'Blank',
+          connectionStatus: CameraConnectionStatus.playing,
+          activeQuality: '',
+          activeStreamUrl: 'rtsps://x/blank',
+          availableQualities: {'': 'a', 'low': 'b'},
+        );
+        await _pumpLive(tester, [blank], look: look);
+        expectClean(tester);
+        await tester.tap(find.bySemanticsLabel('More options for Blank'));
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.tap(find.text('Quality'));
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.pump(const Duration(milliseconds: 600));
+        expect(find.text('Standard'), findsOneWidget);
+        expectClean(tester);
+      });
+
+      for (final w in [340.0, 360.0, 411.0]) {
+        testWidgets('header and channels fit at ${w}dp', (tester) async {
+          await _pumpLive(tester, [fiona, porch], widthDp: w, look: look);
+          expectClean(tester);
+          await _pumpLive(tester, [fiona, porch, third],
+              widthDp: w, look: look);
+          expectClean(tester);
+        });
+      }
+
+      // The header must never overstate stream health: "Listening" and "live"
+      // are reserved for an all-live mix.
+      testWidgets('says "Listening" only while every camera is live',
+          (tester) async {
+        await _pumpLive(tester, [fiona, porch], look: look);
+        expect(find.text('Listening'), findsOneWidget);
+        expect(find.textContaining('all rooms live'), findsOneWidget);
+        for (final (status, words) in const [
+          (CameraConnectionStatus.reconnecting, 'Reconnecting…'),
+          (CameraConnectionStatus.error, 'Stream failed'),
+          (CameraConnectionStatus.connecting, 'Connecting…'),
+        ]) {
+          await tester.pumpWidget(const SizedBox());
+          await _pumpLive(
+              tester, [fiona, porch.copyWith(connectionStatus: status)],
+              look: look);
+          expect(find.textContaining('Listening'), findsNothing);
+          expect(find.textContaining('rooms live'), findsNothing);
+          expect(find.text(words), findsWidgets);
+          expect(
+              find.text(status == CameraConnectionStatus.connecting
+                  ? 'Porch is connecting'
+                  : 'Porch is off'),
+              findsOneWidget);
+        }
+      });
     });
   }
 
-  testWidgets('live toolbar fits at 360dp with the >2-camera warning',
-      (tester) async {
-    const third = CameraAudioState(
-      cameraId: 'third',
-      cameraName: 'Backyard',
-      connectionStatus: CameraConnectionStatus.playing,
-      activeQuality: 'low',
-      availableQualities: {'low': 'a'},
-    );
-    await _pumpLive(tester, [fiona, porch, third], widthDp: 360);
-    expect(tester.takeException(), isNull);
-    expect(find.byType(ErrorWidget), findsNothing);
-  });
-
-  // 260723-oj0: quick-add affordance + picker.
   final allCameras = [
     const ProtectCamera(id: 'fiona', name: 'Fiona', state: 'CONNECTED'),
     const ProtectCamera(id: 'porch', name: 'Porch', state: 'CONNECTED'),
     const ProtectCamera(id: 'backyard', name: 'Backyard', state: 'CONNECTED'),
   ];
+  final warning = find.textContaining('More than two rooms');
 
-  testWidgets('live toolbar renders an Add-camera control', (tester) async {
-    await _pumpLive(tester, [fiona, porch], allCameras: allCameras);
-    expect(tester.takeException(), isNull);
-    expect(find.byTooltip('Add camera to session'), findsOneWidget);
-    expect(find.byType(ErrorWidget), findsNothing);
-  });
-
-  // The header must never overstate stream health: "Monitoring active" and
-  // "Listening · <uptime>" are reserved for an all-live mix. Anything else
-  // names the degraded state (the banner colour already did — the text lagged).
-  group('header honesty', () {
-    CameraAudioState cam(CameraConnectionStatus status, {String id = 'c1'}) =>
-        CameraAudioState(
-          cameraId: id,
-          cameraName: 'Cam $id',
-          connectionStatus: status,
-          activeQuality: 'low',
-          availableQualities: const {'low': 'a'},
-        );
-
-    testWidgets('all-live mix says "Monitoring active" and "Listening"',
-        (tester) async {
-      await _pumpLive(tester, [fiona, porch]);
-      expect(find.text('Monitoring active'), findsOneWidget);
-      expect(
-        find.textContaining('Listening · ', findRichText: true),
-        findsOneWidget,
-      );
-    });
-
-    testWidgets('a reconnecting camera drops both claims', (tester) async {
-      await _pumpLive(
-        tester,
-        [fiona, cam(CameraConnectionStatus.reconnecting, id: 'c2')],
-      );
-      expect(find.text('Monitoring active'), findsNothing);
-      expect(find.textContaining('Listening', findRichText: true), findsNothing);
-      // Banner + header line + the camera's own card banner.
-      expect(find.text('Reconnecting…'), findsWidgets);
-    });
-
-    testWidgets('a failed camera drops both claims', (tester) async {
-      await _pumpLive(
-        tester,
-        [fiona, cam(CameraConnectionStatus.error, id: 'c2')],
-      );
-      expect(find.text('Monitoring active'), findsNothing);
-      expect(find.textContaining('Listening', findRichText: true), findsNothing);
-      expect(find.text('Stream failed'), findsWidgets);
-    });
-
-    testWidgets('a still-connecting camera drops both claims', (tester) async {
-      await _pumpLive(
-        tester,
-        [fiona, cam(CameraConnectionStatus.connecting, id: 'c2')],
-      );
-      expect(find.text('Monitoring active'), findsNothing);
-      expect(find.textContaining('Listening', findRichText: true), findsNothing);
-      expect(find.text('Connecting…'), findsWidgets);
-    });
-  });
-
-  testWidgets('add picker lists only cameras not already in the session',
-      (tester) async {
-    await _pumpLive(tester, [fiona, porch], allCameras: allCameras);
-    await tester.tap(find.byTooltip('Add camera to session'));
+  Future<void> openPicker(WidgetTester tester) async {
+    await tester.tap(find.bySemanticsLabel('Add a room'));
     await tester.pumpAndSettle();
-    // The one camera not in the mix is offered; the in-session ones are not
-    // (their names only appear on the live cards behind the sheet, so we
-    // assert the sheet content by the addable camera's presence + no errors).
+    expectClean(tester);
+  }
+
+  testWidgets('add picker lists only cameras not already in the session, and '
+      'warns about a third one', (tester) async {
+    await _pumpLive(tester, [fiona, porch], allCameras: allCameras);
+    expect(warning, findsNothing);
+    await openPicker(tester);
+    expect(find.byType(ListTile), findsOneWidget);
     expect(find.text('Backyard'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-    expect(find.byType(ErrorWidget), findsNothing);
+    expect(warning, findsOneWidget);
+  });
+
+  testWidgets('add picker is sorted like the camera list, and can change that',
+      (tester) async {
+    await _pumpLive(tester, [fiona], allCameras: allCameras);
+    await openPicker(tester);
+    double y(String name) => tester.getTopLeft(find.text(name)).dy;
+    expect(y('Porch'), lessThan(y('Backyard')));
+    await tester.tap(find.text('Your order'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ListTile, 'A to Z'));
+    await tester.pumpAndSettle();
+    expect(y('Backyard'), lessThan(y('Porch')));
+  });
+
+  testWidgets('add picker does not warn about a second camera',
+      (tester) async {
+    await _pumpLive(tester, [fiona], allCameras: allCameras);
+    await openPicker(tester);
+    expect(find.byType(ListTile), findsNWidgets(2));
+    expect(warning, findsNothing);
+  });
+
+  testWidgets('add picker says so when every camera plays already',
+      (tester) async {
+    await _pumpLive(tester, [fiona, porch]);
+    await openPicker(tester);
+    expect(find.text('All cameras are already in this session.'),
+        findsOneWidget);
+    expect(warning, findsNothing);
   });
 }

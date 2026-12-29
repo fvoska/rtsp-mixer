@@ -7,6 +7,7 @@ import '../../../core/logging/app_logger.dart';
 import '../models/health_event.dart';
 import '../models/session.dart';
 import '../services/session_history_repository.dart';
+import '../services/session_log.dart';
 
 /// Immutable snapshot of session history.
 ///
@@ -56,6 +57,7 @@ class SessionHistoryNotifier extends AsyncNotifier<SessionHistory> {
 
   /// Captured at build() time so onDispose doesn't need to call ref.read.
   SessionHistoryRepository? _repo;
+  SessionLog? _log;
 
   static const _debounceDuration = Duration(seconds: 1);
 
@@ -63,16 +65,19 @@ class SessionHistoryNotifier extends AsyncNotifier<SessionHistory> {
   Future<SessionHistory> build() async {
     final repo = ref.read(sessionHistoryRepositoryProvider);
     _repo = repo;
+    _log = ref.read(sessionLogProvider);
     final loaded = await repo.load();
     appLog('SESSION',
         'build: loaded current=${loaded.current?.id ?? 'null'} past=${loaded.past.length}');
 
     // Register a lifecycle observer so we flush before the OS kills us.
     final listener = _LifecycleListener((s) {
+      appLog('LIFECYCLE', 'App is ${s.name}');
       if (s == AppLifecycleState.paused || s == AppLifecycleState.detached) {
         appLog('SESSION', 'lifecycle=$s — flushing');
         // Fire and forget; flush itself never throws.
         flush();
+        _log?.flush();
       }
     });
     _lifecycleListener = listener;
@@ -93,6 +98,7 @@ class SessionHistoryNotifier extends AsyncNotifier<SessionHistory> {
       }
       // Best-effort flush on dispose. Uses captured _latest + _repo because
       // Riverpod 3 disallows touching state or ref.read inside onDispose.
+      _log?.flush();
       final s = _latest;
       final r = _repo;
       if (s != null && r != null) {
@@ -122,9 +128,12 @@ class SessionHistoryNotifier extends AsyncNotifier<SessionHistory> {
       if (cur?.current != null) {
         appLog('SESSION',
             'beginSession called while session ${cur!.current!.id} is in flight — noop');
+        // The app was ended and goes on with it.
+        _log?.begin(cur.current!.id);
         return;
       }
       final session = Session.start(cameras: cameras);
+      _log?.begin(session.id);
       appLog('SESSION',
           'beginSession id=${session.id} cameras=${cameras.length}');
       _setState(SessionHistory(
@@ -134,6 +143,22 @@ class SessionHistoryNotifier extends AsyncNotifier<SessionHistory> {
       _scheduleFlush();
     } catch (e, st) {
       appLog('SESSION', 'beginSession failed: $e; stack=$st');
+    }
+  }
+
+  /// Note that [camera] joined the current session, so the summary lists it and
+  /// it counts as used. No-op if no session is running.
+  void addCamera(({String id, String name}) camera) {
+    try {
+      final cur = _latest;
+      final session = cur?.current;
+      if (session == null) return;
+      final updated = session.withCameraAdded(camera);
+      if (identical(updated, session)) return;
+      _setState(cur!.copyWith(current: updated));
+      _scheduleFlush();
+    } catch (e, st) {
+      appLog('SESSION', 'addCamera failed: $e; stack=$st');
     }
   }
 
@@ -147,6 +172,9 @@ class SessionHistoryNotifier extends AsyncNotifier<SessionHistory> {
         // are dropped by design — they have no session to belong to.
         return;
       }
+      appLog(
+          'EVENT',
+          [e.type.name, ?e.cameraName, ?e.detail].join(', '));
       _setState(cur!.copyWith(
         current: session.withEventAppended(e),
       ));
@@ -183,6 +211,7 @@ class SessionHistoryNotifier extends AsyncNotifier<SessionHistory> {
       _debounce?.cancel();
       _debounce = null;
       await flush();
+      await _log?.end();
     } catch (e, st) {
       appLog('SESSION', 'endCurrentSession failed: $e; stack=$st');
     }

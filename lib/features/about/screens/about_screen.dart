@@ -5,11 +5,12 @@ import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../../core/services/external_link_launcher.dart'
     show openExternalLink, openMailtoLink, tryParseLaunchableLink;
+import '../../../core/theme/app_typography.dart';
 import '../../../core/theme/spacing.dart';
+import '../../../core/widgets/look_page.dart';
 import '../changelog.dart';
 
-/// Static "About" detail page reachable from Settings. Mirrors HelpScreen's
-/// layout (Scaffold + AppBar + centered, width-constrained scroll view).
+/// Version, author, licences and changelog, reachable from Settings.
 ///
 /// Every runtime read (package info, bundled CHANGELOG asset) degrades
 /// gracefully per CLAUDE.md — a failure resolves to a fallback state, never
@@ -46,208 +47,154 @@ class AboutScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-
-    return Scaffold(
-      appBar: AppBar(title: const Text('About')),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(
-          horizontal: Spacing.lg,
-          vertical: Spacing.lg,
+    return LookPage(
+      title: 'About',
+      children: [
+        // Resolves to "unavailable" if package_info fails.
+        FutureBuilder<PackageInfo?>(
+          future: _loadPackageInfo(),
+          builder: (context, snapshot) {
+            final info = snapshot.data;
+            return _NamePlate(
+              name: _appName,
+              version: snapshot.connectionState != ConnectionState.done
+                  ? 'Version …'
+                  : info == null
+                      ? 'Version unavailable'
+                      : 'Version ${info.version} (build ${info.buildNumber})',
+            );
+          },
         ),
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 640),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Version — resolves to "unavailable" if package_info fails.
-                FutureBuilder<PackageInfo?>(
-                  future: _loadPackageInfo(),
-                  builder: (context, snapshot) {
-                    final String versionText;
-                    if (snapshot.connectionState != ConnectionState.done) {
-                      versionText = 'Version …';
-                    } else if (snapshot.data == null) {
-                      versionText = 'Version unavailable';
-                    } else {
-                      final info = snapshot.data!;
-                      versionText =
-                          'Version ${info.version} (build ${info.buildNumber})';
-                    }
-                    return _Section(
-                      icon: Icons.info_outline,
-                      title: _appName,
-                      child: Text(
-                        versionText,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    );
-                  },
-                ),
-                const SizedBox(height: Spacing.md),
-                // Made by — attribution + selectable contact email.
-                _Section(
-                  icon: Icons.person_outline,
-                  title: 'Made by',
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Filip Voska',
-                        style: theme.textTheme.bodyMedium,
-                      ),
-                      const SizedBox(height: Spacing.xs),
-                      SelectableText(
-                        _contactEmail,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: theme.colorScheme.primary,
-                          decoration: TextDecoration.underline,
-                        ),
-                        onTap: () {
-                          // Fire-and-forget: openMailtoLink never throws and
-                          // never rejects, so there is nothing to await here.
-                          openMailtoLink(_contactEmail);
-                        },
-                      ),
-                    ],
+        LookGroup(
+          title: 'Made by',
+          children: [
+            _Padded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Filip Voska',
+                      style: ListTileTheme.of(context).titleTextStyle),
+                  SelectableText(
+                    _contactEmail,
+                    style: theme.textTheme.bodyLarge?.copyWith(
+                      fontSize: 15,
+                      height: 1.6,
+                      color: theme.colorScheme.primary,
+                      decoration: TextDecoration.underline,
+                      decorationColor: theme.colorScheme.primary,
+                    ),
+                    // Fire-and-forget: openMailtoLink never throws and never
+                    // rejects, so there is nothing to await here.
+                    onTap: () => openMailtoLink(_contactEmail),
                   ),
+                ],
+              ),
+            ),
+            FutureBuilder<PackageInfo?>(
+              future: _loadPackageInfo(),
+              builder: (context, snapshot) => LookLink(
+                icon: Icons.gavel_rounded,
+                title: 'Open-source licenses',
+                subtitle: 'Of the libraries inside Roomtone.',
+                onTap: () => showLicensePage(
+                  context: context,
+                  applicationName: _appName,
+                  applicationVersion: snapshot.data?.version,
                 ),
-                const SizedBox(height: Spacing.md),
-                // Changelog — bundled asset; null/empty shows a fallback line.
-                FutureBuilder<String?>(
-                  future: _loadChangelog(DefaultAssetBundle.of(context)),
-                  builder: (context, snapshot) {
-                    final Widget body;
-                    if (snapshot.connectionState != ConnectionState.done) {
-                      body = Text(
-                        'Loading…',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      );
-                    } else {
-                      final text = snapshot.data?.trim();
-                      if (text == null || text.isEmpty) {
-                        body = Text(
-                          'Changelog is not available.',
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        );
-                      } else {
-                        // Parse the release-please subset by hand (no markdown
-                        // renderer dependency). A non-empty result renders as
-                        // collapsible per-release sections; an empty result
-                        // (unexpected shape) degrades to plain text so the page
-                        // never loses the changelog.
-                        final releases = parseChangelog(text);
-                        if (releases.isEmpty) {
-                          body = SelectableText(
-                            text,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              fontFamily: 'monospace',
-                            ),
-                          );
-                        } else {
-                          body = Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              for (final release in releases)
-                                _ReleaseTile(release: release),
-                            ],
-                          );
-                        }
-                      }
-                    }
-                    return _Section(
-                      icon: Icons.history_outlined,
-                      title: 'Changelog',
-                      child: body,
-                    );
-                  },
-                ),
-                const SizedBox(height: Spacing.md),
-                // Open-source licenses — standard Flutter license list.
-                _Section(
-                  icon: Icons.description_outlined,
-                  title: 'Legal',
-                  child: FutureBuilder<PackageInfo?>(
-                    future: _loadPackageInfo(),
-                    builder: (context, snapshot) {
-                      final version = snapshot.data?.version;
-                      return ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        leading: const Icon(Icons.gavel_outlined),
-                        title: const Text('Open-source licenses'),
-                        subtitle: const Text(
-                          'View the licenses of bundled libraries.',
-                        ),
-                        onTap: () => showLicensePage(
-                          context: context,
-                          applicationName: _appName,
-                          applicationVersion: version,
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ],
+              ),
+            ),
+          ],
+        ),
+        // Bundled asset; null or empty shows a fallback line.
+        FutureBuilder<String?>(
+          future: _loadChangelog(DefaultAssetBundle.of(context)),
+          builder: (context, snapshot) => LookGroup(
+            title: 'What is new',
+            children: _changelog(
+              context,
+              snapshot.connectionState == ConnectionState.done,
+              snapshot.data?.trim() ?? '',
             ),
           ),
         ),
-      ),
+      ],
     );
+  }
+
+  List<Widget> _changelog(BuildContext context, bool loaded, String text) {
+    Widget line(String words) =>
+        _Padded(child: Text(words, style: _soft(context)));
+    if (!loaded) return [line('Loading…')];
+    if (text.isEmpty) return [line('The changelog is not available.')];
+    // Parse the release-please subset by hand (no markdown renderer
+    // dependency). An unexpected shape degrades to plain text so the page
+    // never loses the changelog.
+    final releases = parseChangelog(text);
+    if (releases.isEmpty) {
+      return [
+        _Padded(
+          child: SelectableText(
+            text,
+            style: _soft(context)?.copyWith(fontFamily: AppTypography.mono),
+          ),
+        ),
+      ];
+    }
+    return [for (final release in releases) _ReleaseTile(release: release)];
   }
 }
 
-/// A titled card with an icon header, matching the visual weight of the
-/// Help screen sections without the accordion behaviour.
-class _Section extends StatelessWidget {
-  const _Section({
-    required this.icon,
-    required this.title,
-    required this.child,
-  });
+/// The quieter ink on the ground of a group.
+TextStyle? _soft(BuildContext context) => lookSoft(context)
+    ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant);
 
-  final IconData icon;
-  final String title;
+class _Padded extends StatelessWidget {
+  const _Padded({required this.child});
+
   final Widget child;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Card(
-      margin: EdgeInsets.zero,
-      clipBehavior: Clip.antiAlias,
-      child: Padding(
-        padding: const EdgeInsets.all(Spacing.md),
+  Widget build(BuildContext context) => Padding(
+        padding: EdgeInsets.symmetric(
+            horizontal: context.isToy ? 16 : 20, vertical: 14),
+        child: child,
+      );
+}
+
+/// The app's name and version on the display of the desk.
+class _NamePlate extends StatelessWidget {
+  const _NamePlate({required this.name, required this.version});
+
+  final String name;
+  final String version;
+
+  @override
+  Widget build(BuildContext context) => LookDisplay(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Icon(icon, color: theme.colorScheme.primary),
-                const SizedBox(width: Spacing.sm),
-                Expanded(
-                  child: Text(title, style: theme.textTheme.titleMedium),
-                ),
-              ],
+            Text(
+              name,
+              style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                    height: 1.15,
+                    color: LookDisplay.strong(context),
+                  ),
             ),
-            const SizedBox(height: Spacing.sm),
-            child,
+            const SizedBox(height: 4),
+            Text(
+              version,
+              style: Theme.of(context)
+                  .textTheme
+                  .bodyLarge
+                  ?.copyWith(color: LookDisplay.soft(context)),
+            ),
           ],
         ),
-      ),
-    );
-  }
+      );
 }
 
-/// One collapsible release inside the Changelog card — collapsed by default
-/// (ExpansionTile's default) so the page stays scannable as history grows.
-/// Mirrors the Help screen's accordion pattern (Border() shapes to suppress
-/// ExpansionTile's own divider lines).
+/// One release of the changelog. Starts closed, so the page stays easy to scan
+/// as history grows.
 class _ReleaseTile extends StatelessWidget {
   const _ReleaseTile({required this.release});
 
@@ -261,27 +208,22 @@ class _ReleaseTile extends StatelessWidget {
     final releaseUri = compareUrl == null
         ? null
         : _releasePageUri(compareUrl, release.version);
+    final inset =
+        EdgeInsets.symmetric(horizontal: context.isToy ? 16 : 20);
     return ExpansionTile(
-      // Align the header with the card's own padding instead of the default
-      // ExpansionTile inset, since this tile lives inside a padded Card.
-      tilePadding: EdgeInsets.zero,
+      iconColor: theme.colorScheme.onSurface,
+      collapsedIconColor: theme.colorScheme.onSurface,
+      tilePadding: inset,
       shape: const Border(),
       collapsedShape: const Border(),
       title: Text(
         release.version,
-        style: theme.textTheme.titleSmall?.copyWith(
-          fontWeight: FontWeight.w600,
-        ),
+        style: ListTileTheme.of(context)
+            .titleTextStyle
+            ?.copyWith(color: theme.colorScheme.onSurface),
       ),
-      subtitle: date == null
-          ? null
-          : Text(
-              date,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-      childrenPadding: const EdgeInsets.only(bottom: Spacing.sm),
+      subtitle: date == null ? null : Text(date, style: _soft(context)),
+      childrenPadding: inset.copyWith(bottom: 12),
       expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (release.sections.isEmpty)
@@ -289,9 +231,7 @@ class _ReleaseTile extends StatelessWidget {
             padding: const EdgeInsets.only(bottom: Spacing.sm),
             child: Text(
               'No details recorded for this release.',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
+              style: _soft(context),
             ),
           )
         else
@@ -349,7 +289,7 @@ class _ReleaseLink extends StatelessWidget {
         label: Text(label),
         style: TextButton.styleFrom(
           padding: const EdgeInsets.symmetric(horizontal: Spacing.xs),
-          visualDensity: VisualDensity.compact,
+          minimumSize: const Size(48, 48),
         ),
       ),
     );
@@ -372,10 +312,7 @@ class _ReleaseSection extends StatelessWidget {
           padding: const EdgeInsets.only(top: Spacing.xs, bottom: Spacing.xs),
           child: Text(
             section.heading,
-            style: theme.textTheme.labelLarge?.copyWith(
-              color: theme.colorScheme.primary,
-              fontWeight: FontWeight.w600,
-            ),
+            style: theme.textTheme.titleSmall,
           ),
         ),
         for (final entry in section.entries)
@@ -468,7 +405,8 @@ class _BulletTextState extends State<_BulletText> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final bodyStyle = theme.textTheme.bodyMedium;
+    final bodyStyle =
+        theme.textTheme.bodyLarge?.copyWith(fontSize: 15, height: 1.45);
 
     // Underline as well as tint: colour alone is not an accessible affordance,
     // and these links sit inline in body text.

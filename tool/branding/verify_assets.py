@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
-"""Verify the generated branding PNGs are valid, correctly sized, and not blank.
+"""Verify the generated branding images are valid, correctly sized, not blank.
 
 A silently blank or mis-sized icon looks like a successful build and then ships
 a white square to the launcher. This gate makes that a build failure.
+
+Android's vector layers and resource names are checked by the sibling script
+verify_android_resources.py.
 
 Run:  python3 tool/branding/verify_assets.py
 """
@@ -22,19 +25,30 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 BRANDING_DIR = REPO_ROOT / "assets" / "branding"
 ANDROID_RES = REPO_ROOT / "android" / "app" / "src" / "main" / "res"
 
+MACOS_ICONS = "macos/Runner/Assets.xcassets/AppIcon.appiconset"
+WINDOWS_ICON = "windows/runner/resources/app_icon.ico"
+WINDOWS_SIZES = {(16, 16), (32, 32), (48, 48), (256, 256)}
+
 # path (relative to repo root) -> expected (width, height)
 EXPECTED: dict[str, tuple[int, int]] = {
-    "assets/branding/mark-1024.png": (1024, 1024),
-    "assets/branding/mark-foreground-1024.png": (1024, 1024),
-    "assets/branding/mark-monochrome-1024.png": (1024, 1024),
-    "assets/branding/mark-splash-dark.png": (1024, 1024),
-    "assets/branding/mark-splash-light.png": (1024, 1024),
-    "android/app/src/main/res/drawable-mdpi/ic_stat_monitor.png": (24, 24),
-    "android/app/src/main/res/drawable-hdpi/ic_stat_monitor.png": (36, 36),
-    "android/app/src/main/res/drawable-xhdpi/ic_stat_monitor.png": (48, 48),
-    "android/app/src/main/res/drawable-xxhdpi/ic_stat_monitor.png": (72, 72),
-    "android/app/src/main/res/drawable-xxxhdpi/ic_stat_monitor.png": (96, 96),
+    "assets/branding/mark-playful-1024.png": (1024, 1024),
+    "assets/branding/mark-plain-1024.png": (1024, 1024),
+    "linux/packaging/roomtone.png": (512, 512),
+    WINDOWS_ICON: (256, 256),  # Pillow opens the largest entry
 }
+for _size in (16, 32, 64, 128, 256, 512, 1024):
+    EXPECTED[f"{MACOS_ICONS}/app_icon_{_size}.png"] = (_size, _size)
+for _density, _factor in (
+    ("mdpi", 2),
+    ("hdpi", 3),
+    ("xhdpi", 4),
+    ("xxhdpi", 6),
+    ("xxxhdpi", 8),
+):
+    _res = "android/app/src/main/res"
+    for _name in ("ic_launcher", "ic_launcher_plain"):
+        EXPECTED[f"{_res}/mipmap-{_density}/{_name}.png"] = (24 * _factor,) * 2
+    EXPECTED[f"{_res}/drawable-{_density}/ic_stat_monitor.png"] = (12 * _factor,) * 2
 
 # The five stock Flutter ic_launcher.png md5 sums recorded before this task,
 # smallest density first. None of them may survive under mipmap-*.
@@ -80,6 +94,17 @@ def check_image(rel: str, expected: tuple[int, int], failures: list[str]) -> Non
     print(f"ok   {rel}  ({size[0]}x{size[1]}, {n_colours} colours)")
 
 
+def check_windows_sizes(failures: list[str]) -> None:
+    try:
+        with Image.open(REPO_ROOT / WINDOWS_ICON) as ico:
+            sizes = set(ico.info["sizes"])
+    except Exception as e:  # noqa: BLE001
+        failures.append(f"{WINDOWS_ICON}: not a readable icon ({e})")
+        return
+    if sizes != WINDOWS_SIZES:
+        failures.append(f"{WINDOWS_ICON}: sizes {sorted(sizes)}")
+
+
 def check_stock_icon_gone(failures: list[str]) -> None:
     import hashlib
 
@@ -120,6 +145,7 @@ def main() -> int:
         if rel not in EXPECTED:
             failures.append(f"{rel}: unexpected PNG — add it to EXPECTED or remove it")
 
+    check_windows_sizes(failures)
     check_stock_icon_gone(failures)
 
     if failures:

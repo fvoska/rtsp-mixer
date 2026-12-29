@@ -65,7 +65,7 @@ void main() {
     expect(container.read(authNotifierProvider).value!.resumeMonitoring,
         isFalse);
     expect(await storage.read('was_monitoring'), isNull);
-    expect(find.text('Choose cameras to monitor'), findsOneWidget);
+    expect(find.text('Which rooms?'), findsOneWidget);
     expect(find.text('Connecting...'), findsNothing);
   });
 }

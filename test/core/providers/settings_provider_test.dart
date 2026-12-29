@@ -2,6 +2,7 @@ import 'package:flutter/material.dart' show ThemeMode;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:rtsp_mixer/core/providers/settings_provider.dart';
+import 'package:rtsp_mixer/features/cameras/models/camera_sort.dart';
 
 void main() {
   group('AppSettings', () {
@@ -24,6 +25,29 @@ void main() {
       const s = AppSettings(levelThreshold: 0.17);
       final round = AppSettings.fromJson(s.toJson());
       expect(round.levelThreshold, 0.17);
+    });
+
+    test('camera sorting survives a JSON round-trip', () {
+      const s = AppSettings(
+        cameraSort: CameraSort.mostUsed,
+        cameraSortDays: 30,
+        cameraOrder: ['b', 'a'],
+      );
+      expect(AppSettings.fromJson(s.toJson()), s);
+    });
+
+    test('camera sorting defaults to your order over 7 days, and bad values '
+        'do not reset the rest', () {
+      final s = AppSettings.fromJson({
+        'useRtsp': true,
+        'cameraSort': 12,
+        'cameraSortDays': 'week',
+        'cameraOrder': {'a': 1},
+      });
+      expect(s.cameraSort, CameraSort.custom);
+      expect(s.cameraSortDays, 7);
+      expect(s.cameraOrder, isEmpty);
+      expect(s.useRtsp, isTrue);
     });
 
     test('fromJson falls back to default when levelThreshold is missing',

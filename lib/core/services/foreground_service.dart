@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 
 import '../logging/app_logger.dart';
+import 'local_notifications.dart';
 import 'sleep_inhibitor.dart';
 
 /// Top-level callback entry point for the foreground service.
@@ -40,6 +41,15 @@ class ForegroundServiceManager {
     NotificationButton(id: 'pause', text: 'Pause'),
     NotificationButton(id: 'stop', text: 'Stop'),
   ];
+
+  /// Buttons for a running session. "Resume" while every room is muted.
+  static List<NotificationButton> monitorButtons({required bool paused}) =>
+      paused
+          ? const [
+              NotificationButton(id: 'pause', text: 'Resume'),
+              NotificationButton(id: 'stop', text: 'Stop'),
+            ]
+          : _monitorButtons;
 
   /// Buttons for the host-only notification.
   static const _hostButtons = [
@@ -110,6 +120,7 @@ class ForegroundServiceManager {
     // overnight is a logind sleep/idle inhibitor. No-op elsewhere, never
     // throws.
     await SleepInhibitor.instance.acquire();
+    await LocalNotificationsManager.cancelAppGone();
     if (kIsWeb || !Platform.isAndroid) {
       appLog('FGS',
           'Foreground service unsupported on this platform — skipping start');
@@ -222,6 +233,10 @@ class ForegroundServiceManager {
     String title = 'Listening',
     List<NotificationButton>? notificationButtons,
   }) async {
+    // Remembered for a later restart of the service (host mode joining), which
+    // would otherwise bring back the camera list from when monitoring started.
+    _monitorTitle = title;
+    _monitorText = text;
     // Silent no-op on non-Android — this is a high-frequency caller and
     // logging every skip would spam.
     if (kIsWeb || !Platform.isAndroid) return;
@@ -282,6 +297,27 @@ class MonitoringTaskHandler extends TaskHandler {
   @override
   Future<void> onStart(DateTime timestamp, TaskStarter starter) async {
     print('[FGS] TaskHandler.onStart (starter=$starter)');
+    // Android ended the app and brought back only this service, with the old
+    // "Listening" on it. The players are gone with the app.
+    if (starter == TaskStarter.system) await _tellAppIsGone();
+  }
+
+  static const _closeButton = 'close';
+
+  Future<void> _tellAppIsGone() async {
+    try {
+      await FlutterForegroundTask.updateService(
+        notificationTitle: 'Roomtone was closed by Android',
+        notificationText: 'Nothing is playing. Tap to start again.',
+        notificationIcon: ForegroundServiceManager._notificationIcon,
+        notificationButtons: const [
+          NotificationButton(id: _closeButton, text: 'Close'),
+        ],
+      );
+    } catch (e) {
+      print('[FGS] Could not update the notification: $e');
+    }
+    await LocalNotificationsManager.fireAppGone();
   }
 
   @override
@@ -297,6 +333,8 @@ class MonitoringTaskHandler extends TaskHandler {
     print('[FGS] Notification button pressed: $id');
     if (id == 'pause' || id == 'stop' || id == 'stop_host') {
       FlutterForegroundTask.sendDataToMain(id);
+    } else if (id == _closeButton) {
+      FlutterForegroundTask.stopService();
     }
   }
 

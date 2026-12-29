@@ -135,6 +135,57 @@ void main() {
     });
   });
 
+  group('a muted session', () {
+    CameraAudioState room(String name, {bool muted = false, bool live = true}) =>
+        CameraAudioState(
+          cameraId: name,
+          cameraName: name,
+          isMuted: muted,
+          connectionStatus: live
+              ? CameraConnectionStatus.playing
+              : CameraConnectionStatus.reconnecting,
+        );
+
+    test('never claims to be listening when nobody can hear anything', () {
+      expect(monitorTitle([room('A', muted: true), room('B', muted: true)]),
+          'Paused');
+      expect(monitorTitle([room('A', muted: true), room('B')]), 'Listening');
+      expect(
+          monitorTitle([room('A', muted: true), room('B', muted: true, live: false)]),
+          'Reconnecting…');
+    });
+
+    test('a connected room without sound is not healthy', () {
+      final silent = room('A').copyWith(silenceDuration: 45);
+      expect(sessionStatusOf([silent, room('B')]), SessionStatus.silent);
+      expect(sessionStatusOf([silent, room('B')]).isHealthy, isFalse);
+      expect(monitorTitle([silent, room('B')]), 'No sound from a room');
+      expect(sessionNotificationText([silent, room('B')]),
+          'Monitoring: A (no sound), B');
+      // One that is gone altogether weighs more.
+      expect(sessionStatusOf([silent, room('B', live: false)]),
+          SessionStatus.reconnecting);
+    });
+
+    test('volume 0 is not listening either', () {
+      final down = room('A').copyWith(volume: 0);
+      expect(monitorTitle([down]), 'Volume is at 0');
+      expect(monitorTitle([down, room('B')]), 'Listening');
+      expect(sessionNotificationText([down]), 'Monitoring: A (volume at 0)');
+    });
+
+    test('names the rooms that are muted', () {
+      expect(
+        sessionNotificationText([
+          room('A', muted: true),
+          room('B'),
+          room('C', muted: true, live: false),
+        ]),
+        'Monitoring: A (muted), B, C (reconnecting)',
+      );
+    });
+  });
+
   group('sessionNotificationText', () {
     test('lists names bare while playing', () {
       expect(

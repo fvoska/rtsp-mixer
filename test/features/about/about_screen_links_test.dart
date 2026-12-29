@@ -111,6 +111,8 @@ void main() {
       await pumpExpandedAbout(tester);
 
       expect(find.text('View release on GitHub'), findsOneWidget);
+      await tester.ensureVisible(find.text('View release on GitHub'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('View release on GitHub'));
       await tester.pumpAndSettle();
 

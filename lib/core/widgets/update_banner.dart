@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../features/auth/providers/auth_provider.dart' show storageProvider;
 import '../services/external_link_launcher.dart';
 import '../services/update_checker.dart';
-import '../theme/spacing.dart';
+import 'look_page.dart';
 
 /// Strip telling the parent a newer Roomtone build is on GitHub, with a
 /// one-tap route to the download.
@@ -46,52 +46,58 @@ class _UpdateBannerState extends ConsumerState<UpdateBanner> {
     if (update == null || _dismissed) return const SizedBox.shrink();
 
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
     // A non-http(s) target renders no action at all rather than a button that
     // silently does nothing — the same rule the changelog links follow.
     final link = tryParseLaunchableLink(update.downloadUrl);
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: Spacing.md,
-        vertical: Spacing.sm,
-      ),
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(Spacing.md, Spacing.sm, Spacing.sm, Spacing.sm),
-        decoration: BoxDecoration(
-          // The calm secondary pair rather than the error pair: a new build is
-          // information, not a fault.
-          color: scheme.secondaryContainer,
-          borderRadius: BorderRadius.circular(Radii.inner),
-        ),
-        child: Row(
-          children: [
-            Icon(Icons.system_update_outlined, color: scheme.onSecondaryContainer),
-            const SizedBox(width: Spacing.sm),
-            Expanded(
-              child: Text(
-                'Roomtone ${update.version} is available',
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: scheme.onSecondaryContainer,
+    // A panel, never the yellow of the display: a new build is information,
+    // not a fault.
+    final strip = Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 4, 4),
+      // With large text on a small phone the keys go below the words.
+      child: OverflowBar(
+        spacing: 4,
+        overflowSpacing: 0,
+        alignment: MainAxisAlignment.spaceBetween,
+        overflowAlignment: OverflowBarAlignment.end,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Text(
+              'Roomtone ${update.version} is available',
+              style: theme.textTheme.titleSmall
+                  ?.copyWith(fontSize: 15, height: 1.3),
+            ),
+          ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (link != null)
+                TextButton(
+                  // openExternalLink logs, refuses non-http(s) schemes and
+                  // never throws, so there is nothing to await or catch here.
+                  onPressed: () => openExternalLink(link),
+                  child: const Text('Download'),
                 ),
+              IconButton(
+                icon: const Icon(Icons.close_rounded),
+                tooltip: 'Dismiss',
+                onPressed: () => _dismiss(update),
               ),
-            ),
-            if (link != null)
-              TextButton(
-                // openExternalLink logs, refuses non-http(s) schemes and never
-                // throws, so there is nothing to await or catch here.
-                onPressed: () => openExternalLink(link),
-                child: const Text('Download'),
-              ),
-            IconButton(
-              icon: const Icon(Icons.close),
-              tooltip: 'Dismiss',
-              color: scheme.onSecondaryContainer,
-              onPressed: () => _dismiss(update),
-            ),
-          ],
-        ),
+            ],
+          ),
+        ],
       ),
+    );
+    if (context.isToy) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 4, bottom: 4),
+        child: LookPanel(child: strip),
+      );
+    }
+    return Material(
+      color: LookDisplay.ground(context),
+      shape: Border(top: BorderSide(color: theme.colorScheme.outlineVariant)),
+      child: strip,
     );
   }
 }

@@ -7,7 +7,7 @@ import 'dart:math' as math;
 /// Two signals feed it:
 ///
 /// * **PCM tap (preferred).** A second, silent mpv player per camera writes
-///   decoded 8 kHz mono PCM into a named pipe and `PcmLevelMeter` turns each
+///   decoded mono PCM into a named pipe and `PcmLevelMeter` turns each
 ///   tick's bytes into a real dBFS reading. See `pcm_level_tap.dart`.
 /// * **Encoded bitrate (fallback).** On platforms without FIFOs, or while the
 ///   tap is still connecting, the mpv `audio-bitrate` property stands in.
@@ -53,7 +53,8 @@ const kCalibrationStrideSeconds = 1.0;
 
 /// mpv's first bitrate readings after `open` are unreliable (it reports the
 /// first packet or two before it has a real timestamp distance). Nothing in
-/// the first two seconds of flow feeds the calibration ring.
+/// the first two seconds of flow feeds the calibration ring. The PCM tap's
+/// readings are true from the first byte and skip this.
 const kWarmupSeconds = 2.0;
 
 /// Smallest range the meter will spread over 0..1 for the PCM tap. A quiet
@@ -124,6 +125,31 @@ List<double> appendLevel(
   return List.unmodifiable([...history.sublist(start), sample]);
 }
 
+/// The last minute as [count] bars, oldest first: the loudest sample of each
+/// stretch, so a short cry is never averaged away. Null where nothing was
+/// measured.
+///
+/// [total] is how many samples there have ever been, the end of [history]
+/// included. It ties each bar to the same samples for as long as it can be
+/// seen: a bar moves left as a whole and never changes its height on the way.
+/// Only the newest one, still being filled, may grow.
+List<double?> levelBars(List<double> history, int count, {int total = 0}) {
+  final bars = List<double?>.filled(math.max(0, count), null);
+  if (count <= 0 || history.isEmpty) return bars;
+  final end = math.max(total, history.length);
+  final perBar = math.max(1.0, kLevelHistoryCapacity / count);
+  int barOf(int sample) => sample ~/ perBar;
+  final first = barOf(end - 1) - count + 1;
+  for (var i = 0; i < history.length; i++) {
+    final bar = barOf(end - history.length + i) - first;
+    if (bar < 0) continue;
+    final raw = history[i];
+    final value = raw.isNaN ? 0.0 : raw.clamp(0.0, 1.0).toDouble();
+    bars[bar] = math.max(bars[bar] ?? 0, value);
+  }
+  return bars;
+}
+
 /// Per-camera loudness tracker: turns a stream of dB readings into a
 /// smoothed, noise-floor-relative level in 0..1.
 ///
@@ -135,6 +161,7 @@ class AudioLevelTracker {
   factory AudioLevelTracker.pcm() => AudioLevelTracker(
         minSpanDb: kPcmMinSpanDb,
         maxSpanDb: kPcmMaxSpanDb,
+        warmupSeconds: 0,
       );
 
   /// Preset for the encoded-bitrate fallback.

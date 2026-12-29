@@ -16,6 +16,10 @@ void main() {
   late ProviderContainer container;
 
   Future<void> pumpSettings(WidgetTester tester, ThemeData theme) async {
+    // Tall enough for the lazy list to build every row the tests look for.
+    tester.view.physicalSize = const Size(800, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     container = ProviderContainer();
     addTearDown(container.dispose);
     await tester.pumpWidget(

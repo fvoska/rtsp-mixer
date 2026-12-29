@@ -13,6 +13,19 @@ enum HealthEventType {
   driftResync,
 }
 
+/// The detail of a [HealthEventType.driftResync] that was mended by skipping
+/// what came too late: that much was never heard.
+String missedDetail(double seconds) =>
+    'missed ${seconds.toStringAsFixed(1)} s of sound';
+
+/// Reads [missedDetail]; null for anything else.
+Duration? missedIn(String? detail) {
+  final m = RegExp(r'^missed (\d{1,4}\.\d) s of sound$').firstMatch(detail ?? '');
+  return m == null
+      ? null
+      : Duration(milliseconds: (double.parse(m[1]!) * 1000).round());
+}
+
 /// Single append-only health event. No copyWith — events are immutable records.
 class HealthEvent {
   final DateTime timestamp;

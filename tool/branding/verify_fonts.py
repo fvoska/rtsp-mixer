@@ -25,6 +25,11 @@ EXPECTED_FILES = [
     "NunitoSans-Bold.ttf",
     "RobotoMono-Regular.ttf",
     "RobotoMono-Medium.ttf",
+    # The Playful look. Subset of M PLUS Rounded 1c (SIL OFL 1.1) without its
+    # Japanese glyphs: 3.6 MB per weight becomes 250 KB.
+    "MPLUSRounded1c-Bold.ttf",
+    "MPLUSRounded1c-ExtraBold.ttf",
+    "MPLUSRounded1c-Black.ttf",
 ]
 
 # A real TrueType file opens with the sfnt version tag 0x00010000, or the

@@ -213,6 +213,31 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
     }
   }
 
+  /// Signs in with what another phone uses, like at a start: at once, also away
+  /// from home, and checked in the background.
+  Future<void> adoptConsole({
+    required String host,
+    required String apiKey,
+    String? remoteHost,
+  }) async {
+    appLog('AUTH', 'Taking over the console of another phone');
+    final storage = ref.read(storageProvider);
+    await storage.saveCredentials(host, apiKey);
+    await storage.saveAuthMode('unifi');
+    if (remoteHost == null) {
+      await storage.deleteRemoteHost();
+    } else {
+      await storage.saveRemoteHost(remoteHost);
+    }
+    ref.read(apiClientProvider).setApiKey(apiKey);
+    state = AsyncData(
+        AuthState.authenticated(host: host, remoteHost: remoteHost));
+    await ref
+        .read(cameraNotifierProvider.notifier)
+        .loadCameras(host, remoteHost);
+    _validateInBackground(host, remoteHost, apiKey);
+  }
+
   /// Update the console's local (primary) address. Persists it, updates the
   /// in-memory state, and reloads cameras against the new address. Covers
   /// the "set up away from home via the remote address, add the real local
@@ -305,6 +330,14 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
     appLog('AUTH', 'Logging out');
     final storage = ref.read(storageProvider);
     await storage.clearAll();
+    // What is gone from storage must not live on in memory: a session with the
+    // old rooms would play, and never resume.
+    try {
+      ref.read(apiClientProvider).forgetApiKey();
+      ref.read(cameraNotifierProvider.notifier).forget();
+    } catch (e) {
+      appLog('AUTH', 'Sign-out left something in memory: $e');
+    }
     state = const AsyncData(AuthState.unauthenticated());
   }
 

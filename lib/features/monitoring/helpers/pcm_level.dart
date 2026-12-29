@@ -3,21 +3,28 @@ import 'dart:typed_data';
 
 /// Pure-Dart loudness measurement of raw PCM.
 ///
-/// The PCM tap asks mpv for signed 16-bit little-endian mono at 8 kHz
-/// (`audio-format=s16`, `audio-channels=mono`, `audio-samplerate=8000`):
-/// 16 KB/s, plenty for a level meter. This file turns those bytes into a
+/// The PCM tap asks mpv for signed 16-bit little-endian mono at 48 kHz
+/// (`audio-format=s16`, `audio-channels=mono`, `audio-samplerate=48000`):
+/// 96 KB/s through a local pipe. This file turns those bytes into a
 /// dBFS reading. It is pure math over plain Dart values — no I/O, no native
 /// code — so it is unit-testable and can never throw out of the poll loop.
 
 /// Sample rate the tap requests from mpv.
-const kPcmSampleRate = 8000;
+///
+/// Far more than a level meter needs, on purpose: mpv's PCM writer waits for
+/// a fixed 65536-sample buffer to fill before it writes the first byte, so
+/// the rate sets how long a new meter stays blank. Measured on a live RTSP
+/// stream: 8.3 s at 8 kHz, 4.2 s at 16 kHz, 1.6 s at 48 kHz. Do not go much
+/// higher: one 250 ms poll must fit in a 64 KB pipe with room to spare, or
+/// the writer blocks and the meter falls behind (48 kHz is 24 KB per poll).
+const kPcmSampleRate = 48000;
 
 /// Bytes per sample for s16 mono.
 const kPcmBytesPerSample = 2;
 
 /// Length of the short-term RMS window. A crying baby's bursts are tens of
 /// milliseconds apart; 50 ms windows resolve them while still averaging
-/// over enough samples (400) for a stable reading.
+/// over enough samples (2400) for a stable reading.
 const kPcmWindowMs = 50;
 
 /// Samples per short-term window.

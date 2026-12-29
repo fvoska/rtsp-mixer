@@ -11,7 +11,7 @@ import '../../../core/logging/app_logger.dart';
 /// of delay that nothing drains. Over an 8+ hour night those residues add up
 /// to seconds or minutes of lag.
 ///
-/// Two tiers, in order:
+/// Three tiers, in order:
 ///
 /// 1. **Catch-up** — when the cache holds more than `target + engageMargin`
 ///    seconds, ask the caller to play slightly faster (`onSetSpeed`, mpv
@@ -19,19 +19,26 @@ import '../../../core/logging/app_logger.dart';
 ///    cache is back at `target`, then return to 1.0. Silent, gapless, and it
 ///    is what mpv's own manual suggests for live sources. Transitions only:
 ///    the callback is never invoked on every tick.
-/// 2. **Resync** — when the backlog exceeds `target + hardLimitSeconds` for
-///    [confirmWindow] (catching up at 1.1x would take minutes, or the speed
-///    path is not working on this build), fire `onFire` so the caller
-///    performs a stop+open. Rate-limited by [cooldown].
+/// 2. **Skip** — when the backlog exceeds `target + hardLimitSeconds` for
+///    [confirmWindow], playing it faster would leave the room minutes behind.
+///    `onSkip` makes the caller throw the backlog away (mpv `drop-buffers`):
+///    live again within half a second, on the connection there is.
+///    This is what a stalled connection needs: TCP doubles its wait with every
+///    packet that is lost again, so a weak WiFi goes quiet for 6, 13 or 27 s
+///    and then delivers all of it at once. The connection is fine by then;
+///    opening a new one costs 3 s of silence and gains nothing.
+/// 3. **Resync** — the skip did not help: `onFire`, so the caller performs a
+///    stop+open. Rate-limited by [cooldown].
 ///
 /// Per CLAUDE.md ("no exception may kill a running audio stream"): every
 /// callback is wrapped; the watchdog never throws.
 class DriftWatchdog {
   DriftWatchdog({
     required this.onSetSpeed,
+    required this.onSkip,
     required this.onFire,
-    this.hardLimitSeconds = 10.0,
-    this.confirmWindow = const Duration(seconds: 4),
+    this.hardLimitSeconds = 5.0,
+    this.confirmWindow = const Duration(seconds: 1),
     this.cooldown = const Duration(seconds: 30),
   });
 
@@ -40,16 +47,20 @@ class DriftWatchdog {
   final void Function(String cameraId, double speed) onSetSpeed;
 
   /// Called when a camera's backlog has exceeded the hard limit for
-  /// [confirmWindow] and is not in cooldown. `detail` describes the observed
+  /// [confirmWindow], with the seconds that have to go.
+  final void Function(String cameraId, double seconds) onSkip;
+
+  /// Called when it still does right after [onSkip], and the camera is not in
+  /// cooldown. `detail` describes the observed
   /// cache depth and limit.
   final void Function(String cameraId, String detail) onFire;
 
   /// Seconds of backlog beyond the target past which catch-up is abandoned
-  /// in favour of a full resync.
+  /// in favour of a skip.
   final double hardLimitSeconds;
 
-  /// How long the backlog must stay over the hard limit before a resync
-  /// fires. Smooths over momentary spikes that resolve themselves.
+  /// How long the backlog must stay over the hard limit before anything
+  /// happens: all of a burst has arrived by then.
   final Duration confirmWindow;
 
   /// Minimum time between resyncs for the same camera. Prevents resync
@@ -58,6 +69,10 @@ class DriftWatchdog {
 
   // Per-camera over-hard-limit accumulators in milliseconds.
   final Map<String, int> _overMs = {};
+  // Milliseconds since the last skip, while that is still on trial. Shorter
+  // than it takes for another backlog of that size to build up.
+  final Map<String, int> _skippedMs = {};
+  static const _trialMs = 4000;
   // Wall-clock of last resync per camera, for cooldown gating.
   final Map<String, DateTime> _lastFire = {};
   // Cameras currently playing at catch-up speed.
@@ -97,7 +112,17 @@ class DriftWatchdog {
       _setSpeed(cameraId, 1.0);
     }
 
-    // Tier 2: resync when the backlog is beyond what catch-up can fix.
+    final skipped = _skippedMs[cameraId];
+    if (skipped != null) {
+      final now = skipped + pollIntervalMs;
+      if (now > _trialMs) {
+        _skippedMs.remove(cameraId);
+      } else {
+        _skippedMs[cameraId] = now;
+      }
+    }
+
+    // Tier 2: the backlog is beyond what catch-up can fix.
     if (over <= hardLimitSeconds) {
       _overMs[cameraId] = 0;
       return;
@@ -106,6 +131,20 @@ class DriftWatchdog {
     _overMs[cameraId] = next;
     if (next < confirmWindow.inMilliseconds) return;
 
+    if (!_skippedMs.containsKey(cameraId)) {
+      _skippedMs[cameraId] = 0;
+      _overMs[cameraId] = 0;
+      appLog('DRIFT',
+          '$cameraId: skipping ${over.toStringAsFixed(1)}s to the live edge');
+      try {
+        onSkip(cameraId, over);
+      } catch (e) {
+        appLog('DRIFT', '$cameraId: onSkip callback threw: $e');
+      }
+      return;
+    }
+
+    // Tier 3: that did not help.
     final lastFire = _lastFire[cameraId];
     final now = DateTime.now();
     if (lastFire != null && now.difference(lastFire) < cooldown) {
@@ -139,12 +178,14 @@ class DriftWatchdog {
   /// wall-clock gate against rapid resync retries.
   void reset(String cameraId) {
     _overMs[cameraId] = 0;
+    _skippedMs.remove(cameraId);
     _catchingUp.remove(cameraId);
   }
 
   /// Clear all per-camera state. Call on stopMonitoring + onDispose.
   void resetAll() {
     _overMs.clear();
+    _skippedMs.clear();
     _lastFire.clear();
     _catchingUp.clear();
   }

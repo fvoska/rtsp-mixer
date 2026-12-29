@@ -2,74 +2,101 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../features/auth/providers/auth_provider.dart';
 import '../../features/about/screens/about_screen.dart';
-import '../../features/auth/screens/login_screen.dart';
 import '../../features/help/screens/help_screen.dart';
 import '../../features/monitoring/providers/session_history_provider.dart';
 import '../../features/monitoring/screens/health_summary_screen.dart';
 import '../../features/monitoring/screens/log_screen.dart';
 import '../../features/monitoring/screens/monitoring_screen.dart';
+import '../../features/monitoring/screens/session_log_screen.dart';
 import '../../features/monitoring/screens/sessions_list_screen.dart';
+import '../../features/onboarding/models/setup_gate_state.dart';
+import '../../features/onboarding/providers/setup_gate.dart';
+import '../../features/onboarding/screens/setup_screen.dart';
 import '../../features/peer/screens/host_screen.dart';
 import '../../features/peer/screens/pair_screen.dart';
 import '../../features/peer/screens/qr_scan_screen.dart';
 import '../../features/settings/screens/settings_screen.dart';
+import '../widgets/look_page.dart';
+import '../../features/transfer/screens/copy_settings_screen.dart';
+import '../../features/transfer/screens/scan_settings_screen.dart';
 import '../widgets/main_shell.dart';
 
+/// Where [uri] leads instead, or null when it may be shown.
+///
+/// Follows the setup gate only: the sign-in changes several times during
+/// start-up and inside the flow, where nothing must jump.
+@visibleForTesting
+String? redirectFor(SetupPhase phase, Uri uri) {
+  final path = uri.path;
+  // What the flow is made of, and the screens it opens on top of itself.
+  final inSetup = path == '/help' ||
+      path == '/host' ||
+      path.startsWith('/pair') ||
+      path.startsWith('/copy') ||
+      path.startsWith('/welcome');
+  switch (phase) {
+    case SetupPhase.deciding:
+      return path == '/start' ? null : '/start';
+    case SetupPhase.open:
+      return inSetup ? null : '/welcome';
+    case SetupPhase.microphone:
+      return inSetup ? null : '/welcome/microphone';
+    case SetupPhase.done:
+      final again = uri.queryParameters.containsKey('again');
+      return switch (path) {
+        '/start' || '/login' => '/monitoring',
+        // Legacy link folded into the idle monitor.
+        '/cameras' => '/monitoring',
+        '/welcome' when !again => '/monitoring',
+        _ => null,
+      };
+  }
+}
+
 final appRouterProvider = Provider<GoRouter>((ref) {
-  final authListenable = _AuthRefreshNotifier(ref);
-
-  return GoRouter(
-    initialLocation: '/login',
-    refreshListenable: authListenable,
-    redirect: (_, state) {
-      final auth = ref.read(authNotifierProvider);
-      final authenticated = auth.value?.isAuthenticated ?? false;
-      final location = state.matchedLocation;
-
-      // Still loading auth (and cameras) — stay on login
-      if (auth.isLoading && !auth.hasValue) return null;
-
-      // Not authenticated — go to login. /help stays reachable so setup
-      // instructions are available before any credentials exist, and /host
-      // so an old phone can be turned into a camera without ever signing in.
-      if (!authenticated) {
-        return (location == '/login' ||
-                location == '/help' ||
-                location == '/host')
-            ? null
-            : '/login';
-      }
-
-      // Authenticated — always land in the shell on /monitoring. The Monitor
-      // tab handles both the idle (camera picker) and live states, so the
-      // tab bar is reachable immediately and the user never gets stuck on a
-      // headerless camera-selection screen.
-      if (location == '/login') {
-        return '/monitoring';
-      }
-
-      // Legacy /cameras link folded into /monitoring (idle state).
-      if (location == '/cameras') {
-        return '/monitoring';
-      }
-
-      return null;
-    },
+  final router = GoRouter(
+    initialLocation: '/start',
+    refreshListenable: _SetupRefreshNotifier(ref),
+    redirect: (_, state) =>
+        redirectFor(ref.read(setupGateProvider).phase, state.uri),
     routes: [
-      GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
+      // Bare ground until storage has said where to go.
+      GoRoute(path: '/start', builder: (_, _) => const Scaffold()),
+      // Always redirected; kept for old links.
+      GoRoute(path: '/login', redirect: (_, _) => '/welcome'),
+      GoRoute(
+        path: '/welcome',
+        builder: (_, state) => SetupScreen(
+          again: state.uri.queryParameters.containsKey('again'),
+        ),
+        routes: [
+          // Under the flow, so that its back button leads to the other
+          // sources: a phone set up as a microphone starts here.
+          GoRoute(path: 'microphone', builder: (_, _) => const HostScreen()),
+        ],
+      ),
       // Help lives ABOVE the shell (like /sessions/:id) so it stacks as a
       // normal detail page with its own AppBar + back button, and is
-      // reachable both before login and from inside the app.
+      // reachable both during setup and from inside the app.
       GoRoute(path: '/help', builder: (_, _) => const HelpScreen()),
       // About lives ABOVE the shell (like /help) so it stacks as a normal
       // detail page with its own AppBar + back button.
       GoRoute(path: '/about', builder: (_, _) => const AboutScreen()),
-      // Phone-as-camera host mode. ABOVE the shell and reachable before
-      // login (see redirect) — the nursery phone needs no console.
+      // Phone-as-microphone host mode, from Settings. ABOVE the shell.
       GoRoute(path: '/host', builder: (_, _) => const HostScreen()),
       // Monitor side of phone pairing: discovery list, QR scan, manual entry.
+      // Settings from and to another phone; also the first run may take them.
+      GoRoute(
+        path: '/copy',
+        builder: (_, _) => const CopySettingsScreen(),
+        routes: [
+          GoRoute(
+            path: 'scan',
+            builder: (_, _) => const ScanSettingsScreen(),
+          ),
+        ],
+      ),
       GoRoute(
         path: '/pair',
         builder: (_, _) => const PairScreen(),
@@ -94,11 +121,18 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             child: _SessionDetailRoute(id: id),
           );
         },
+        routes: [
+          GoRoute(
+            path: 'log',
+            builder: (_, state) => _SessionDetailRoute(
+                id: state.pathParameters['id'] ?? '', log: true),
+          ),
+        ],
       ),
       // StatefulShellRoute.indexedStack hosts the four primary tabs. Unlike a
       // plain ShellRoute + hand-rolled IndexedStack, it owns one Navigator per
       // branch and keeps their state alive across router refreshes (the
-      // auth refreshListenable fires several times during start-up), tab
+      // refreshListenable fires during start-up), tab
       // switches, and the rail/bottom-nav breakpoint — so MonitoringScreen is
       // no longer torn down and remounted mid-session. EXCEPTION: /sessions/:id
       // uses a top-level pageBuilder so it stacks ON TOP of the shell.
@@ -142,13 +176,18 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
     ],
   );
+  ref.onDispose(router.dispose);
+  return router;
 });
 
 /// Looks up a session by id from sessionHistoryProvider (current + past).
 /// Renders HealthSummaryScreen or a "Session not found" fallback — never crashes.
 class _SessionDetailRoute extends ConsumerWidget {
-  const _SessionDetailRoute({required this.id});
+  const _SessionDetailRoute({required this.id, this.log = false});
   final String id;
+
+  /// Its log instead of its summary.
+  final bool log;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -159,17 +198,23 @@ class _SessionDetailRoute extends ConsumerWidget {
             ? history.current
             : history.past.where((s) => s.id == id).firstOrNull);
     if (session == null) {
-      return Scaffold(
-        appBar: AppBar(title: const Text('Session')),
-        body: const Center(child: Text('Session not found')),
+      return const LookPage(
+        title: 'Session',
+        children: [LookText('This session is no longer stored.')],
       );
     }
-    return HealthSummaryScreen(session: session);
+    final running = history?.current?.id == id;
+    return log
+        ? SessionLogScreen(session: session, running: running)
+        : HealthSummaryScreen(session: session, running: running);
   }
 }
 
-class _AuthRefreshNotifier extends ChangeNotifier {
-  _AuthRefreshNotifier(Ref ref) {
-    ref.listen(authNotifierProvider, (_, _) => notifyListeners());
+class _SetupRefreshNotifier extends ChangeNotifier {
+  _SetupRefreshNotifier(Ref ref) {
+    ref.listen(
+      setupGateProvider.select((gate) => gate.phase),
+      (_, _) => notifyListeners(),
+    );
   }
 }

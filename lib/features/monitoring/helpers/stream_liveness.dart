@@ -40,3 +40,12 @@ bool hasRealTrack(Tracks tracks) {
 ///
 /// Never throws.
 int? parseTrackCount(String? raw) => int.tryParse(raw?.trim() ?? '');
+
+/// Whether an error a player reports may be about another room.
+///
+/// FFmpeg has one log for the whole process, and libmpv hands it to the player
+/// that was created first. media_kit turns its "tcp: Connection to … failed"
+/// into an error of that player, so a room that cannot be reached would
+/// restart the first one, over and over, while that plays perfectly well. The
+/// room it is really about reports its own failure ("Failed to open …").
+bool mayConcernAnotherRoom(String error) => error.startsWith('tcp:');
