@@ -92,4 +92,16 @@ void main() {
     expect(read.access!.cameras.single.id, 'b');
     expect(read.access!.cameras.single.remoteUrl, isNull);
   });
+
+  test('keeps an activity trigger as high as the slider goes', () {
+    double read(double level) => SettingsBundle.tryParse(utf8.encode(jsonEncode({
+          'app': 'roomtone',
+          'version': 1,
+          'settings': {'levelThreshold': level},
+        })))!
+            .settings
+            .levelThreshold;
+    expect(read(0.95), 0.95);
+    expect(read(5), 0.95);
+  });
 }

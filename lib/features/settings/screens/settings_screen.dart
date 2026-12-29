@@ -198,10 +198,11 @@ class SettingsScreen extends ConsumerWidget {
               title: 'Activity trigger',
               reading: '${(settings.levelThreshold * 100).round()}%',
               explanation: _levelLabel(settings.levelThreshold),
-              value: settings.levelThreshold.clamp(0.05, 0.6),
-              min: 0.05,
-              max: 0.6,
-              divisions: 11,
+              value: settings.levelThreshold
+                  .clamp(kMinLevelThreshold, kMaxLevelThreshold),
+              min: kMinLevelThreshold,
+              max: kMaxLevelThreshold,
+              divisions: 18,
               onChanged: notifier.setLevelThreshold,
             ),
           ],
@@ -348,7 +349,13 @@ class SettingsScreen extends ConsumerWidget {
       return 'Medium sensitivity: a room lights up on clear sounds like '
           'fussing or talking.';
     }
-    return 'Low sensitivity: a room lights up only on loud sounds like crying.';
+    // A cry can read as little as 0.7 where the meter has seen louder.
+    if (v < 0.7) {
+      return 'Low sensitivity: a room lights up only on loud sounds like '
+          'crying.';
+    }
+    return 'Very low sensitivity: a room lights up only on its loudest sounds. '
+        'Some crying may not be enough.';
   }
 
   Future<void> _editLocalHost(
