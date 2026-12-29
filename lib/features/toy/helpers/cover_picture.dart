@@ -16,9 +16,6 @@ const kCoverReach = 1.12;
 /// Pixels of its side: enough for a phone, and small enough to keep.
 const kCoverPixels = 224;
 
-/// The same in a QR code, where every byte counts.
-const _coverPixelsInCode = 104;
-
 /// One stroke of the finger, in pixels of the picture.
 class BrushStroke {
   BrushStroke({required this.erases, required this.width, required Offset from})
@@ -233,32 +230,6 @@ String? coverIn(Object? raw) {
   try {
     return _parts(raw) == null ? null : raw;
   } catch (_) {
-    return null;
-  }
-}
-
-/// [data] in fewer bytes, for a QR code; null when that fails.
-String? smallerCover(String data) {
-  try {
-    final cover = _parts(data);
-    if (cover == null || cover.side <= _coverPixelsInCode) return data;
-    final colours = img.decodeJpg(cover.jpeg);
-    if (colours == null || colours.width != cover.side) return null;
-    const side = _coverPixelsInCode;
-    final holes = img.Image.fromBytes(
-        width: cover.side,
-        height: cover.side,
-        bytes: cover.alpha.buffer,
-        numChannels: 1);
-    img.Image shrunk(img.Image image) => img.copyResize(image,
-        width: side, height: side, interpolation: img.Interpolation.average);
-    return _packed(
-      shrunk(colours),
-      [for (final p in shrunk(holes)) p.r.round().clamp(0, 255)],
-      quality: 58,
-    );
-  } catch (e) {
-    appLog('LOOK', 'Could not shrink a cover: $e');
     return null;
   }
 }

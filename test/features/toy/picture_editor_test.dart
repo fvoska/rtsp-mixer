@@ -8,7 +8,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:rtsp_mixer/core/providers/settings_provider.dart';
 import 'package:rtsp_mixer/core/storage/storage_service.dart';
 import 'package:rtsp_mixer/core/theme/toy_theme.dart';
 import 'package:rtsp_mixer/features/auth/providers/auth_provider.dart';
@@ -21,7 +20,6 @@ import 'package:rtsp_mixer/features/toy/providers/channel_dress_provider.dart';
 import 'package:rtsp_mixer/features/toy/screens/picture_editor_screen.dart';
 import 'package:rtsp_mixer/features/toy/screens/dress_up_screen.dart';
 import 'package:rtsp_mixer/features/toy/widgets/dress_option.dart';
-import 'package:rtsp_mixer/features/transfer/models/settings_bundle.dart';
 
 /// A red ball on white, or on nothing.
 Uint8List _ball({bool onNothing = false, bool noisy = false}) {
@@ -80,12 +78,6 @@ void main() {
       expect((await _at(opened, 0.02, 0.02))[3], 0);
       // No dark rim: just inside the edge it is as red as in the middle.
       expect((await _at(opened, 0.5, 0.27))[0], greaterThan(170));
-
-      final small = smallerCover(data)!;
-      expect(small.length, lessThan(data.length * 0.6));
-      final again = (await openCover(small))!;
-      expect((await _at(again, 0.5, 0.5))[0], greaterThan(170));
-      expect((await _at(again, 0.02, 0.02))[3], 0);
     });
   });
 
@@ -226,59 +218,6 @@ void main() {
         }
       });
     });
-  });
-
-  test('covers go smaller in codes, or stay behind when there are many', () {
-    String cover(int seed, int side) {
-      final random = math.Random(seed);
-      final image = img.Image(width: side, height: side);
-      for (final p in image) {
-        p.setRgb(random.nextInt(256), random.nextInt(256), random.nextInt(256));
-      }
-      final alpha = base64.encode(
-          ZLibEncoder().convert(Uint8List(side * side ~/ 2)..fillRange(0, 99, 255)));
-      return '${base64.encode(img.encodeJpg(image, quality: 40))}.$alpha';
-    }
-
-    SettingsBundle bundle(int rooms, {bool sticker = false}) => SettingsBundle(
-          settings: const AppSettings(),
-          dresses: {
-            for (var i = 0; i < rooms; i++)
-              'c$i': ChannelDress(
-                  knob: ToyKnob.star,
-                  picture: sticker ? cover(i + 50, 160) : null,
-                  cover: cover(i, 224)),
-          },
-        );
-    expect(coverIn(cover(1, 224)), isNotNull);
-
-    SettingsBundle read(List<String> codes) {
-      final collector = BundleCollector();
-      SettingsBundle? got;
-      for (final code in codes) {
-        got = collector.add(code) ?? got;
-      }
-      return got!;
-    }
-
-    final one = BundleCodes.forScreen(bundle(1));
-    expect(one.leftOut, isFalse);
-    final dress = read(one.codes).dresses['c0']!;
-    expect(dress.cover!.length, lessThan(cover(0, 224).length));
-
-    final both = BundleCodes.forScreen(bundle(1, sticker: true));
-    final worn = read(both.codes).dresses['c0']!;
-    expect(worn.picture!.length, lessThan(cover(50, 160).length));
-    expect(both.leftOut, worn.cover == null);
-
-    final many = BundleCodes.forScreen(bundle(12));
-    expect(many.leftOut, isTrue);
-    expect(many.codes.length, lessThan(6));
-    final left = read(many.codes).dresses['c3']!;
-    expect((left.cover, left.knob), (null, ToyKnob.star));
-
-    expect(SettingsBundle.tryParse(bundle(12).toFile())!.dresses['c5']!.cover,
-        isNotNull, reason: 'a file has them all');
   });
 
   group('editor', () {

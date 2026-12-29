@@ -34,12 +34,12 @@ No camera at all? Two phones are enough.
 From the first start to hearing every room in a few minutes.
 
 - **Six steps on Android** — pick a look, say where the sound comes from, connect, choose rooms, allow what Android needs, and end with a **sound check**, so you hear every room before you rely on it. You can run it again from Settings.
-- **Someone at home already uses Roomtone?** Copy their settings instead: scan a QR code from their phone, or open a file. The look, the order and dress of the rooms come along, and the cameras too if they choose. You see what is in it before anything changes. With the cameras in it, the code or file holds the API key and camera passwords unencrypted, so whoever has it can listen in.
+- **Someone at home already uses Roomtone?** Copy their settings instead: scan one QR code on their phone and yours fetches everything straight from it over your WiFi, or open a file. The look, the order and dress of the rooms come along, and the cameras too if they choose. You see what is in it before anything changes. The transfer is encrypted with a key that is only in the code. A file is not encrypted: with the cameras in it, it holds the API key and camera passwords, so whoever has it can listen in.
 - **Updating keeps everything** — cameras, sign-in and settings stay. Coming from a version without looks, you are asked once which one you want, and never while a session is picking up again.
 
 | Pick a look | Choose your rooms | Copy settings |
 | :---: | :---: | :---: |
-| <img src="docs/screenshots/setup-look.png" width="250" alt="The first page of the setup: a card for the Playful look above a card for the Plain look"> | <img src="docs/screenshots/playful-rooms.png" width="250" alt="The list of rooms: Nursery and Big kid room are on, the Guest room is off and pale, and the Front door says that RTSP is off for this camera"> | <img src="docs/screenshots/playful-copy.png" width="250" alt="Copy settings: show a QR code or save a file on this phone, scan a code or open a file from the other"> |
+| <img src="docs/screenshots/setup-look.png" width="250" alt="The first page of the setup: a card for the Playful look above a card for the Plain look"> | <img src="docs/screenshots/playful-rooms.png" width="250" alt="The list of rooms: Nursery and Big kid room are on, the Guest room is off and pale, and the Front door says that RTSP is off for this camera"> | <img src="docs/screenshots/playful-copy.png" width="250" alt="Copy settings: one QR code for the other phone to scan"> |
 
 ## Listening & mixing
 

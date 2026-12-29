@@ -26,6 +26,7 @@ import 'package:rtsp_mixer/features/monitoring/providers/session_history_provide
 import 'package:rtsp_mixer/features/onboarding/services/setup_permissions.dart';
 import 'package:rtsp_mixer/features/peer/providers/peer_host_provider.dart';
 import 'package:rtsp_mixer/features/peer/services/mic_capture.dart';
+import 'package:rtsp_mixer/features/transfer/services/settings_link.dart';
 
 /// A console at [goodHost] that takes [goodKey].
 class FakeConsole extends ProtectApiClient {
@@ -198,6 +199,7 @@ class SetupHarness {
     Map<String, String> stored = const {},
     FakeConsole? console,
     FakePermissions? permissions,
+    this.link = const SettingsLink(),
   })  : console = console ?? FakeConsole(),
         permissions = permissions ?? FakePermissions(needed: false),
         storage = _Storage() {
@@ -210,6 +212,7 @@ class SetupHarness {
   final FakeConsole console;
   final FakePermissions permissions;
   final StorageService storage;
+  final SettingsLink link;
   final audio = <FakeAudio>[];
   late ProviderContainer container;
 
@@ -246,6 +249,7 @@ class SetupHarness {
         }),
         sessionHistoryProvider.overrideWith(FakeHistory.new),
         setupPermissionsProvider.overrideWithValue(permissions),
+        settingsLinkProvider.overrideWithValue(link),
         sessionStarterProvider.overrideWith((ref) => SessionStarter(
               ref,
               keepAlive: (names, {title = ''}) async {},

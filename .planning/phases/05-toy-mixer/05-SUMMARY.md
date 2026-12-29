@@ -15,7 +15,7 @@ completed: 2026-12-28
 - **05-04 Icon and splash per look** (Android), changed only while the app is in the background and idle.
 - **05-05 Remaining screens**: settings, session details, logs, help, about, phones, scanner, update strip, sheets and dialogs.
 - **05-06 First evening on a phone**: instant cards, steady bars, a picture key, zoom on the monitor, own order while listening, clearer picker and loading states.
-- **05-07 Second evening**: frame keys, emoji stickers, copying settings by QR code or file, a minimum size for pictures.
+- **05-07 Second evening**: frame keys, emoji stickers, copying settings from phone to phone (one QR code) or as a file, a minimum size for pictures.
 - **Added on request**: what happens when headphones or the car disconnect (`OutputGuard`).
 
 ## Independent review

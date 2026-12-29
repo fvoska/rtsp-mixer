@@ -5,6 +5,7 @@
 //
 // ignore_for_file: invalid_use_of_protected_member
 // ignore_for_file: invalid_use_of_visible_for_testing_member
+import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -29,6 +30,8 @@ import 'package:rtsp_mixer/features/toy/screens/picture_editor_screen.dart';
 import 'package:rtsp_mixer/features/toy/screens/dress_up_screen.dart';
 import 'package:rtsp_mixer/features/toy/widgets/dress_option.dart';
 import 'package:rtsp_mixer/features/toy/widgets/toy_monitor.dart';
+import 'package:rtsp_mixer/features/transfer/models/settings_bundle.dart';
+import 'package:rtsp_mixer/features/transfer/services/settings_link.dart';
 
 import '../../test/features/onboarding/setup_harness.dart';
 
@@ -316,6 +319,25 @@ Widget _withPictures(List<CameraAudioState> rooms, Set<String> pictures) =>
       ),
     );
 
+/// A code to look at, with nothing behind it.
+class _ShownLink extends SettingsLink implements SettingsOffer {
+  const _ShownLink();
+
+  @override
+  Future<SettingsOffer> offer(SettingsBundle bundle) async => this;
+  @override
+  String get code => SettingsTicket(
+        addresses: const ['192.168.1.20'],
+        port: 40123,
+        id: 'only-a-picture',
+        key: Uint8List(SettingsTicket.keyBytes),
+      ).code;
+  @override
+  Future<void> get delivered => Completer<void>().future;
+  @override
+  Future<void> close() async {}
+}
+
 void main() {
   setUpAll(() async {
     await loadSetupFonts();
@@ -357,6 +379,7 @@ void main() {
                 'onboarding_done': 'true',
                 'selected_cameras': '["a","b"]',
               },
+        link: const _ShownLink(),
         console: FakeConsole(cameras: [
           camera('a', 'Nursery'),
           camera('b', 'Big kid room'),
@@ -440,7 +463,11 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
   });
-  shot('playful-copy', then: (tester, app) async => app.router.go('/copy'));
+  shot('playful-copy', then: (tester, app) async {
+    app.router.go('/copy');
+    await settle(tester);
+    await tester.tap(find.text('Show QR code'));
+  });
 
   Future<void> pictures(WidgetTester tester, Set<String> which) async {
     tester.state<NavigatorState>(find.byType(Navigator).first).push(

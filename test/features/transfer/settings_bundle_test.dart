@@ -1,7 +1,5 @@
 import 'dart:convert';
-import 'dart:io';
 
-import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rtsp_mixer/core/look/app_look.dart';
 import 'package:rtsp_mixer/core/providers/settings_provider.dart';
@@ -54,70 +52,6 @@ void main() {
     expect(text, isNot(contains('secret')));
     expect(text, isNot(contains('192.168')));
     expect(SettingsBundle.tryParse(utf8.encode(text))!.access, isNull);
-  });
-
-  test('codes are put together in any order, seen more than once', () {
-    for (final n in [0, 1, 40]) {
-      final sent = _bundle(cameras: n);
-      final codes = BundleCodes.encode(sent);
-      expect(codes.length, n == 40 ? greaterThan(1) : anything);
-      for (final code in codes) {
-        expect(code.length, lessThan(560), reason: 'easy to scan');
-      }
-      final collector = BundleCollector();
-      SettingsBundle? read;
-      for (final code in [...codes.reversed, codes.first]) {
-        read ??= collector.add(code);
-      }
-      _same(read, sent);
-    }
-  });
-
-  test('codes of two phones are not mixed', () {
-    final one = BundleCodes.encode(_bundle(cameras: 40));
-    final two = BundleCodes.encode(_bundle(cameras: 41));
-    final collector = BundleCollector()
-      ..add(one[0])
-      ..add(one[1]);
-    expect(collector.seen, 2);
-    collector.add(two[0]);
-    expect(collector.seen, 1);
-  });
-
-  test('anything else a scanner sees is ignored', () {
-    final collector = BundleCollector();
-    for (final raw in [
-      null, '', 'WIFI:S:home;;', 'https://example.com',
-      'roomtone://pair?v=1&id=x&h=1.2.3.4&p=1&c=2', 'roomtone://settings',
-      'roomtone://settings?t=a&i=0&n=1&d=x',
-      'roomtone://settings?t=a&i=1&n=100000&d=x', 'roomtone://settings?%', //
-    ]) {
-      expect(collector.add(raw), isNull);
-    }
-    expect(collector.seen, 0);
-    expect(collector.failed, isFalse);
-  });
-
-  String code(List<int> packed, {String? id}) {
-    final data = base64Url.encode(packed).replaceAll('=', '');
-    id ??= sha256.convert(utf8.encode(data)).toString().substring(0, 12);
-    return 'roomtone://settings?t=$id&i=1&n=1&d=$data';
-  }
-
-  test('damaged codes, other content and a zip bomb say that they failed', () {
-    final good = zlib.encode(_bundle().toFile());
-    for (final bad in [
-      code(good, id: 'deadbeef0000'),
-      code([1, 2, 3]),
-      code(zlib.encode(utf8.encode('{"app":"other"}'))),
-      code(zlib.encode(List.filled(80 * 1024 * 1024, 0))),
-    ]) {
-      if (bad.length > 200000) continue;
-      final collector = BundleCollector();
-      expect(collector.add(bad), isNull);
-      expect(collector.failed, isTrue);
-    }
-    expect(BundleCollector().add(code(good)), isNotNull);
   });
 
   test('a file that makes no sense gives null, never an exception', () {

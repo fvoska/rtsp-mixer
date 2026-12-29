@@ -12,10 +12,12 @@ import '../../cameras/providers/camera_provider.dart';
 import '../../monitoring/providers/audio_player_provider.dart';
 import '../../monitoring/providers/session_history_provider.dart';
 import '../models/settings_bundle.dart';
+import '../services/settings_link.dart';
 import '../services/settings_transfer.dart';
 import '../widgets/take_over_dialog.dart';
 
-/// Settings from this phone to another one and back, as QR codes or a file.
+/// Settings from this phone to another one and back: directly, started by a QR
+/// code, or as a file.
 class CopySettingsScreen extends ConsumerStatefulWidget {
   const CopySettingsScreen({super.key});
 
@@ -24,50 +26,56 @@ class CopySettingsScreen extends ConsumerStatefulWidget {
 }
 
 class _CopySettingsScreenState extends ConsumerState<CopySettingsScreen> {
-  static const _turn = Duration(milliseconds: 900);
   static const _fileName = 'roomtone-settings.json';
 
   bool _withCameras = true;
 
-  /// The codes on screen; none until someone asks for them.
-  List<String> _codes = const [];
-  int _shown = 0;
-
-  /// Pictures that would take too many codes.
-  bool _leftOut = false;
-  Timer? _timer;
+  /// What waits here for the other phone; nothing until someone asks for it.
+  SettingsOffer? _offer;
+  bool _opening = false, _sent = false;
 
   @override
   void dispose() {
-    _timer?.cancel();
+    _offer?.close();
     super.dispose();
   }
 
   void _hide() {
-    _timer?.cancel();
-    setState(() => _codes = const []);
+    _offer?.close();
+    setState(() {
+      _offer = null;
+      _sent = false;
+    });
   }
 
   Future<void> _show() async {
+    if (_opening) return;
+    setState(() => _opening = true);
     try {
+      final withCameras = _withCameras;
       final bundle = await ref
           .read(settingsTransferProvider)
-          .collect(withCameras: _withCameras);
-      if (!mounted) return;
-      _timer?.cancel();
-      final made = BundleCodes.forScreen(bundle);
-      setState(() {
-        _codes = made.codes;
-        _leftOut = made.leftOut;
-        _shown = 0;
-      });
-      if (_codes.length > 1) {
-        _timer = Timer.periodic(_turn, (_) {
-          setState(() => _shown = (_shown + 1) % _codes.length);
-        });
+          .collect(withCameras: withCameras);
+      final offer = await ref.read(settingsLinkProvider).offer(bundle);
+      if (!mounted || withCameras != _withCameras) {
+        await offer.close();
+        return;
       }
+      setState(() {
+        _offer = offer;
+        _sent = false;
+      });
+      unawaited(offer.delivered.then((_) {
+        if (!mounted || _offer != offer) return;
+        _hide();
+        setState(() => _sent = true);
+      }));
+    } on SettingsLinkException {
+      _say('This phone is not on a WiFi. Connect it, or save a file.');
     } catch (e) {
       _failed('show the code', e);
+    } finally {
+      if (mounted) setState(() => _opening = false);
     }
   }
 
@@ -132,6 +140,7 @@ class _CopySettingsScreenState extends ConsumerState<CopySettingsScreen> {
     final listening = ref.watch(settingsTransferProvider).isListening;
     final hasPhones = ref.watch(cameraNotifierProvider
         .select((s) => s.value?.hasPeerCameras ?? false));
+    final offer = _offer;
     return LookPage(
       title: 'Copy settings',
       children: [
@@ -150,9 +159,8 @@ class _CopySettingsScreenState extends ConsumerState<CopySettingsScreen> {
             SwitchListTile(
               title: const Text('Include your cameras'),
               subtitle: Text(_withCameras
-                  ? 'With the console’s API key and camera passwords, not '
-                      'encrypted. Whoever gets the code or the file can '
-                      'listen in.'
+                  ? 'With the console’s API key and camera passwords. Whoever '
+                      'scans the code or gets the file can listen in.'
                   : 'The other phone has to be connected to the cameras '
                       'itself.'),
               value: _withCameras,
@@ -161,14 +169,17 @@ class _CopySettingsScreenState extends ConsumerState<CopySettingsScreen> {
                 setState(() => _withCameras = value);
               },
             ),
-            if (_codes.isNotEmpty) _code(context),
+            if (offer != null) _code(context, offer),
+            if (_sent)
+              const LookLine(
+                  'Sent. Now say yes on the other phone.'),
           ],
         ),
         LookInset(
           bottom: 12,
-          child: _codes.isEmpty
+          child: offer == null
               ? FilledButton.icon(
-                  onPressed: _show,
+                  onPressed: _opening ? null : _show,
                   icon: const Icon(Icons.qr_code_2_rounded),
                   label: const Text('Show QR code'),
                 )
@@ -213,38 +224,27 @@ class _CopySettingsScreenState extends ConsumerState<CopySettingsScreen> {
     );
   }
 
-  Widget _code(BuildContext context) {
-    final several = _codes.length > 1;
-    return Padding(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        spacing: 12,
-        children: [
-          LayoutBuilder(
-            builder: (context, box) => ScanCode(
-              _codes[_shown],
-              label: 'QR code with your settings',
-              failure: 'Too much for a QR code. Save a file instead.',
-              size: (box.maxWidth - 32).clamp(120.0, 340.0),
+  Widget _code(BuildContext context, SettingsOffer offer) => Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          spacing: 12,
+          children: [
+            LayoutBuilder(
+              builder: (context, box) => ScanCode(
+                offer.code,
+                label: 'QR code for your settings',
+                failure: 'The code could not be drawn. Save a file instead.',
+                size: (box.maxWidth - 32).clamp(120.0, 280.0),
+              ),
             ),
-          ),
-          if (_leftOut)
-            const LookText(
-              'Your own pictures are too much for the codes and stay behind. '
-              'A file has them all.',
+            Text(
+              'On the other phone: Settings, Copy settings, Scan QR code. Both '
+              'have to be on the same WiFi. Keep this page open until it says '
+              'that they were sent.',
+              textAlign: TextAlign.center,
+              style: lookSoft(context),
             ),
-          Text(
-            several
-                ? 'Code ${_shown + 1} of ${_codes.length}. They change by '
-                    'themselves: keep the other phone pointed here until it '
-                    'has all of them.'
-                : 'Scan it with the other phone: Settings, Copy settings, '
-                    'Scan QR code.',
-            textAlign: TextAlign.center,
-            style: lookSoft(context),
-          ),
-        ],
-      ),
-    );
-  }
+          ],
+        ),
+      );
 }
