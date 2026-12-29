@@ -43,7 +43,8 @@ class RoomRowSkin {
   final Color knobOn;
   final Color knobOff;
 
-  factory RoomRowSkin.toy(ChannelPalette p, ToyMode mode) {
+  factory RoomRowSkin.toy(ChannelPalette p, ToyMode mode,
+      {Color accent = ToyColors.yellow}) {
     // Plastic is almost black in this mode, and a black track would vanish.
     final oled = mode == ToyMode.oled;
     return RoomRowSkin(
@@ -54,9 +55,9 @@ class RoomRowSkin {
       soft: p.ink,
       key: ToyColors.black,
       keyInk: ToyColors.cream,
-      trackOn: oled ? ToyColors.yellow : ToyColors.black,
+      trackOn: oled ? accent : ToyColors.black,
       trackOff: oled ? p.light : ToyColors.black.withValues(alpha: 0.35),
-      knobOn: oled ? ToyColors.black : ToyColors.yellow,
+      knobOn: oled ? ToyColors.black : accent,
       knobOff: ToyColors.cream,
     );
   }

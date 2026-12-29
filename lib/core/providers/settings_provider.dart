@@ -10,6 +10,7 @@ import '../../features/cameras/models/camera_sort.dart';
 import '../../features/monitoring/models/output_loss.dart';
 import '../logging/app_logger.dart';
 import '../look/app_look.dart';
+import '../theme/theme_colors.dart';
 
 /// Persisted as a stable string rather than the enum index: reordering
 /// [ThemeMode] in a future SDK must never silently flip a user's theme.
@@ -161,6 +162,9 @@ class AppSettings {
   /// the live monitor; never anything about the streams.
   final AppLook look;
 
+  /// The theme and the colours picked on top of it, for both looks.
+  final ThemeColors colors;
+
   /// Android: the launcher icon and the splash follow [look].
   final bool matchLauncher;
 
@@ -202,6 +206,7 @@ class AppSettings {
     this.oledDark = false,
     this.batterySaverMode = false,
     this.look = AppLook.toy,
+    this.colors = const ThemeColors(),
     this.matchLauncher = true,
     this.warnLowVolume = true,
     this.outputLoss = OutputLoss.keepPlaying,
@@ -223,6 +228,7 @@ class AppSettings {
     bool? oledDark,
     bool? batterySaverMode,
     AppLook? look,
+    ThemeColors? colors,
     bool? matchLauncher,
     bool? warnLowVolume,
     OutputLoss? outputLoss,
@@ -244,6 +250,7 @@ class AppSettings {
         oledDark: oledDark ?? this.oledDark,
         batterySaverMode: batterySaverMode ?? this.batterySaverMode,
         look: look ?? this.look,
+        colors: colors ?? this.colors,
         matchLauncher: matchLauncher ?? this.matchLauncher,
         warnLowVolume: warnLowVolume ?? this.warnLowVolume,
         outputLoss: outputLoss ?? this.outputLoss,
@@ -268,6 +275,7 @@ class AppSettings {
           oledDark == other.oledDark &&
           batterySaverMode == other.batterySaverMode &&
           look == other.look &&
+          colors == other.colors &&
           matchLauncher == other.matchLauncher &&
           warnLowVolume == other.warnLowVolume &&
           outputLoss == other.outputLoss &&
@@ -289,6 +297,7 @@ class AppSettings {
         oledDark,
         batterySaverMode,
         look,
+        colors,
         matchLauncher,
         warnLowVolume,
         outputLoss,
@@ -311,6 +320,7 @@ class AppSettings {
         'oledDark': oledDark,
         'batterySaverMode': batterySaverMode,
         'look': appLookToName(look),
+        'colors': colors.toJson(),
         'matchLauncher': matchLauncher,
         'warnLowVolume': warnLowVolume,
         'outputLoss': outputLossToName(outputLoss),
@@ -342,6 +352,7 @@ class AppSettings {
         oledDark: _boolOrFalse(json['oledDark']),
         batterySaverMode: _boolOrFalse(json['batterySaverMode']),
         look: appLookFromName(json['look']),
+        colors: ThemeColors.fromJson(json['colors']),
         // On unless switched off: an older blob does not know it.
         matchLauncher: json['matchLauncher'] != false,
         warnLowVolume: json['warnLowVolume'] != false,
@@ -452,6 +463,12 @@ class SettingsNotifier extends Notifier<AppSettings> {
   void setLook(AppLook value) {
     state = state.copyWith(look: value);
     appLog('SETTINGS', 'Look: ${appLookToName(value)}');
+    _save();
+  }
+
+  void setColors(ThemeColors value) {
+    state = state.copyWith(colors: value);
+    appLog('SETTINGS', 'Colours: ${value.toJson()}');
     _save();
   }
 

@@ -17,7 +17,12 @@ import '../../features/onboarding/screens/setup_screen.dart';
 import '../../features/peer/screens/host_screen.dart';
 import '../../features/peer/screens/pair_screen.dart';
 import '../../features/peer/screens/qr_scan_screen.dart';
+import '../../features/settings/screens/appearance_screen.dart';
+import '../../features/settings/screens/camera_settings_screen.dart';
+import '../../features/settings/screens/listening_settings_screen.dart';
+import '../../features/settings/screens/phone_settings_screen.dart';
 import '../../features/settings/screens/settings_screen.dart';
+import '../../features/settings/screens/start_settings_screen.dart';
 import '../widgets/look_page.dart';
 import '../../features/transfer/screens/copy_settings_screen.dart';
 import '../../features/transfer/screens/scan_settings_screen.dart';
@@ -203,6 +208,30 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: '/settings',
                 builder: (_, _) => const SettingsScreen(),
+                // Inside the tab: its bar stays, and tapping the tab leads
+                // back to the cards.
+                routes: [
+                  GoRoute(
+                    path: 'appearance',
+                    builder: (_, _) => const AppearanceScreen(),
+                  ),
+                  GoRoute(
+                    path: 'listening',
+                    builder: (_, _) => const ListeningSettingsScreen(),
+                  ),
+                  GoRoute(
+                    path: 'cameras',
+                    builder: (_, _) => const CameraSettingsScreen(),
+                  ),
+                  GoRoute(
+                    path: 'phones',
+                    builder: (_, _) => const PhoneSettingsScreen(),
+                  ),
+                  GoRoute(
+                    path: 'start',
+                    builder: (_, _) => const StartSettingsScreen(),
+                  ),
+                ],
               ),
             ],
           ),

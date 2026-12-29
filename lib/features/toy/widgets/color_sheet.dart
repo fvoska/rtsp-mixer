@@ -9,6 +9,7 @@ import '../../../core/theme/toy_theme.dart';
 import '../models/channel_dress.dart';
 import '../models/channel_palette.dart';
 import 'dress_icons.dart';
+import 'hue_slider.dart';
 
 /// Pick any colour as plastic. Null when nothing was chosen.
 Future<ToyPlastic?> showColorSheet(
@@ -124,21 +125,11 @@ class _ColorSheetState extends State<_ColorSheet> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SliderTheme(
-          data: SliderTheme.of(context).copyWith(
-            trackHeight: 22,
-            trackShape: const _HueTrack(),
-            thumbColor: HSVColor.fromAHSV(1, _hue % 360, 1, 1).toColor(),
-            thumbShape: const _Thumb(),
-            overlayColor: Colors.transparent,
-          ),
-          child: Slider(
-            value: _hue.clamp(0, 360),
-            max: 360,
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-            semanticFormatterCallback: (v) => 'Hue ${v.round()} degrees',
-            onChanged: (v) => _set(hue: v),
-          ),
+        HueSlider(
+          hue: _hue,
+          colors: _hues,
+          thumb: HSVColor.fromAHSV(1, _hue % 360, 1, 1).toColor(),
+          onChanged: (v) => _set(hue: v),
         ),
         const SizedBox(height: Spacing.sm),
         Row(
@@ -305,73 +296,12 @@ class _FieldPainter extends CustomPainter {
       (strength * size.width).clamp(r, math.max(r, size.width - r)),
       (down * size.height).clamp(r, math.max(r, size.height - r)),
     );
-    _paintGrip(canvas, at, r, _colorAt(hue, strength, value));
+    paintGrip(canvas, at, r, _colorAt(hue, strength, value));
   }
 
   @override
   bool shouldRepaint(_FieldPainter old) =>
       hue != old.hue || strength != old.strength || value != old.value;
-}
-
-void _paintGrip(Canvas canvas, Offset at, double radius, Color color) => canvas
-  ..drawCircle(at, radius, Paint()..color = ToyColors.black)
-  ..drawCircle(at, radius - 2, Paint()..color = ToyColors.cream)
-  ..drawCircle(at, radius - 5, Paint()..color = color);
-
-class _HueTrack extends SliderTrackShape with BaseSliderTrackShape {
-  const _HueTrack();
-
-  @override
-  void paint(
-    PaintingContext context,
-    Offset offset, {
-    required RenderBox parentBox,
-    required SliderThemeData sliderTheme,
-    required Animation<double> enableAnimation,
-    required Offset thumbCenter,
-    Offset? secondaryOffset,
-    bool isEnabled = false,
-    bool isDiscrete = false,
-    required TextDirection textDirection,
-  }) {
-    final rect = getPreferredRect(
-      parentBox: parentBox,
-      offset: offset,
-      sliderTheme: sliderTheme,
-    );
-    context.canvas.drawRRect(
-      RRect.fromRectAndRadius(
-          rect.inflate(6), Radius.circular(rect.height / 2 + 6)),
-      Paint()
-        ..shader = LinearGradient(colors: _hues).createShader(rect),
-    );
-  }
-}
-
-class _Thumb extends SliderComponentShape {
-  const _Thumb();
-
-  @override
-  Size getPreferredSize(bool isEnabled, bool isDiscrete) =>
-      const Size.square(32);
-
-  @override
-  void paint(
-    PaintingContext context,
-    Offset center, {
-    required Animation<double> activationAnimation,
-    required Animation<double> enableAnimation,
-    required bool isDiscrete,
-    required TextPainter labelPainter,
-    required RenderBox parentBox,
-    required SliderThemeData sliderTheme,
-    required TextDirection textDirection,
-    required double value,
-    required double textScaleFactor,
-    required Size sizeWithOverflow,
-  }) =>
-      _paintGrip(context.canvas, center, 16,
-          sliderTheme.thumbColor ?? ToyColors.cream);
 }
 
 /// A piece of the plastic, with its edge and a word on it.

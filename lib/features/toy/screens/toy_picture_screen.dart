@@ -646,12 +646,14 @@ class ToyPictureLook extends PictureLook {
   Widget zoomKeys(ZoomHandle zoom) => ZoomKeys(zoom: zoom);
 
   @override
-  Widget map(ZoomHandle zoom, {required double width}) => PictureMap(
-        view: zoom.shown,
-        width: width,
-        background: const Color(0xCC1A1210),
-        color: ToyColors.yellow,
-        stroke: 2.5,
+  Widget map(ZoomHandle zoom, {required double width}) => Builder(
+        builder: (context) => PictureMap(
+          view: zoom.shown,
+          width: width,
+          background: const Color(0xCC1A1210),
+          color: context.toy.accent,
+          stroke: 2.5,
+        ),
       );
 }
 

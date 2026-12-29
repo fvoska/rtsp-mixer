@@ -70,38 +70,42 @@ class _MenuKey extends StatelessWidget {
   final ToyMenuItem item;
 
   @override
-  Widget build(BuildContext context) => ToyChannelKey(
-        label: item.label,
-        onTap: item.onTap,
-        color: item.bright ? ToyColors.yellow : ToyColors.cream,
-        ink: ToyColors.black,
-        radius: 12,
-        gap: const EdgeInsets.all(3),
-        child: LayoutBuilder(
-          builder: (context, box) {
-            // Two words may stand under each other; one word is never broken.
-            final style = toyText(14, color: ToyColors.black, height: 1.1);
-            final room = math.max(0.0, box.maxWidth - 4);
-            final word = measureToyText(
-              item.label,
-              style,
-              scaler: MediaQuery.textScalerOf(context),
-              width: room,
-              maxLines: 2,
-            ).longestWord;
-            return FittedBox(
-              fit: BoxFit.scaleDown,
-              child: SizedBox(
-                width: math.max(room, word.ceilToDouble()),
-                child: Text(
-                  item.label,
-                  maxLines: 2,
-                  textAlign: TextAlign.center,
-                  style: style,
-                ),
+  Widget build(BuildContext context) {
+    final toy = context.toy;
+    final ink = item.bright ? toy.onAccent : ToyColors.black;
+    return ToyChannelKey(
+      label: item.label,
+      onTap: item.onTap,
+      color: item.bright ? toy.accent : ToyColors.cream,
+      ink: ink,
+      radius: 12,
+      gap: const EdgeInsets.all(3),
+      child: LayoutBuilder(
+        builder: (context, box) {
+          // Two words may stand under each other; one word is never broken.
+          final style = toyText(14, color: ink, height: 1.1);
+          final room = math.max(0.0, box.maxWidth - 4);
+          final word = measureToyText(
+            item.label,
+            style,
+            scaler: MediaQuery.textScalerOf(context),
+            width: room,
+            maxLines: 2,
+          ).longestWord;
+          return FittedBox(
+            fit: BoxFit.scaleDown,
+            child: SizedBox(
+              width: math.max(room, word.ceilToDouble()),
+              child: Text(
+                item.label,
+                maxLines: 2,
+                textAlign: TextAlign.center,
+                style: style,
               ),
-            );
-          },
-        ),
-      );
+            ),
+          );
+        },
+      ),
+    );
+  }
 }

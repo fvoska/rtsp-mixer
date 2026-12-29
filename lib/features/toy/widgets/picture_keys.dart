@@ -204,7 +204,7 @@ class PictureKey extends StatelessWidget {
             clipBehavior: Clip.antiAlias,
             child: InkWell(
               onTap: onTap,
-              focusColor: dark ? const Color(0xFF6B5D54) : ToyColors.yellow,
+              focusColor: dark ? const Color(0xFF6B5D54) : context.toy.accent,
               splashColor: ink.withValues(alpha: 0.18),
               child: Container(
                 width: width,

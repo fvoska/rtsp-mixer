@@ -141,11 +141,13 @@ class ChannelPalette {
   }
 
   /// [gone] is the grey of a lost room and wins over everything else.
+  /// [accent] fills the fader, see [ToyColors.accent].
   factory ChannelPalette.of(
     ToyPlastic plastic,
     ToyMode mode, {
     bool hushed = false,
     bool gone = false,
+    Color accent = ToyColors.yellow,
   }) {
     if (gone) return _gone(mode);
     Color mix(Color a, Color b, double t) => Color.lerp(a, b, t)!;
@@ -177,18 +179,19 @@ class ChannelPalette {
           ? mix(dark, ToyColors.black, 0.2)
           : (oled ? light : base),
       cap: hushed ? const Color(0xFFCDBE9E) : ToyColors.cream,
-      fill: hushed ? _dullFill : ToyColors.yellow,
+      fill: hushed ? _dullFill : accent,
     );
   }
 
   /// A room that is switched off: its plastic with nearly all colour drained
   /// into the ground, so that only the rooms that are on stand out. Not the
-  /// grey of [gone], which means that something is wrong.
-  factory ChannelPalette.off(ToyPlastic plastic, ToyMode mode) {
-    final (toy, trace) = switch (mode) {
-      ToyMode.night => (ToyColors.night, 0.16),
-      ToyMode.day => (ToyColors.day, 0.2),
-      ToyMode.oled => (ToyColors.oled, 0.1),
+  /// grey of [gone], which means that something is wrong. [toy] is the table
+  /// it lies on.
+  factory ChannelPalette.off(ToyPlastic plastic, ToyMode mode, ToyColors toy) {
+    final trace = switch (mode) {
+      ToyMode.night => 0.16,
+      ToyMode.day => 0.2,
+      ToyMode.oled => 0.1,
     };
     Color mix(Color a, Color b, double t) => Color.lerp(a, b, t)!;
     final color = _mould(plastic).$1;

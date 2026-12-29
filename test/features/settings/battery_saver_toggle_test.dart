@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rtsp_mixer/core/providers/settings_provider.dart';
 import 'package:rtsp_mixer/core/theme/app_theme.dart';
-import 'package:rtsp_mixer/features/settings/screens/settings_screen.dart';
+import 'package:rtsp_mixer/features/settings/screens/listening_settings_screen.dart';
 
 import '../../support/logging.dart';
 
@@ -25,7 +25,7 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: MaterialApp(theme: AppTheme.dark, home: const SettingsScreen()),
+        child: MaterialApp(theme: AppTheme.dark, home: const ListeningSettingsScreen()),
       ),
     );
     await tester.pump();

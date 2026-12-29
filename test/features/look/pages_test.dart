@@ -11,6 +11,7 @@ import 'package:rtsp_mixer/core/providers/settings_provider.dart';
 import 'package:rtsp_mixer/core/services/update_checker.dart';
 import 'package:rtsp_mixer/core/storage/storage_service.dart';
 import 'package:rtsp_mixer/core/theme/app_theme.dart';
+import 'package:rtsp_mixer/core/theme/theme_colors.dart';
 import 'package:rtsp_mixer/core/theme/toy_theme.dart';
 import 'package:rtsp_mixer/core/widgets/look_page.dart';
 import 'package:rtsp_mixer/core/widgets/update_banner.dart';
@@ -39,7 +40,12 @@ import 'package:rtsp_mixer/features/peer/screens/pair_screen.dart';
 import 'package:rtsp_mixer/features/peer/services/local_addresses.dart';
 import 'package:rtsp_mixer/features/sessions/widgets/night_tape.dart';
 import 'package:rtsp_mixer/features/sessions/widgets/plain_sessions.dart';
+import 'package:rtsp_mixer/features/settings/screens/appearance_screen.dart';
+import 'package:rtsp_mixer/features/settings/screens/camera_settings_screen.dart';
+import 'package:rtsp_mixer/features/settings/screens/listening_settings_screen.dart';
+import 'package:rtsp_mixer/features/settings/screens/phone_settings_screen.dart';
 import 'package:rtsp_mixer/features/settings/screens/settings_screen.dart';
+import 'package:rtsp_mixer/features/settings/screens/start_settings_screen.dart';
 import 'package:rtsp_mixer/features/transfer/screens/copy_settings_screen.dart';
 
 import '../../support/logging.dart';
@@ -79,7 +85,12 @@ class _Settings extends SettingsNotifier {
 
   @override
   AppSettings build() =>
-      AppSettings(look: look, streamMode: StreamMode.buffered);
+      AppSettings(
+        look: look,
+        streamMode: StreamMode.buffered,
+        // So that the colours are unfolded.
+        colors: const ThemeColors(ownMain: Color(0xFFCDB8F5)),
+      );
 }
 
 class _Host extends PeerHostNotifier {
@@ -155,6 +166,11 @@ Session _session({bool ended = true, bool logged = true}) => Session(
 final _pages = <String, Widget Function()>{
   'cameras to show': () => const Scaffold(body: HiddenCamerasSheet()),
   'settings': () => const SettingsScreen(),
+  'appearance': () => const AppearanceScreen(),
+  'listening settings': () => const ListeningSettingsScreen(),
+  'camera settings': () => const CameraSettingsScreen(),
+  'phone settings': () => const PhoneSettingsScreen(),
+  'start settings': () => const StartSettingsScreen(),
   'session': () => HealthSummaryScreen(session: _session()),
   'running session': () =>
       HealthSummaryScreen(session: _session(ended: false), running: true),
@@ -332,7 +348,7 @@ void main() {
   });
 
   testWidgets('settings never show the password of a camera', (tester) async {
-    await _pump(tester, const SettingsScreen(), theme: ToyTheme.night);
+    await _pump(tester, const CameraSettingsScreen(), theme: ToyTheme.night);
     expect(find.text('rtsp://100.64.0.9:554/stream'), findsOneWidget);
     expect(find.textContaining('secret'), findsNothing);
   });

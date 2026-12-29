@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/logging/app_logger.dart';
 import '../../../core/look/app_look.dart';
 import '../../../core/providers/settings_provider.dart';
+import '../../../core/theme/toy_theme.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../toy/models/channel_dress.dart';
 import '../../toy/models/channel_palette.dart';
@@ -98,16 +99,17 @@ class _Rooms extends ConsumerWidget {
       final off = RoomRowSkin.plain(theme, off: true);
       return (camera) => _isOff(camera) ? off : on;
     }
-    final mode = ToyMode.of(context);
+    final mode = ToyMode.of(context), toy = context.toy;
     final dresses = ref.watchDresses();
     return (camera) {
       final dress = dresses[camera.id] ?? const ChannelDress();
       return RoomRowSkin.toy(
         _isOff(camera)
-            ? ChannelPalette.off(dress.plastic, mode)
+            ? ChannelPalette.off(dress.plastic, mode, toy)
             : ChannelPalette.of(dress.plastic, mode,
                 gone: cameraTrouble(camera) != null),
         mode,
+        accent: toy.accent,
       );
     };
   }

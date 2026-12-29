@@ -320,11 +320,13 @@ class SetupHarness {
     await tester.pumpWidget(UncontrolledProviderScope(
       container: container,
       child: Consumer(builder: (context, ref, _) {
-        final toy =
-            ref.watch(settingsProvider.select((s) => s.look)) == AppLook.toy;
+        final (look, colors) =
+            ref.watch(settingsProvider.select((s) => (s.look, s.colors)));
         return MaterialApp.router(
           debugShowCheckedModeBanner: false,
-          theme: toy ? ToyTheme.night : AppTheme.dark,
+          theme: look == AppLook.toy
+              ? ToyTheme.darkFor(oled: false, colors: colors)
+              : AppTheme.darkFor(oled: false, colors: colors),
           routerConfig: router,
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(context).copyWith(

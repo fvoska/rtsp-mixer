@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../look/app_look.dart';
 import 'app_typography.dart';
+import 'oklch.dart';
 import 'status_colors.dart';
+import 'theme_colors.dart';
+import 'toy_theme.dart' show LastTheme;
 
 /// The "Roomtone" palette: a petrol/teal identity built for a room that is
 /// dark most of the time the app is open, and for a phone that a parent picks
@@ -57,7 +61,109 @@ abstract final class AppTheme {
   /// reached: Flutter applies `darkTheme` both when the user picked
   /// [ThemeMode.dark] explicitly and when [ThemeMode.system] resolves dark
   /// from the OS, so a single swap covers both.
-  static ThemeData darkFor({required bool oled}) => oled ? darkOled : dark;
+  static ThemeData darkFor(
+      {required bool oled, ThemeColors colors = const ThemeColors()}) {
+    if (colors.isOriginal) return oled ? darkOled : dark;
+    return (oled ? _lastOled : _lastDark).of(
+        colors, () => _build(Brightness.dark, oled: oled, colors: colors));
+  }
+
+  static ThemeData lightFor(ThemeColors colors) => colors.isOriginal
+      ? light
+      : _lastLight.of(
+          colors, () => _build(Brightness.light, colors: colors));
+
+  static final _lastLight = LastTheme(),
+      _lastDark = LastTheme(),
+      _lastOled = LastTheme();
+
+  /// [colors] on the background family: hue and colourfulness, never the
+  /// lightness. The original has very little colour, so it can take a lot more
+  /// than the toy table.
+  static Color _tint(ThemeColors colors, Color color, Brightness brightness) =>
+      colors.tint(
+        color,
+        ground: brightness == Brightness.dark
+            ? _Roomtone.darkGround
+            : _Roomtone.lightGround,
+        weakest: 0.25,
+        strongest: 4,
+      );
+
+  /// The scheme in the colours somebody picked. The colours of trouble stay:
+  /// they mean something.
+  static ColorScheme _dressed(ColorScheme s, ThemeColors colors) {
+    if (colors.isOriginal) return s;
+    Color tint(Color c) => _tint(colors, c, s.brightness);
+    final base = s.copyWith(
+      surface: tint(s.surface),
+      onSurface: tint(s.onSurface),
+      surfaceContainerLowest: tint(s.surfaceContainerLowest),
+      surfaceContainerLow: tint(s.surfaceContainerLow),
+      surfaceContainer: tint(s.surfaceContainer),
+      surfaceContainerHigh: tint(s.surfaceContainerHigh),
+      surfaceContainerHighest: tint(s.surfaceContainerHighest),
+      onSurfaceVariant: tint(s.onSurfaceVariant),
+      outline: tint(s.outline),
+      outlineVariant: tint(s.outlineVariant),
+      inverseSurface: tint(s.inverseSurface),
+      onInverseSurface: tint(s.onInverseSurface),
+    );
+    final grounds = [base.surface, base.surfaceContainerLowest];
+    final wishes = (colors.main(AppLook.plain), colors.second(AppLook.plain));
+    final main = wishes.$1 == null
+        // Written at its original strength, but on another ground now.
+        ? readableOn(s.primary, grounds, contrast: 3.8)
+        : _calm(wishes.$1!, grounds, s);
+    final second = wishes.$2 == null
+        ? s.secondary
+        : _legible(wishes.$2!, grounds);
+    final mainBox = followColor(s.primaryContainer, s.primary, main);
+    final secondBox = followColor(s.secondaryContainer, s.secondary, second);
+    return base.copyWith(
+      primary: main,
+      onPrimary: inkOn(main, s.onPrimary, _otherInk(s.onPrimary)),
+      primaryContainer: mainBox,
+      onPrimaryContainer: readableOn(
+          followColor(s.onPrimaryContainer, s.primary, main), [mainBox]),
+      surfaceTint: main,
+      inversePrimary: readableOn(main, [base.inverseSurface]),
+      secondary: second,
+      onSecondary: inkOn(second, s.onSecondary, _otherInk(s.onSecondary)),
+      secondaryContainer: secondBox,
+      onSecondaryContainer: readableOn(
+          followColor(s.onSecondaryContainer, s.secondary, second),
+          [secondBox]),
+    );
+  }
+
+  static Color _otherInk(Color ink) => ink.computeLuminance() > 0.5
+      ? const Color(0xFF00201C)
+      : const Color(0xFFFFFFFF);
+
+  /// [wish] as the main colour: readable on [grounds], and turned away from
+  /// the colours that mean trouble. "Loud" must not look like "Reconnecting".
+  static Color _calm(Color wish, List<Color> grounds, ColorScheme s) {
+    final start = Oklch.of(wish);
+    // A grey one has no hue to turn, and nothing here is grey.
+    for (var turn = 0; turn <= 180; turn += 4) {
+      for (final hue in [start.h + turn, start.h - turn]) {
+        final color =
+            _legible(Oklch(start.l, start.c, hue).toColor(), grounds);
+        if (colorDistance(color, s.tertiary) >= 0.08 &&
+            colorDistance(color, s.error) >= 0.08) {
+          return color;
+        }
+      }
+    }
+    return _legible(wish, grounds);
+  }
+
+  /// Reads on [grounds], and still leaves an ink that reads on it: a colour in
+  /// the middle between black and white carries neither.
+  static Color _legible(Color color, List<Color> grounds) =>
+      readableOn(color, grounds,
+          contrast: grounds.first.computeLuminance() < 0.18 ? 5.2 : 4.5);
 
   static ColorScheme _darkScheme() => const ColorScheme(
         brightness: Brightness.dark,
@@ -149,6 +255,18 @@ abstract final class AppTheme {
         scrim: Color(0xFF000000),
       );
 
+  /// The colours alone, for whoever wants to show them before they are worn.
+  static ColorScheme schemeFor(Brightness brightness,
+          {bool oled = false, ThemeColors colors = const ThemeColors()}) =>
+      _dressed(
+        brightness == Brightness.light
+            ? _lightScheme()
+            : oled
+                ? _oledScheme()
+                : _darkScheme(),
+        colors,
+      );
+
   static const _button = Size(64, 48);
   static final _corners =
       RoundedRectangleBorder(borderRadius: BorderRadius.circular(10));
@@ -156,27 +274,27 @@ abstract final class AppTheme {
   /// [oled] only ever applies to [Brightness.dark] — there is no low-luminance
   /// variant of a light theme, so it is ignored for light and the light build
   /// stays byte-identical.
-  static ThemeData _build(Brightness brightness, {bool oled = false}) {
+  static ThemeData _build(Brightness brightness,
+      {bool oled = false, ThemeColors colors = const ThemeColors()}) {
     final isDark = brightness == Brightness.dark;
     final isOled = isDark && oled;
-    final colorScheme = isDark
-        ? (isOled ? _oledScheme() : _darkScheme())
-        : _lightScheme();
-    final ground = isOled
+    final colorScheme = schemeFor(brightness, oled: oled, colors: colors);
+    Color tint(Color color) => _tint(colors, color, brightness);
+    final ground = tint(isOled
         ? _Roomtone.oledGround
         : isDark
             ? _Roomtone.darkGround
-            : _Roomtone.lightGround;
-    final nav = isOled
+            : _Roomtone.lightGround);
+    final nav = tint(isOled
         ? _Roomtone.oledNav
         : isDark
             ? _Roomtone.darkNav
-            : _Roomtone.lightNav;
-    final hairline = isOled
+            : _Roomtone.lightNav);
+    final hairline = tint(isOled
         ? _Roomtone.oledHairline
         : isDark
             ? _Roomtone.darkHairline
-            : _Roomtone.lightHairline;
+            : _Roomtone.lightHairline);
 
     final text = AppTypography.textTheme(brightness);
     OutlineInputBorder field(Color color, double width) => OutlineInputBorder(
