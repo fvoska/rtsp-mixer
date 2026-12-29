@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/foundation.dart' show listEquals, mapEquals;
 import 'package:flutter/material.dart' show ThemeMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -33,6 +33,14 @@ ThemeMode _themeModeFromName(Object? raw) {
 /// Tolerant list decode: anything that is not a list of strings is skipped.
 List<String> _stringList(Object? raw) =>
     raw is List ? raw.whereType<String>().toList() : const [];
+
+/// Tolerant map decode, like [_stringList].
+Map<String, String> _stringMap(Object? raw) => {
+      if (raw is Map)
+        for (final e in raw.entries)
+          if ((e.key, e.value) case (final String key, final String value))
+            key: value,
+    };
 
 /// Tolerant bool decode: anything that is not a real `true` reads as false.
 bool _boolOrFalse(Object? raw) => raw is bool && raw;
@@ -165,6 +173,10 @@ class AppSettings {
   /// they drag something; cameras missing from it go last.
   final List<String> cameraOrder;
 
+  /// The quality of the picture somebody chose, by camera id. A camera that is
+  /// not in here is on Auto.
+  final Map<String, String> qualities;
+
   const AppSettings({
     this.useRtsp = false,
     this.audioBufferSeconds = 0.5,
@@ -181,6 +193,7 @@ class AppSettings {
     this.cameraSort = CameraSort.custom,
     this.cameraSortDays = kDefaultCameraSortDays,
     this.cameraOrder = const [],
+    this.qualities = const {},
   });
 
   AppSettings copyWith({
@@ -199,6 +212,7 @@ class AppSettings {
     CameraSort? cameraSort,
     int? cameraSortDays,
     List<String>? cameraOrder,
+    Map<String, String>? qualities,
   }) =>
       AppSettings(
         useRtsp: useRtsp ?? this.useRtsp,
@@ -217,6 +231,7 @@ class AppSettings {
         cameraSort: cameraSort ?? this.cameraSort,
         cameraSortDays: cameraSortDays ?? this.cameraSortDays,
         cameraOrder: cameraOrder ?? this.cameraOrder,
+        qualities: qualities ?? this.qualities,
       );
 
   @override
@@ -237,7 +252,8 @@ class AppSettings {
           outputLoss == other.outputLoss &&
           cameraSort == other.cameraSort &&
           cameraSortDays == other.cameraSortDays &&
-          listEquals(cameraOrder, other.cameraOrder);
+          listEquals(cameraOrder, other.cameraOrder) &&
+          mapEquals(qualities, other.qualities);
 
   @override
   int get hashCode => Object.hash(
@@ -256,6 +272,8 @@ class AppSettings {
         cameraSort,
         cameraSortDays,
         Object.hashAll(cameraOrder),
+        Object.hashAllUnordered(
+            [for (final e in qualities.entries) Object.hash(e.key, e.value)]),
       );
 
   Map<String, dynamic> toJson() => {
@@ -274,6 +292,7 @@ class AppSettings {
         'cameraSort': cameraSortToName(cameraSort),
         'cameraSortDays': cameraSortDays,
         'cameraOrder': cameraOrder,
+        'qualities': qualities,
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> json) => AppSettings(
@@ -308,6 +327,7 @@ class AppSettings {
           kMaxCameraSortDays.toDouble(),
         ).round(),
         cameraOrder: _stringList(json['cameraOrder']),
+        qualities: _stringMap(json['qualities']),
       );
 }
 
@@ -440,6 +460,19 @@ class SettingsNotifier extends Notifier<AppSettings> {
   void setCameraOrder(List<String> ids) {
     state = state.copyWith(cameraOrder: List.unmodifiable(ids));
     appLog('SETTINGS', 'Camera order: ${ids.length} cameras');
+    _save();
+  }
+
+  /// Null for Auto.
+  void setQuality(String cameraId, String? quality) {
+    state = state.copyWith(
+      qualities: Map.unmodifiable({
+        for (final e in state.qualities.entries)
+          if (e.key != cameraId) e.key: e.value,
+        cameraId: ?quality,
+      }),
+    );
+    appLog('SETTINGS', 'Picture quality of $cameraId: ${quality ?? 'auto'}');
     _save();
   }
 

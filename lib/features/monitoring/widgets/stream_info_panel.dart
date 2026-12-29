@@ -93,7 +93,7 @@ class StreamInfoPanel extends StatelessWidget {
 
     // Video section (only when video preview is active)
     if (showVideoInfo) {
-      final videoParts = <String>[];
+      final videoParts = <String>[?cameraState.pictureQuality];
       if (si.videoCodec != null) videoParts.add(si.videoCodec!);
       if (si.width != null && si.height != null) videoParts.add('${si.width}x${si.height}');
       if (si.fps != null && si.fps! > 0) videoParts.add('${si.fps!.toStringAsFixed(1)} fps');

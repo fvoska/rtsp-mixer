@@ -6,6 +6,7 @@ import '../../../core/providers/settings_provider.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/toy_theme.dart';
 import '../../cameras/models/protect_camera.dart';
+import '../../monitoring/helpers/picture_quality.dart';
 import '../../monitoring/models/player_state.dart';
 import '../../monitoring/providers/audio_player_provider.dart';
 import '../../monitoring/widgets/remove_camera_dialog.dart';
@@ -229,67 +230,82 @@ class _RoomDetails extends StatelessWidget {
   }
 }
 
-/// Choose the quality of one room's stream. [onPick] gets the new quality,
-/// never the one that is already on.
-Future<void> showRoomQuality(
-  BuildContext context, {
-  required String cameraId,
-  required ValueChanged<String> onPick,
-}) =>
+/// Choose the quality of one room's picture. It is remembered, and a picture
+/// that is on follows within a second.
+Future<void> showRoomQuality(BuildContext context, {required String cameraId}) =>
     _showRoomSheet(
       context,
       cameraId: cameraId,
-      builder: (context, _, room) => _RoomQuality(
-        room: room,
-        onPick: (quality) {
-          Navigator.of(context).pop();
-          if (quality != room.activeQuality) onPick(quality);
-        },
-      ),
+      builder: (context, ref, room) {
+        final (chosen, saver) = ref.watch(settingsProvider
+            .select((s) => (s.qualities[cameraId], s.batterySaverMode)));
+        return _RoomQuality(
+          room: room,
+          chosen: chosen,
+          batterySaver: saver,
+          onPick: (quality) {
+            Navigator.of(context).pop();
+            if (quality != chosen) {
+              ref.read(settingsProvider.notifier).setQuality(cameraId, quality);
+            }
+          },
+        );
+      },
     );
 
 class _RoomQuality extends StatelessWidget {
-  const _RoomQuality({required this.room, required this.onPick});
+  const _RoomQuality({
+    required this.room,
+    required this.chosen,
+    required this.batterySaver,
+    required this.onPick,
+  });
 
   final CameraAudioState room;
-  final ValueChanged<String> onPick;
 
-  static String _word(String quality) {
-    final q = quality.trim();
-    return q.isEmpty ? 'Standard' : q[0].toUpperCase() + q.substring(1);
-  }
+  /// Null for Auto.
+  final String? chosen;
+  final bool batterySaver;
+  final ValueChanged<String?> onPick;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final name = roomName(room);
+    final ladder = qualityLadder(room.availableQualities.keys);
+    // One that the camera no longer offers counts as Auto.
+    final on = ladder.contains(chosen) ? chosen : null;
+    final now = room.pictureQuality;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text('$name quality', style: theme.textTheme.titleLarge),
+        Text('${roomName(room)} quality', style: theme.textTheme.titleLarge),
         const SizedBox(height: Spacing.xs),
         Text(
-          room.isLive
-              ? 'Changing it reconnects the camera: $name goes quiet for a '
-                  'moment. Other rooms keep playing.'
-              : 'You can change it once $name is live again.',
+          'For the picture. The sound is the same in all of them and keeps '
+          'playing.',
           style: theme.textTheme.bodyMedium?.copyWith(color: context.toy.soft),
         ),
         const SizedBox(height: Spacing.sm),
-        for (final quality in room.availableQualities.keys)
+        for (final quality in [null, ...ladder])
           MergeSemantics(
             child: Semantics(
               inMutuallyExclusiveGroup: true,
-              checked: quality == room.activeQuality,
+              checked: quality == on,
               child: ListTile(
                 contentPadding: const EdgeInsets.symmetric(horizontal: 4),
                 minTileHeight: 56,
-                enabled: room.isLive,
-                leading: Icon(quality == room.activeQuality
+                leading: Icon(quality == on
                     ? Icons.radio_button_checked
                     : Icons.radio_button_unchecked),
-                title: Text(_word(quality)),
+                title: Text(quality == null ? 'Auto' : qualityWord(quality)),
+                subtitle: quality != null
+                    ? null
+                    : Text(batterySaver
+                        ? '${qualityWord(ladder.last)} while battery saver is on'
+                        : on == null && now != null
+                            ? 'Follows the network, now ${qualityWord(now)}'
+                            : 'Follows the network'),
                 onTap: () => onPick(quality),
               ),
             ),

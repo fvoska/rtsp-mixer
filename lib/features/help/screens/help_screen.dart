@@ -193,10 +193,10 @@ class HelpScreen extends StatelessWidget {
           icon: Icons.alt_route_outlined,
           title: 'How the app picks an address',
           children: [
-            _Note('Every time a stream connects — at start, after a '
-                'drop, and on quality changes — the app tries up to '
-                'three addresses in order and plays the first one '
-                'that actually delivers data:'),
+            _Note('Every time a stream connects — at start and after a '
+                'drop — the app tries up to three addresses in order '
+                'and plays the first one that actually delivers '
+                'data:'),
             SizedBox(height: Spacing.sm),
             _Step(1, 'Local address. For manual cameras this is the '
                 'URL you entered. For UniFi cameras the console '
