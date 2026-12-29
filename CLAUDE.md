@@ -159,7 +159,11 @@ A live stream's demuxer packet cache can only grow: mpv reads as fast as the net
 
 - With `cache=yes`, `demuxer-readahead-secs` is **ignored** (`cache-secs`, default ~1000 s, wins); only `demuxer-max-bytes` bounds the cache. Keep that cap generous so a backlog stays *visible* in `demuxer-cache-duration` instead of backing up into the TCP socket.
 - media_kit sets `cache-on-disk=yes` on every player; `_applyPlaybackTuning` pins it to `no`.
-- Catch-up is a `speed` nudge (`DriftWatchdog`, `lib/features/monitoring/services/drift_watchdog.dart`): `audio-pitch-correction` auto-inserts mpv's **built-in** `scaletempo2` (mpv C code, not an FFmpeg lavfi filter, so the stripped FFmpeg build is irrelevant). stop+open is the last resort, only past a 10 s hard limit — never the first response to lag.
+- A weak WiFi does not slow a stream down, it stops it: TCP doubles its wait with every packet lost again (0.2 s, 0.4 … 6.4), so nothing comes for 6, 13 or 27 s and then all of it at once. That connection is fine again. `DriftWatchdog` therefore skips (`drop-buffers`, live within half a second) and reconnects only when that did not help.
+- After an outage TCP may wait as long again although the way is free. `StallBreaker` tries the way itself while nothing arrives and has the room reconnected the moment it is open. When the way was never gone the fault is at the camera or the console; a new connection would only add a gap.
+- The sound has a connection of its own that asks for nothing else (`allowed_media_types=audio`, `_soundOnlyFor`); with `vid=no` alone the picture is still sent, a hundred times the data. The meter does the same. A camera that cannot be opened that way is asked for everything (`_noteOpened`). A picture is a separate player (`PictureStream`), so it can neither delay nor interrupt the sound. Never put the two back into one stream.
+- Skips and stalls are written down with `missedDetail`: that sound was never heard, so the session counts it as a drop although the connection held.
+- Catch-up is a `speed` nudge (`DriftWatchdog`, `lib/features/monitoring/services/drift_watchdog.dart`): `audio-pitch-correction` auto-inserts mpv's **built-in** `scaletempo2` (mpv C code, not an FFmpeg lavfi filter, so the stripped FFmpeg build is irrelevant). Past a 5 s limit it skips; stop+open is the last resort, never the first response to lag.
 - `StreamMode.realtime`: `cache-pause=no` (a dropout beats a pause), lavf `fflags=+nobuffer`, trim to ~0.2 s. `StreamMode.buffered`: mpv's native jitter buffer, `cache-pause=yes` + `cache-pause-initial=yes` + `cache-pause-wait=<bufferedDelaySeconds>`, trim back to that depth.
 - `audio-buffer` (the "Audio buffer" slider) is the decoded-sample buffer in front of the device. It is unrelated to the packet cache; never compare the two.
 
@@ -167,7 +171,7 @@ A live stream's demuxer packet cache can only grow: mpv reads as fast as the net
 
 `ZoomSurface` (`lib/features/monitoring/widgets/zoom_surface.dart`; used by `ToyPictureScreen`, the full screen of both looks, and by `CroppedPicture`, the pictures on the monitor) replaces `InteractiveViewer`, which loses to the page around it: `Scrollable` claims a vertical drag after 18 px (a scale needs 36), and while it moves it ignores new pointers on its content, so the second finger of a pinch never arrives. Hence the pinch follows raw touches through a global pointer route and holds the page; one finger pans only while the picture is zoomed and not at that edge. The view is stored as a scale plus a centre in fractions of the picture (`VideoView`), per camera id, under the storage key `video_views`. Never store pixels: the frame size differs between phone, tablet and orientation.
 
-Always build the picture with `cameraVideo()` (`CameraPicture` on the monitor): media_kit's `Video` pauses its player when the app goes to the background (and never resumes it), and that player is also the sound of the room.
+Always build the picture with `cameraVideo()` (`CameraPicture` on the monitor): media_kit's `Video` pauses its player when the app goes to the background and never resumes it.
 
 ### Looks
 
@@ -200,6 +204,10 @@ Always through `levelBars(history, count, total: levelSamples)`. Bars are tied t
 Everything that opens or closes players goes through `AudioPlayerNotifier._runLifecycle`. Code outside it uses `SessionStarter` to start and stop, never `startMonitoring` or `stopMonitoringAndCleanup` directly. Two of these steps at once leave a player nobody owns, which keeps sounding after Stop. Every surface that names the state of a session uses `sessionStatusOf`/`monitorTitle`; a connected room that sends no sound is `SessionStatus.silent`, not healthy.
 
 A start puts every chosen room into the state as `connecting` before the first one opens, and connects them one after the other through `_connectCard`, which writes onto the card that is there by then. Never replace the whole list afterwards: rooms may have been muted, removed or added meanwhile.
+
+### Logs
+
+Everything goes through `appLog`, which takes passwords, tokens and stream keys out (`withoutSecrets`) before anything is shown, stored or handed on; add a pattern there when a new kind of secret can end up in a line. While a session runs `SessionLog` also writes every line to a file of its own (`session_logs/<id>.log`, the last 30, middle cut out beyond 600 KB) and goes on with it when the app was ended and resumes. It must not use `appLog` itself. `SessionPulse` adds the state of every room every 5 minutes and says when the app stood still. `sessionReport` is what a session saves to a file.
 
 ### Phone turned down
 

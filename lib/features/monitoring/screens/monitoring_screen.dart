@@ -162,6 +162,8 @@ class _MonitoringScreenState extends ConsumerState<MonitoringScreen>
     } catch (e) {
       appLog('UI', 'Video ${on ? "on" : "off"} failed for $cameraId: $e');
     }
+    // Every time it is switched on the picture is a new one.
+    if (mounted) setState(() {});
   }
 
   /// Keeps the picture choices in step with the cameras in the session.
@@ -215,7 +217,7 @@ class _MonitoringScreenState extends ConsumerState<MonitoringScreen>
     try {
       final controller =
           ref.read(audioPlayerProvider.notifier).getVideoController(cameraId);
-      return controller == null ? null : CameraPicture(controller);
+      return controller == null ? null : CameraPicture(controller, key: ObjectKey(controller));
     } catch (e) {
       appLog('UI', 'No picture for $cameraId: $e');
       return null;

@@ -284,11 +284,13 @@ class _Room {
             HealthEventType.zombieDetected ||
             HealthEventType.reconnectAttempt:
         if (_kind == StretchKind.live) {
-          _lost = m;
+          _lost = _goesOnFrom(m) ?? m;
           _turn(StretchKind.dropped, m.at);
         } else {
           _struggling = true;
         }
+      case HealthEventType.driftResync:
+        if (missedIn(e.detail) case final gap?) _missed(m, gap);
       case HealthEventType.monitoringStopped:
         _endDrop(m, DropEnding.removed);
         _turn(StretchKind.off, m.at);
@@ -297,6 +299,37 @@ class _Room {
       case _:
         break;
     }
+  }
+
+  /// A gap that was just noted and led to a new connection is one drop, not
+  /// two: where it began.
+  _Moment? _goesOnFrom(_Moment m) {
+    final last = _drops.lastOrNull;
+    final gap = last?.length;
+    if (last == null || gap == null || !_noted) return null;
+    if (m.at.difference(last.until) > const Duration(seconds: 1)) return null;
+    _drops.removeLast();
+    return _Moment(last.at, m.raw.subtract(gap), m.clock.subtract(gap), m.era);
+  }
+
+  /// The latest drop is one of [_missed].
+  bool _noted = false;
+
+  /// The connection held, but [gap] of sound came too late to be played. Known
+  /// only once it is over.
+  void _missed(_Moment m, Duration gap) {
+    if (_kind != StretchKind.live) return;
+    var from = m.at.subtract(gap);
+    if (from.isBefore(_since)) from = _since;
+    _turn(StretchKind.dropped, from);
+    _drops.add(Drop(
+      at: from,
+      until: m.at,
+      length: gap,
+      ending: DropEnding.back,
+    ));
+    _noted = true;
+    _turn(StretchKind.live, m.at);
   }
 
   /// Written after the attempt to connect, whether or not that worked.
@@ -338,6 +371,7 @@ class _Room {
     final lost = _lost;
     if (lost == null) return;
     _lost = null;
+    _noted = false;
     _drops.add(Drop(
       at: lost.at,
       until: m.at,

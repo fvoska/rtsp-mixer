@@ -67,6 +67,36 @@ void main() {
     expect(s.rooms.single.drops.single.length, const Duration(seconds: 3));
   });
 
+  test('sound that came too late was not heard, though the line held', () {
+    final s = summarizeSession(session(events: [
+      ...begin(night, ['a']),
+      event(HealthEventType.driftResync, at(1, 0, 20), 'a', missedDetail(13.6)),
+      event(HealthEventType.driftResync, at(3, 0), 'a', missedDetail(27.4)),
+    ]));
+    final room = s.rooms.single;
+    expect(room.drops.map((d) => d.length!.inMilliseconds), [13600, 27400]);
+    expect(room.drops.first.until, at(1, 0, 20));
+    expect(room.drops.first.ending, DropEnding.back);
+    expect(room.stretches.last.kind, StretchKind.live);
+    expectWhole(s);
+  });
+
+  test('a gap that led to a new connection is one drop', () {
+    final s = summarizeSession(session(events: [
+      ...begin(night, ['a']),
+      event(HealthEventType.driftResync, at(1, 0, 10), 'a', missedDetail(6.5)),
+      event(HealthEventType.reconnectAttempt, at(1, 0, 10), 'a'),
+      back('a', at(1, 0, 11)),
+      // Much later: another matter.
+      lost('a', at(2, 0)),
+      back('a', at(2, 0, 4)),
+    ]));
+    final room = s.rooms.single;
+    expect(room.drops.map((d) => d.length!.inMilliseconds), [7500, 4000]);
+    expect(room.stretches.last.kind, StretchKind.live);
+    expectWhole(s);
+  });
+
   test('drops of several rooms at once are one outage', () {
     final s = summarizeSession(session(
       cameras: const [nursery, bigKid],

@@ -88,6 +88,7 @@ The scenes in these pictures are drawn.
 
 The whole point: you fall asleep trusting it's still listening.
 
+- **Made for weak WiFi** — at night only the sound is fetched, about 0.03 Mbit/s a room instead of several with the picture. After a stall the app jumps back to live on the same connection, and after an outage it reconnects the moment the network is back. A picture has a connection of its own and never holds up the sound.
 - **Auto-reconnect** with exponential backoff and retry-forever — a dropped stream comes back on its own.
 - **Zombie-stream detection** catches connections that are TCP-open but silently dead and forces a real reconnect.
 - **Live-edge catch-up** — every stall leaves a little backlog; the player quietly speeds up (pitch-corrected) until it's back at the live edge, and only rebuilds the connection if the backlog is too big to trim.
@@ -108,7 +109,8 @@ The whole point: you fall asleep trusting it's still listening.
 Know it's working — and know why if it isn't.
 
 - **Every session at a glance** — as a cassette or a chart, with a timeline per room that shows when it dropped and how long it was gone.
-- **What happened, in plain words** — open a session for the full log: connection lost, trying again, back again. Up to 100 sessions are kept.
+- **What happened, in plain words** — open a session for everything that happened: connection lost, trying again, back again. Up to 100 sessions are kept.
+- **A full log per session** — for the last 30, with the state of every room every 5 minutes, to read, filter or save to a file when a night went wrong. Passwords and stream keys are taken out.
 - **Never a false all-clear** — a room that is connected but silent, muted or turned down to 0 is named as such in the app and in the notification.
 - **Active-session mini-bar** that keeps the current session in reach as you move between tabs.
 - **Live log viewer** with filtering and color-coded severity.

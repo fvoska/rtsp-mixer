@@ -31,7 +31,10 @@ import '../services/alert_policy.dart';
 import '../services/audio_handler.dart';
 import '../services/connectivity_listener.dart';
 import '../services/drift_watchdog.dart';
+import '../services/picture_stream.dart';
 import '../services/reconnect_supervisor.dart';
+import '../services/session_pulse.dart';
+import '../services/stall_breaker.dart';
 import '../services/volume_alert.dart';
 import '../services/zombie_watchdog.dart';
 import 'health_events_provider.dart';
@@ -44,7 +47,14 @@ final audioPlayerProvider =
 
 class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
   final Map<String, Player> _players = {};
-  final Map<String, VideoController> _videoControllers = {};
+  final Map<String, PictureStream> _pictures = {};
+
+  /// Cameras that could not be opened for their sound alone, which some do not
+  /// support or do not have: these are asked for everything.
+  final Set<String> _wantsAllMedia = {};
+
+  /// Cameras for which it has worked. A failure later is the network's.
+  final Set<String> _soundOnlyWorked = {};
   final List<StreamSubscription<dynamic>> _subscriptions = [];
   Timer? _levelPollTimer;
   final Map<String, double> _lastAudioPts = {};
@@ -67,7 +77,8 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
   final Map<String, PcmLevelTap> _levelTaps = {};
   final Map<String, DateTime> _lastTapAttempt = {};
 
-  /// Cameras whose last tap never delivered with the fast stream probe. Their
+  /// Cameras whose last tap never delivered with the fast stream probe and
+  /// without the video. Their
   /// next tap probes the stream in full: slower to start, but it copes with a
   /// source that does not describe its audio up front.
   final Set<String> _tapNeedsFullProbe = {};
@@ -182,10 +193,11 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
 
   /// Live-edge guard. Tier 1 nudges `speed` (mpv's built-in scaletempo2
   /// keeps the pitch) until the demuxer backlog is back at the mode's
-  /// target; tier 2 — a backlog too large to trim — is the only path that
-  /// still stop+opens, via the supervisor's 'drift' cause.
+  /// target; tier 2 throws away a backlog too large to trim; only when that
+  /// does not help, tier 3 stop+opens, via the supervisor's 'drift' cause.
   late final DriftWatchdog _driftWatchdog = DriftWatchdog(
     onSetSpeed: _setPlaybackSpeed,
+    onSkip: _skipToLive,
     onFire: (cameraId, detail) {
       try {
         ref.read(healthEventsProvider.notifier).record(HealthEvent(
@@ -232,6 +244,73 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
         appLog('DRIFT', '$cameraId: speed=$speed failed (non-fatal): $e');
       }
     }();
+  }
+
+  /// While a room stands still: see [StallBreaker].
+  late final StallBreaker _stallBreaker = StallBreaker(
+    onBack: (cameraId, quiet) {
+      _recordMissed(cameraId, quiet.inMilliseconds / 1000);
+      _reconnectSupervisor.requestReconnect(cameraId,
+          cause: 'stalled', immediate: true);
+      unawaited(_pictures[cameraId]?.open());
+    },
+  );
+
+  void _recordMissed(String cameraId, double seconds) {
+    try {
+      ref.read(healthEventsProvider.notifier).record(HealthEvent(
+            timestamp: DateTime.now(),
+            type: HealthEventType.driftResync,
+            cameraId: cameraId,
+            cameraName: _findCameraName(cameraId),
+            detail: missedDetail(seconds),
+          ));
+    } catch (e) {
+      appLog('DRIFT', '$cameraId: gap not recorded (continuing): $e');
+    }
+  }
+
+  /// Tier-2 callback: throw away [seconds] of sound that came too late.
+  /// `drop-buffers` is an mpv core command made for streams that cannot seek;
+  /// the connection stays. When it fails the watchdog sees the backlog still
+  /// there a second later and falls back to a reconnect.
+  void _skipToLive(String cameraId, double seconds) {
+    final player = _players[cameraId];
+    if (player == null) return;
+    unawaited(() async {
+      try {
+        await (player.platform as NativePlayer).command(['drop-buffers']);
+      } catch (e) {
+        appLog('DRIFT', '$cameraId: drop-buffers failed (non-fatal): $e');
+      }
+    }());
+    try {
+      // The meters have connections of their own. All of them quiet: the WiFi
+      // of this phone. Only that of this room: its camera.
+      final gaps = [
+        for (final e in _meterGaps.entries)
+          '${_findCameraName(e.key) ?? e.key} '
+              '${(e.value.inMilliseconds / 1000).toStringAsFixed(1)}s',
+      ];
+      _meterGaps.clear();
+      appLog('DRIFT', 'Longest gap of the meters since the last skip: '
+          '${gaps.isEmpty ? 'unknown' : gaps.join(', ')}');
+    } catch (e) {
+      appLog('DRIFT', '$cameraId: gaps not logged (continuing): $e');
+    }
+    _recordMissed(cameraId, seconds);
+  }
+
+  /// How long the meter of a room went without sound at most, since the last
+  /// skip of any room.
+  final Map<String, Duration> _meterGaps = {};
+
+  void _noteMeterGap(String cameraId, PcmLevelTap tap) {
+    if (!tap.hasDelivered) return;
+    final gap = tap.sinceData;
+    if (gap > (_meterGaps[cameraId] ?? Duration.zero)) {
+      _meterGaps[cameraId] = gap;
+    }
   }
 
   // RELY-01 D-04: 5-min one-shot per-camera alert policy.
@@ -286,7 +365,8 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
         sub.cancel();
       }
       _subscriptions.clear();
-      _videoControllers.clear();
+      _disposeAllPictures();
+      try { _stallBreaker.resetAll(); } catch (_) {}
       for (final p in _players.values) {
         p.dispose();
       }
@@ -361,9 +441,9 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
   /// Expose players for video preview widgets.
   Player? getPlayer(String cameraId) => _players[cameraId];
 
-  /// Get the VideoController for a camera (created at player init time).
+  /// The picture of a camera; null while it is off.
   VideoController? getVideoController(String cameraId) =>
-      _videoControllers[cameraId];
+      _pictures[cameraId]?.controller;
 
   int _cameraIndex(String cameraId) {
     final current = state.value;
@@ -505,7 +585,8 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
              log.text.contains('no frame'))) {
           return;
         }
-        // Windows: VideoController is created eagerly so a later
+        // Windows: the player of a picture has a render context; the others
+        // have none. Historically a VideoController was made eagerly so a later
         // user toggle to video=auto works without recreating the player,
         // but with vid=no the EGL surface init fails harmlessly. Filter the
         // dxva2-egl "Failed to create EGL surface" line so it doesn't spam
@@ -762,8 +843,8 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
   /// Single source of the per-camera connect logic shared by
   /// [startMonitoring] (looped over the whole selection) and
   /// [addCameraToSession] (one camera into a live mix). Builds the
-  /// local/remote/override candidate maps, registers the [Player],
-  /// [VideoController] and stream listeners, runs the ordered-candidate open
+  /// local/remote/override candidate maps, registers the [Player]
+  /// and stream listeners, runs the ordered-candidate open
   /// and — on TOTAL failure — leaves the camera in `error` with supervisor +
   /// alert handoff. Never throws: a failed open is captured in the returned
   /// state so it can never tear down an already-running stream (CLAUDE.md
@@ -885,11 +966,12 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
       final nativePlayer = player.platform as NativePlayer;
       // Apply tuning properties. Idempotent helper — reused on every reconnect
       // to hedge against mpv property resets across open() (RESEARCH §Pitfall 3).
-      await _applyPlaybackTuning(nativePlayer);
-
-      // Create VideoController BEFORE open so the render context exists.
-      // This is required for vid=auto to work later.
-      _videoControllers[camera.id] = VideoController(player);
+      // Without a microphone there would be nothing to ask for.
+      if (!camera.isMicEnabled) _wantsAllMedia.add(camera.id);
+      await _applyPlaybackTuning(nativePlayer,
+          soundOnly: _soundOnlyFor(camera.id, url));
+      // This player is the sound. Pictures have their own, see PictureStream.
+      await nativePlayer.setProperty('vid', 'no');
 
       // Never two players for one room: nobody could stop the first any more.
       final orphan = _players[camera.id];
@@ -924,10 +1006,7 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
         _reconnectSupervisor.cancel(camera.id);
       } catch (_) {}
 
-      // Disable video after open if not previewing (audio-only mode).
-      if (!videoPreview) {
-        await nativePlayer.setProperty('vid', 'no');
-      }
+      _noteOpened(camera.id, true);
 
       camState = camState.copyWith(
         connectionStatus: CameraConnectionStatus.playing,
@@ -959,17 +1038,7 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
         connectionStatus: CameraConnectionStatus.error,
         errorMessage: e.toString(),
       );
-      // The switch-off above was never reached, and a reconnect restores
-      // whatever it finds: without this the room would decode video nobody
-      // sees for the rest of the night.
-      if (!videoPreview) {
-        try {
-          final failed = _players[camera.id]?.platform;
-          if (failed is NativePlayer) await failed.setProperty('vid', 'no');
-        } catch (vidErr) {
-          appLog('AUDIO', '$cameraName: vid=no after failed open: $vidErr');
-        }
-      }
+      _noteOpened(camera.id, false);
       // WR-01 fix: a failed initial open leaves the camera in `error` with
       // no supervisor or alert ownership. Hand off to both so D-04's 5-min
       // alert can fire and the supervisor's retry loop takes over.
@@ -986,7 +1055,28 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
       }
     }
 
+    if (videoPreview) {
+      // After this returned, as it needs the room to be there.
+      unawaited(Future(() => setVideoEnabledForCamera(camera.id, true)));
+    }
     return camState;
+  }
+
+  /// Whether to ask [url] for nothing but its sound. Unasked, a camera sends
+  /// its picture as well: 2 to 8 Mbit/s instead of 0.03, all night, on a WiFi
+  /// that may be weak, and the sound waits behind every late piece of it.
+  bool _soundOnlyFor(String cameraId, String? url) =>
+      !_wantsAllMedia.contains(cameraId) &&
+      !(url != null && isPeerStreamUrl(url));
+
+  void _noteOpened(String cameraId, bool worked) {
+    if (worked) {
+      if (!_wantsAllMedia.contains(cameraId)) _soundOnlyWorked.add(cameraId);
+    } else if (!_soundOnlyWorked.contains(cameraId)) {
+      // Take turns until one of them works: nobody can tell a camera that does
+      // not support this from one that is off.
+      if (!_wantsAllMedia.remove(cameraId)) _wantsAllMedia.add(cameraId);
+    }
   }
 
   /// Before the stream opens: a room that was muted or turned down last time
@@ -1074,7 +1164,9 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
         'Starting monitoring for ${selectedCameras.length} cameras '
         '(video=$videoPreview, rtsp=${settings.useRtsp}, '
         'mode=${streamModeToName(settings.streamMode)}, '
-        'delay=${settings.bufferedDelaySeconds}s, buffer=${settings.audioBufferSeconds}s)');
+        'delay=${settings.bufferedDelaySeconds}s, buffer=${settings.audioBufferSeconds}s, '
+        'saver=${settings.batterySaverMode}, '
+        'output lost=${settings.outputLoss.name})');
 
     // 260514-siv: begin a new persisted session BEFORE recording the first
     // event, so the monitoringStarted event lands in the new session rather
@@ -1147,6 +1239,7 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
   /// ticks (2 s) to keep the fast path cheap enough to run all night.
   static const _pollInterval = kLevelPollInterval;
   static const _metadataEveryNthTick = 8;
+  static const _pictureEveryNthTick = 4;
 
   /// Android reports changes of the volume; this is for one it did not.
   static const _volumeEveryNthTick = 60;
@@ -1154,7 +1247,25 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
   void _startLevelPolling() {
     _levelPollTimer?.cancel();
     _pollTick = 0;
-    _levelPollTimer = Timer.periodic(_pollInterval, (_) => _pollAudioLevels());
+    _pulse.start(DateTime.now());
+    _levelPollTimer = Timer.periodic(_pollInterval, (_) {
+      _beat();
+      _pollAudioLevels();
+    });
+  }
+
+  final _pulse = SessionPulse((line) => appLog('PULSE', line));
+
+  void _beat() {
+    try {
+      _pulse.beat(DateTime.now(), state.value?.cameras ?? const [], () {
+        final volume = ref.read(mediaVolumeProvider);
+        return 'App ${WidgetsBinding.instance.lifecycleState?.name ?? 'unknown'}, '
+            'media volume ${volume == null ? 'unknown' : '${(volume * 100).round()} %'}';
+      });
+    } catch (e) {
+      appLog('PULSE', 'Not taken (continuing): $e');
+    }
   }
 
   Future<void> _pollAudioLevels() async {
@@ -1186,7 +1297,11 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
     }
 
     for (final cam in current.cameras) {
+      if (_pollTick % _pictureEveryNthTick == 0) {
+        unawaited(_pictures[cam.cameraId]?.look(cam.activeStreamUrl));
+      }
       if (!cam.isLive) {
+        _stallBreaker.reset(cam.cameraId);
         _parkTap(cam.cameraId);
         continue;
       }
@@ -1313,14 +1428,15 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
           // only every Nth tick. The audio bitrate is refreshed every tick
           // since it was read above anyway and the details panel shows it.
           if (readMetadata) {
+            final seen = _pictures[cam.cameraId]?.native ?? np;
             final audioCodec = await _tryGetProperty(np, 'audio-codec-name');
-            final videoCodec = await _tryGetProperty(np, 'video-codec-name');
+            final videoCodec = await _tryGetProperty(seen, 'video-codec-name');
             final audioFormat = await _tryGetProperty(np, 'audio-params/format');
             final audioSampleRate = int.tryParse(await _tryGetProperty(np, 'audio-params/samplerate') ?? '');
             final audioChannelCount = int.tryParse(await _tryGetProperty(np, 'audio-params/channel-count') ?? '');
             final audioChannels = await _tryGetProperty(np, 'audio-params/hr-channels');
-            final width = int.tryParse(await _tryGetProperty(np, 'video-params/w') ?? '');
-            final height = int.tryParse(await _tryGetProperty(np, 'video-params/h') ?? '');
+            final width = int.tryParse(await _tryGetProperty(seen, 'video-params/w') ?? '');
+            final height = int.tryParse(await _tryGetProperty(seen, 'video-params/h') ?? '');
             final fps = double.tryParse(await _tryGetProperty(np, 'container-fps') ?? '');
             final videoBitrate = double.tryParse(await _tryGetProperty(np, 'video-bitrate') ?? '');
 
@@ -1378,6 +1494,10 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
         try {
           final cacheStr = await _tryGetProperty(np, 'demuxer-cache-duration');
           final cache = double.tryParse(cacheStr ?? '');
+          _stallBreaker.watch(cam.cameraId, cam.cameraName, cam.activeStreamUrl,
+              // Sound that is there and does not move is not the network's.
+              still: !flowing && (cache ?? 0) < 0.5,
+              now: DateTime.now());
           if (cache != null && cache.isFinite && cache >= 0) {
             final settings = ref.read(settingsProvider);
             final buffered = settings.streamMode == StreamMode.buffered;
@@ -1497,6 +1617,7 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
     try {
       var tap = _levelTaps[id];
       if (tap != null) {
+        _noteMeterGap(id, tap);
         String? drop;
         if (tap.url != url) {
           drop = 'stream URL changed';
@@ -1532,7 +1653,10 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
           cameraName: cam.cameraName,
           url: url,
           fastProbe: !_tapNeedsFullProbe.contains(id),
-          tune: (np) => _applyPlaybackTuning(np, forTap: true),
+          tune: (np) => _applyPlaybackTuning(np,
+              forTap: true,
+              soundOnly: !_tapNeedsFullProbe.contains(id) &&
+                  _soundOnlyFor(id, url)),
         );
         _levelTaps[id] = fresh;
         appLog('PCMTAP', '${cam.cameraName}: starting level tap');
@@ -1566,6 +1690,7 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
     _lastTapAttempt.clear();
     _tapNotLiveSince.clear();
     _tapNeedsFullProbe.clear();
+    _meterGaps.clear();
   }
 
   /// [cameraId] is not live. Keep its tap, if any, for [_tapNotLiveGrace] so a
@@ -1623,6 +1748,8 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
   Future<void> _applyPlaybackTuning(
     NativePlayer nativePlayer, {
     bool forTap = false,
+    bool soundOnly = false,
+    bool pictureOnly = false,
   }) async {
     final settings = ref.read(settingsProvider);
     final buffered = !forTap && settings.streamMode == StreamMode.buffered;
@@ -1630,8 +1757,27 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
     // own low-latency profile) stops lavf from holding packets during probe.
     await nativePlayer.setProperty(
       'demuxer-lavf-o',
-      buffered ? 'rtsp_transport=tcp' : 'rtsp_transport=tcp,fflags=+nobuffer',
+      [
+        'rtsp_transport=tcp',
+        if (!buffered) 'fflags=+nobuffer',
+        // With vid=no the picture is not decoded, but still sent. This does
+        // not even ask for it.
+        if (soundOnly) 'allowed_media_types=audio',
+        if (pictureOnly) 'allowed_media_types=video',
+      ].join(','),
     );
+    // The stream describes its sound itself; looking for more costs seconds
+    // of silence with every (re)connect. Both are the defaults otherwise, as
+    // a player is used again.
+    await nativePlayer.setProperty(
+        'demuxer-lavf-analyzeduration',
+        soundOnly
+            ? '0.1'
+            : pictureOnly
+                ? '1'
+                : '0');
+    await nativePlayer.setProperty(
+        'demuxer-lavf-probe-info', soundOnly ? 'nostreams' : 'auto');
     await nativePlayer.setProperty('cache', 'yes');
     // media_kit turns cache-on-disk on for every player; a live stream must
     // never be spooled to flash all night.
@@ -1709,20 +1855,9 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
     List<StreamCandidate> candidates,
   ) async {
     final nativePlayer = player.platform as NativePlayer;
-    // Capture the user's current video preference BEFORE stop() so reconnect
-    // doesn't silently disable a preview the user had toggled on.
-    // Pre-Phase-4 this method unconditionally forced vid=no on every reopen,
-    // which was harmless when reconnects were rare but turns the preview into
-    // a black screen now that the supervisor + watchdog reconnect aggressively.
-    String? priorVid;
-    try {
-      priorVid = await _tryGetProperty(nativePlayer, 'vid');
-    } catch (e) {
-      appLog('RECONNECT', '$cameraId: vid read failed (continuing): $e');
-    }
-
     appLog('RECONNECT',
-        '$cameraId: stop + reopen (${candidates.length} candidate(s), priorVid=$priorVid)');
+        '$cameraId: stop + reopen (${candidates.length} candidate(s), '
+        'sound only=${_soundOnlyFor(cameraId, candidates.first.url)})');
     try {
       await player.stop();
     } catch (e) {
@@ -1732,7 +1867,9 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
 
     // Re-apply tuning properties — hedge against Pitfall 3 (property reset).
     try {
-      await _applyPlaybackTuning(nativePlayer);
+      await _applyPlaybackTuning(nativePlayer,
+          soundOnly: _soundOnlyFor(cameraId, candidates.first.url));
+      await nativePlayer.setProperty('vid', 'no');
     } catch (e) {
       appLog('RECONNECT', '$cameraId: tuning re-apply failed (continuing): $e');
     }
@@ -1740,8 +1877,15 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
     // Try each candidate with a per-candidate 15s open timeout — mpv
     // network-timeout is broken for RTSP. Throws only when ALL candidates
     // fail, so the ReconnectSupervisor reschedules exactly as before.
-    final winner = await _openFirstCandidate(
-        player, cameraId, candidates, _reconnectOpenTimeout);
+    final StreamCandidate winner;
+    try {
+      winner = await _openFirstCandidate(
+          player, cameraId, candidates, _reconnectOpenTimeout);
+      _noteOpened(cameraId, true);
+    } catch (_) {
+      _noteOpened(cameraId, false);
+      rethrow;
+    }
 
     // A phone camera's status endpoint follows its stream URL.
     if (isPeerStreamUrl(winner.url)) {
@@ -1767,18 +1911,6 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
     } catch (e) {
       appLog('RECONNECT',
           '$cameraId: activeStreamUrl update failed (non-fatal): $e');
-    }
-
-    // Restore the video track selection. If the user had vid=no (audio-only,
-    // the default), keep it off. If they had vid=auto (preview on), put it
-    // back so the reconnect doesn't trash their video. Default to 'no' if the
-    // pre-stop read failed — preserves the original audio-only contract.
-    final restoreVid = (priorVid == 'auto' || priorVid == '1') ? 'auto' : 'no';
-    try {
-      await nativePlayer.setProperty('vid', restoreVid);
-    } catch (e) {
-      appLog('RECONNECT',
-          '$cameraId: vid=$restoreVid restore failed (non-fatal): $e');
     }
   }
 
@@ -2140,14 +2272,41 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
     }
   }
 
-  /// Enable or disable video decoding on a single player by camera ID.
+  /// Switch the picture of a camera on or off. The sound does not notice.
   Future<void> setVideoEnabledForCamera(String cameraId, bool enabled) async {
-    final player = _players[cameraId];
-    if (player == null) return;
-    final value = enabled ? 'auto' : 'no';
-    appLog('AUDIO', 'Setting vid=$value for camera $cameraId');
-    final nativePlayer = player.platform as NativePlayer;
-    await nativePlayer.setProperty('vid', value);
+    if (!enabled) {
+      _disposePicture(cameraId);
+      return;
+    }
+    if (_pictures.containsKey(cameraId)) return;
+    final idx = _cameraIndex(cameraId);
+    final cam = idx < 0 ? null : state.value?.cameras[idx];
+    final url = cam?.activeStreamUrl;
+    // Asked again once the room is live.
+    if (cam == null || url == null || url.isEmpty) return;
+    appLog('PICTURE', '${cam.cameraName}: on');
+    final picture = PictureStream(
+      player: _createPlayer(),
+      cameraName: cam.cameraName,
+      url: url,
+      tune: (np, {required pictureOnly}) => _applyPlaybackTuning(np,
+          forTap: true, pictureOnly: pictureOnly),
+    );
+    _pictures[cameraId] = picture;
+    await picture.open();
+  }
+
+  void _disposePicture(String cameraId) {
+    final picture = _pictures.remove(cameraId);
+    if (picture == null) return;
+    appLog('PICTURE', '${picture.cameraName}: off');
+    unawaited(picture.dispose());
+  }
+
+  void _disposeAllPictures() {
+    for (final id in _pictures.keys.toList()) {
+      _disposePicture(id);
+    }
   }
 
   Future<void> stopMonitoring() async {
@@ -2190,7 +2349,10 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
       sub.cancel();
     }
     _subscriptions.clear();
-    _videoControllers.clear();
+    _disposeAllPictures();
+    _wantsAllMedia.clear();
+    _soundOnlyWorked.clear();
+    _stallBreaker.resetAll();
     for (final player in _players.values) {
       await player.stop();
       await player.dispose();
@@ -2344,7 +2506,10 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
     LocalNotificationsManager.cancelAlert(cameraId);
 
     final player = _players.remove(cameraId);
-    _videoControllers.remove(cameraId);
+    _disposePicture(cameraId);
+    _wantsAllMedia.remove(cameraId);
+    _soundOnlyWorked.remove(cameraId);
+    _stallBreaker.reset(cameraId);
     _lastAudioPts.remove(cameraId);
     _levelTrackers.remove(cameraId);
     _levelSources.remove(cameraId);
