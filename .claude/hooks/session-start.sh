@@ -30,9 +30,12 @@ ARCHIVE_URL="https://storage.googleapis.com/flutter_infra_release/releases/stabl
 log() { echo "[session-start] $*"; }
 
 # --- Install Flutter (skip if the pinned version is already present) ----------
+# The SDK names its version in bin/cache/flutter.version.json; the plain
+# `version` file older releases had in the root is gone.
 installed_version=""
 if [ -x "${FLUTTER_BIN}/flutter" ]; then
-  installed_version="$(cat "${FLUTTER_HOME}/version" 2>/dev/null || true)"
+  installed_version="$(sed -n 's/.*"frameworkVersion": *"\([^"]*\)".*/\1/p' \
+    "${FLUTTER_BIN}/cache/flutter.version.json" 2>/dev/null || true)"
 fi
 
 if [ "${installed_version}" != "${FLUTTER_VERSION}" ]; then
