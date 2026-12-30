@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -46,10 +48,10 @@ class WhatsNew extends Notifier<News?> {
         running: running,
         seen: seen,
       );
-      // Start may have been tapped meanwhile.
+      // Start may have been tapped meanwhile. Nothing is waited for after this.
       if (!ref.mounted || await _somethingRuns()) return false;
-      await _write(running);
-      if (!ref.mounted || news == null) return false;
+      unawaited(_write(running));
+      if (news == null) return false;
       appLog('NEWS', 'Updated from ${seen ?? 'an unknown version'} to $running');
       state = news;
       return true;
@@ -69,23 +71,30 @@ class WhatsNew extends Notifier<News?> {
     }
   }
 
-  Future<void> _write(String version) =>
-      ref.read(storageProvider).write(kLastVersionKey, version);
+  /// Never throws: the page shown once more is the worst that can come of it.
+  Future<void> _write(String version) async {
+    try {
+      await ref.read(storageProvider).write(kLastVersionKey, version);
+    } catch (e) {
+      appLog('NEWS', 'Version not written down (continuing): $e');
+    }
+  }
 
   /// Builds by hand are 0.0.0. After one of those, a release would bring the
   /// whole changelog.
   static bool _isRelease(String version) => isNewerVersion(version, '0.0.0');
 
   Future<bool> _somethingRuns() async {
+    // Storage first. What is waited for here must not make the rest old, and
+    // asking the host provider is what brings the sharing back.
+    final config = await ref.read(storageProvider).loadPeerHostConfig();
+    if (!ref.mounted || config?['autoResume'] == true) return true;
     if (ref.read(authNotifierProvider).value?.resumeMonitoring ?? false) {
       return true;
     }
     if (ref.read(audioPlayerProvider).value?.cameras.isNotEmpty ?? false) {
       return true;
     }
-    // Storage first: asking the provider is what brings the sharing back.
-    final config = await ref.read(storageProvider).loadPeerHostConfig();
-    if (config?['autoResume'] == true) return true;
     final host = ref.read(peerHostProvider);
     return host.isRunning || host.isBusy;
   }

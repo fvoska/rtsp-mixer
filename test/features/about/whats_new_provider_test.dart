@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rtsp_mixer/core/storage/storage_service.dart';
 import 'package:rtsp_mixer/features/about/news.dart';
 import 'package:rtsp_mixer/features/about/providers/whats_new_provider.dart';
 import 'package:rtsp_mixer/features/auth/providers/auth_provider.dart';
@@ -13,6 +14,24 @@ import '../../support/logging.dart';
 import '../onboarding/setup_harness.dart';
 import 'news_fixtures.dart';
 
+/// Answers when it is told to.
+class _SlowStorage extends HarnessStorage {
+  Completer<void>? reads;
+  Completer<void>? writes;
+
+  @override
+  Future<String?> read(String key) async {
+    await reads?.future;
+    return super.read(key);
+  }
+
+  @override
+  Future<void> write(String key, String value) async {
+    await writes?.future;
+    return super.write(key, value);
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   installAppLoggerTestIsolation();
@@ -21,8 +40,9 @@ void main() {
   const user = {...SetupHarness.consoleUser, 'onboarding_done': 'true'};
 
   Future<SetupHarness> start(Map<String, String> stored,
-      {Future<String> Function()? changelog}) async {
+      {Future<String> Function()? changelog, StorageService? storage}) async {
     final app = SetupHarness(
+        storage: storage,
         stored: {...user, ...stored},
         changelog: changelog ?? () async => newsChangelog);
     addTearDown(app.container.dispose);
@@ -108,6 +128,32 @@ void main() {
     expect(await taking, isFalse);
     expect(app.container.read(whatsNewProvider), isNull);
     expect(await last(app), '2.1.0');
+  });
+
+  test('a session that begins at the last moment goes first', () async {
+    final storage = _SlowStorage();
+    final text = Completer<String>();
+    final app = await start({kLastVersionKey: '2.1.0'},
+        changelog: () => text.future, storage: storage);
+    await app.container.read(audioPlayerProvider.future);
+    final taking = take(app.container);
+    await Future<void>.delayed(Duration.zero);
+    storage.reads = Completer();
+    text.complete(newsChangelog);
+    await Future<void>.delayed(Duration.zero);
+    app.player
+        .show([const CameraAudioState(cameraId: 'a', cameraName: 'Nursery')]);
+    storage.reads!.complete();
+    expect(await taking, isFalse);
+    expect(await last(app), '2.1.0');
+  });
+
+  test('is not held up by writing the version down', () async {
+    final storage = _SlowStorage();
+    final app = await start({kLastVersionKey: '2.1.0'}, storage: storage);
+    storage.writes = Completer();
+    expect(await take(app.container).timeout(const Duration(seconds: 1)),
+        isTrue);
   });
 
   test('a changelog that cannot be read costs only the page', () async {

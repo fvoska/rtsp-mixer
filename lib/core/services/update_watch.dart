@@ -72,11 +72,8 @@ class UpdateWatch extends Notifier<UpdateStatus> {
   @override
   UpdateStatus build() {
     if (ref.read(updateWatchEnabledProvider)) {
-      _onScreen = switch (WidgetsBinding.instance.lifecycleState) {
-        null || AppLifecycleState.resumed || AppLifecycleState.inactive => true,
-        _ => false,
-      };
-      _lifecycle = AppLifecycleListener(onHide: _onHide, onShow: _onShow);
+      _onScreen = _isOnScreen(WidgetsBinding.instance.lifecycleState);
+      _lifecycle = AppLifecycleListener(onStateChange: _onState);
       ref.onDispose(() {
         _lifecycle?.dispose();
         _timer?.cancel();
@@ -88,13 +85,25 @@ class UpdateWatch extends Notifier<UpdateStatus> {
     return const UpdateStatus();
   }
 
-  void _onHide() {
-    _onScreen = false;
-    _timer?.cancel();
+  static bool _isOnScreen(AppLifecycleState? state) => switch (state) {
+        null || AppLifecycleState.resumed || AppLifecycleState.inactive => true,
+        _ => false,
+      };
+
+  /// Goes by the state, not by `onShow`: when Android closed the window during
+  /// a session, a new one begins with `resumed` and `onShow` never comes.
+  void _onState(AppLifecycleState state) {
+    final onScreen = _isOnScreen(state);
+    if (onScreen == _onScreen) return;
+    _onScreen = onScreen;
+    if (onScreen) {
+      _onReturn();
+    } else {
+      _timer?.cancel();
+    }
   }
 
-  void _onShow() {
-    _onScreen = true;
+  void _onReturn() {
     final last = _last;
     // The first check is still on its way.
     if (last == null) return;

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart' show StringCodec;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -163,6 +164,26 @@ void main() {
       await show(tester);
       expect(github.asked, 2);
     }, fails: true);
+
+    // The way the engine tells it: the window is gone, the session and with it
+    // the app lives on, and in the morning there is a new window.
+    watch('checks after Android closed the window', (tester, _) async {
+      Future<void> send(String state) =>
+          tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+              'flutter/lifecycle',
+              const StringCodec().encodeMessage('AppLifecycleState.$state'),
+              (_) {});
+      for (final state in ['inactive', 'paused', 'detached']) {
+        await send(state);
+      }
+      await tester.pump(const Duration(hours: 9));
+      expect(github.asked, 1);
+      await send('resumed');
+      await tester.pump();
+      expect(github.asked, 2);
+      await tester.pump(const Duration(hours: 6));
+      expect(github.asked, 3);
+    });
 
     watch('checks when the clock was set back', (tester, _) async {
       hide(tester);

@@ -203,8 +203,8 @@ class _FakeMic implements AudioCaptureSource {
 
 /// In memory, and without the reinstall check: it asks a plugin for a folder,
 /// which never answers in a widget test.
-class _Storage extends StorageService {
-  _Storage() : super.inMemory();
+class HarnessStorage extends StorageService {
+  HarnessStorage() : super.inMemory();
 
   @override
   Future<void> ensureFreshInstallChecked() async {}
@@ -220,11 +220,12 @@ class SetupHarness {
     this.phonesAnswer = false,
     this.battery,
     this.changelog,
+    StorageService? storage,
   })  : console = console ?? FakeConsole(),
         permissions = permissions ?? FakePermissions(needed: false),
-        storage = _Storage() {
+        storage = storage ?? HarnessStorage() {
     for (final e in stored.entries) {
-      storage.write(e.key, e.value);
+      this.storage.write(e.key, e.value);
     }
     container = _container();
   }
