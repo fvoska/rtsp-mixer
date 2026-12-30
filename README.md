@@ -87,7 +87,7 @@ One app, two faces, switchable during setup and in Settings. Six themes, or your
 
 - **Headphones or the car switch off? Your choice** — the rooms go on playing from the phone, or go quiet. Monitoring itself never stops because a Bluetooth device left (Android).
 - **Audio-only by default** — video decoding is turned off (`vid=no`) to save CPU and battery, which is what matters for an all-night monitor.
-- Optional **video preview per room**, one tap on the room's camera key, for when you want to peek. It stays off unless you ask for it, and pauses while the app is in the background.
+- Optional **video preview per room**, one tap on the room's camera key, for when you want to peek. It stays off unless you ask for it, and pauses once the app has been in the background for 30 seconds.
 - **Several pictures at once** — up to four are always on screen together, and only the channels below them scroll. In Playful a cable leads from a room to its picture.
 - **Zoom and position are remembered per camera** — pinch or double-tap a picture on the monitor or in full screen, and drag to move. The next session opens on the same spot.
 - **Full screen keeps an eye on the rest** — the other rooms stay at the edge of the picture and say how they are, also after the zoom keys have faded. Tap one to go to its picture.

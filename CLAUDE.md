@@ -10,7 +10,7 @@ A baby monitor app that connects to Unifi Protect cameras, extracts audio from R
 
 - **Platform**: Android primary, web nice-to-have — Flutter is the candidate framework
 - **Network**: Same LAN only — no need for cloud relay or remote tunneling
-- **Audio only by default**: Video decoding disabled at runtime (`vid=no`). Optional video preview toggle available but auto-suspends when app is backgrounded/screen off.
+- **Audio only by default**: Video decoding disabled at runtime (`vid=no`). Optional video preview toggle available but auto-suspends 30 s after the app is backgrounded/screen off (`_pictureGrace` in `MonitoringScreen`), so a quick return finds the pictures still on.
 - **Reliability**: Must survive 8+ hours unattended — auto-reconnect is non-negotiable
 - **Background**: Android must not kill the app — foreground service with persistent notification
 
