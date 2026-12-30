@@ -23,6 +23,7 @@ class _LogScreenState extends ConsumerState<LogScreen> {
   void initState() {
     super.initState();
     AppLogger.instance.addListener(_onLogUpdate);
+    _showNewest();
   }
 
   @override
@@ -35,13 +36,15 @@ class _LogScreenState extends ConsumerState<LogScreen> {
   void _onLogUpdate() {
     if (!mounted) return;
     setState(() {});
-    if (_autoScroll) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (_scrollController.hasClients) {
-          _scrollController.jumpTo(_scrollController.position.maxScrollExtent);
-        }
-      });
-    }
+    if (_autoScroll) _showNewest();
+  }
+
+  void _showNewest() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scrollController.hasClients) {
+        _scrollController.jumpTo(_scrollController.position.maxScrollExtent);
+      }
+    });
   }
 
   @override

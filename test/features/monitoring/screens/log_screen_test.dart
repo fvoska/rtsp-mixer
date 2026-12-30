@@ -57,6 +57,15 @@ void main() {
       );
     });
 
+    testWidgets('opens at the newest line', (tester) async {
+      for (var i = 0; i < 200; i++) {
+        appLog('AUDIO', 'line number $i.');
+      }
+      await _pumpLogs(tester);
+      expect(find.textContaining('line number 199.'), findsOneWidget);
+      expect(find.textContaining('line number 0.'), findsNothing);
+    });
+
     testWidgets('the filter narrows the lines and says when none is left',
         (tester) async {
       appLog('AUDIO', 'Nursery is now playing');

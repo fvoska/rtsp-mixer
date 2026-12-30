@@ -127,7 +127,7 @@ Know it's working — and know why if it isn't.
 - **A full log per session** — for the last 30, with the state of every room every 5 minutes, to read, filter or save to a file when a night went wrong. Passwords and stream keys are taken out.
 - **Never a false all-clear** — a room that is connected but silent, muted or turned down to 0 is named as such in the app and in the notification.
 - **Active-session mini-bar** that keeps the current session in reach as you move between tabs.
-- **Live log viewer** with filtering and color-coded severity.
+- **Live log viewer** in the settings, with filtering and color-coded severity.
 - **Local notifications** when a stream runs into trouble.
 
 | Sessions, Playful | Sessions, Plain |
@@ -226,4 +226,4 @@ rm -rf ~/.config/omarchy/plugins/fvoska.roomtone   # the Omarchy bar widget
 
 - *"warning: libmpv not found"* during install, or the app doesn't start: install mpv (step 1).
 - *You have to log in again after every start:* your keyring isn't reachable. Check that `secret-tool` is installed and a keyring is running and unlocked. Roomtone keeps working, but keeps the API key in memory only for that session.
-- The app log is at `/tmp/rtsp_mixer.log`, and in the app under the log tab.
+- The app log is at `/tmp/rtsp_mixer.log`, and in the app under Settings > Logs.

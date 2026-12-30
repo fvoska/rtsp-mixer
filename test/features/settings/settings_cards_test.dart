@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:rtsp_mixer/core/look/app_look.dart';
 import 'package:rtsp_mixer/core/providers/settings_provider.dart';
 import 'package:rtsp_mixer/core/theme/theme_colors.dart';
+import 'package:rtsp_mixer/features/monitoring/screens/log_screen.dart';
 import 'package:rtsp_mixer/features/settings/screens/settings_screen.dart';
 import 'package:rtsp_mixer/features/settings/widgets/settings_card.dart';
 
@@ -45,6 +46,25 @@ void main() {
       expect(app.location, '/settings');
       expect(find.byType(SettingsScreen), findsOneWidget);
     }
+    await app.close(tester);
+  });
+
+  testWidgets('the logs are in here and not among the tabs', (tester) async {
+    final app = await open(tester);
+    expect(
+      find.descendant(
+          of: find.byType(NavigationBar), matching: find.text('Logs')),
+      findsNothing,
+    );
+    await tester.ensureVisible(find.text('Logs'));
+    await tester.tap(find.text('Logs'));
+    await settle(tester);
+    expect(app.location, '/settings/logs');
+    expect(find.byType(LogScreen), findsOneWidget);
+    expect(find.byType(NavigationBar), findsOneWidget);
+    await tester.tap(find.byTooltip('Back'));
+    await settle(tester);
+    expect(app.location, '/settings');
     await app.close(tester);
   });
 

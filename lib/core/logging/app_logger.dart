@@ -15,7 +15,7 @@ import 'without_secrets.dart';
 ///
 /// ## How to read logs
 ///
-/// **In the app:** The Logs tab, and "Details" on the connect step of the setup.
+/// **In the app:** Settings > Logs, and "Details" on the connect step of the setup.
 ///
 /// **In the terminal:** Logs appear as `flutter:` prefixed lines when running
 /// with `flutter run -d macos`. Look for lines starting with the tag.
