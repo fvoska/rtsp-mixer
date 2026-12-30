@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../look/app_look.dart';
 
-/// The five tabs.
-enum LookGlyph { landing, monitor, sessions, logs, settings }
+/// The four tabs.
+enum LookGlyph { landing, monitor, sessions, settings }
 
 /// A tab's icon as the current look draws it. Size and colour come from the
 /// [IconTheme], like [Icon].
@@ -57,8 +57,6 @@ class LookIconPainter extends CustomPainter {
         _toy ? _faders(canvas, pen) : _meter(canvas, pen);
       case LookGlyph.sessions:
         _toy ? _cassette(canvas, pen) : _clock(canvas, pen);
-      case LookGlyph.logs:
-        _lines(canvas, pen, const [(5, 6, 14), (5, 12, 14), (5, 18, 8)]);
       case LookGlyph.settings:
         _lines(canvas, pen,
             const [(4, 8, 8), (18, 8, 2), (4, 16, 2), (12, 16, 8)]);

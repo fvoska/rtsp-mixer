@@ -151,7 +151,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           ),
         ],
       ),
-      // StatefulShellRoute.indexedStack hosts the five primary tabs. Unlike a
+      // StatefulShellRoute.indexedStack hosts the four primary tabs. Unlike a
       // plain ShellRoute + hand-rolled IndexedStack, it owns one Navigator per
       // branch and keeps their state alive across router refreshes (the
       // refreshListenable fires during start-up), tab
@@ -198,14 +198,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           StatefulShellBranch(
             routes: [
               GoRoute(
-                path: '/logs',
-                builder: (_, _) => const LogScreen(),
-              ),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
                 path: '/settings',
                 builder: (_, _) => const SettingsScreen(),
                 // Inside the tab: its bar stays, and tapping the tab leads
@@ -230,6 +222,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                   GoRoute(
                     path: 'start',
                     builder: (_, _) => const StartSettingsScreen(),
+                  ),
+                  GoRoute(
+                    path: 'logs',
+                    builder: (_, _) => const LogScreen(),
                   ),
                 ],
               ),

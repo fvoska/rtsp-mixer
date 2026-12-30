@@ -76,9 +76,6 @@ GoRouter _router(Map<String, int> mounts) => GoRouter(
                   path: '/sessions', builder: (_, _) => _Probe('ses', mounts))
             ]),
             StatefulShellBranch(routes: [
-              GoRoute(path: '/logs', builder: (_, _) => _Probe('log', mounts))
-            ]),
-            StatefulShellBranch(routes: [
               GoRoute(
                   path: '/settings', builder: (_, _) => _Probe('set', mounts))
             ]),
@@ -171,9 +168,9 @@ void main() {
     final mounts = <String, int>{};
     await _pump(tester, mounts);
 
-    await tester.tap(find.text('Logs'));
+    await tester.tap(find.text('Sessions'));
     await tester.pumpAndSettle();
-    expect(find.text('screen-log'), findsOneWidget);
+    expect(find.text('screen-ses'), findsOneWidget);
 
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
@@ -184,7 +181,6 @@ void main() {
     LookGlyph.landing,
     LookGlyph.monitor,
     LookGlyph.sessions,
-    LookGlyph.logs,
     LookGlyph.settings,
   ];
 
@@ -214,7 +210,7 @@ void main() {
       }
 
       check();
-      for (final label in ['Home', 'Monitor', 'Sessions', 'Logs', 'Settings']) {
+      for (final label in ['Home', 'Monitor', 'Sessions', 'Settings']) {
         expect(find.text(label), findsOneWidget);
       }
 

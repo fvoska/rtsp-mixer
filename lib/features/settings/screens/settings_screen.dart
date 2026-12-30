@@ -115,6 +115,12 @@ class SettingsScreen extends ConsumerWidget {
               onTap: () => context.push('/help'),
             ),
             LookLink(
+              icon: Icons.notes_rounded,
+              title: 'Logs',
+              subtitle: 'To find out what went wrong',
+              onTap: () => open('logs'),
+            ),
+            LookLink(
               icon: Icons.info_outline_rounded,
               title: 'About',
               subtitle: 'Version, changelog, licenses',
