@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.6.0](https://github.com/fvoska/rtsp-mixer/compare/v2.5.0...v2.6.0) (2026-12-30)
+
+
+### Features
+
+* **settings:** move the logs from the tab bar into the settings ([#84](https://github.com/fvoska/rtsp-mixer/issues/84)) ([95f091b](https://github.com/fvoska/rtsp-mixer/commit/95f091b8740091addbcc6a88f64b015ec4e0085d))
+
 ## [2.5.0](https://github.com/fvoska/rtsp-mixer/compare/v2.4.0...v2.5.0) (2026-12-29)
 
 
