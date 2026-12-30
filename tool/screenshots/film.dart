@@ -82,12 +82,12 @@ class _Camera {
   double _began = 0, _seconds = 1;
 
   /// How much closer it gets in a second while it waits.
-  static const _creep = 0.035;
+  static const _creep = 0.015;
 
   bool get done => _next.isEmpty;
 
   _Shot _at(double now) {
-    final t = Curves.easeInOutCubic
+    final t = Curves.easeInOut
         .transform(((now - _began) / _seconds).clamp(0.0, 1.0));
     final waited =
         _to.zoom > 1 ? math.max(0.0, now - _began - _seconds * 0.8) : 0.0;

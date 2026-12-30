@@ -18,6 +18,9 @@ class Backdrop {
   static const tomato = Backdrop(ToyColors.tomato, ToyColors.cream);
   static const blue = Backdrop(Color(0xFF17506F), ToyColors.cream);
   static const mint = Backdrop(Color(0xFF9FDAD2), ToyColors.black);
+
+  /// The start screen of the app in dark mode (`splash_playful_ground`).
+  static const night = Backdrop(Color(0xFF0C393D), ToyColors.cream);
 }
 
 const _family = 'M PLUS Rounded 1c';

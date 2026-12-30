@@ -51,7 +51,6 @@ class Take {
   const Take(this.id, this.seconds,
       {required this.features,
       this.headline,
-      this.backdrop = Backdrop.cream,
       this.rooms,
       this.act,
       this.cues = const [],
@@ -62,7 +61,6 @@ class Take {
   final double seconds;
   final List<String> features;
   final String? headline;
-  final Backdrop backdrop;
   final List<CameraAudioState>? rooms;
   final Act? act;
   final List<Cue> cues;
@@ -81,15 +79,14 @@ final takes = [
       features: const ['listen-together', 'level-meter', 'last-minute'],
       rooms: _audible,
       looks: [
-        Look(0.6, _room('Nursery', -20), 2.2, seconds: 1.2),
-        Look(2.7, _room('Guest room', -20), 2.2, seconds: 1.6),
-        const Look.away(4.7, seconds: 1.1),
+        Look(0.6, _room('Nursery', -10), 1.5, seconds: 1.5),
+        Look(2.6, _room('Guest room', -10), 1.5, seconds: 1.8),
+        const Look.away(4.6, seconds: 1.3),
       ],
       loops: true),
   Take('mix', 6,
       headline: 'Turn one down, mute another',
       features: const ['room-volume', 'mufflers'],
-      backdrop: Backdrop.mint,
       rooms: _audible,
       cues: [
         Drag(0.8, _knob('Nursery'), const Offset(0, 52)),
@@ -98,42 +95,38 @@ final takes = [
         Drag(4.7, _knob('Nursery'), const Offset(0, -52), seconds: 0.7),
       ],
       looks: [
-        Look(0, _knob('Nursery'), 2.1, seconds: 0.9),
+        Look(0, _knob('Nursery'), 1.4, seconds: 1.2),
         // From the key that is tapped up to the sock in the speaker.
-        Look(1.6, _room('Guest room', 100), 1.5, seconds: 0.9),
-        const Look.away(4.5, seconds: 1.1),
+        Look(1.5, _room('Guest room', 100), 1.4, seconds: 1.2),
+        const Look.away(4.5, seconds: 1.3),
       ],
       loops: true),
   Take('drop', 6,
       headline: 'If a room drops, it comes back',
       features: const ['honest-status', 'auto-reconnect'],
-      backdrop: Backdrop.tomato,
       rooms: _audible,
       cues: [
         _connection(1, 'b', CameraConnectionStatus.reconnecting),
         _connection(4, 'b', CameraConnectionStatus.playing),
       ],
       looks: [
-        Look(0, _room('Big kid room', -40), 2.4, seconds: 1.1),
-        Look(1.8, (_) => const Offset(112, 40), 1.6, seconds: 0.9),
-        Look(3, _room('Big kid room', -40), 2.4, seconds: 0.9),
-        const Look.away(4.8, seconds: 1.1),
+        // The plug and what the display says about it, both at once.
+        Look(0, (_) => const Offset(122, 0), 1.45, seconds: 1.4),
+        const Look.away(4.7, seconds: 1.2),
       ],
       loops: true),
   Take('picture', 4.5,
       headline: 'Have a look without getting up',
       features: const ['picture-preview'],
-      backdrop: Backdrop.blue,
       rooms: _audible,
       act: showPictures({}),
       cues: [
         Tap(0.9, _key('Picture of Nursery')),
       ],
       looks: [
-        Look(0, _key('Picture of Nursery'), 2, seconds: 0.9),
-        // The cot in the picture that has opened by then.
-        Look(1.2, (_) => const Offset(165, 160), 1.8, seconds: 1),
-        const Look.away(3.1, seconds: 1.1),
+        // The key, and then the picture that opens in its place.
+        Look(0, (_) => const Offset(150, 0), 1.25, seconds: 1.3),
+        const Look.away(3, seconds: 1.2),
       ]),
   Take('dress-up', 6,
       headline: 'Give every room its own look',
@@ -147,13 +140,15 @@ final takes = [
         Tap(4.8, _option('Tomato plastic')),
       ],
       looks: [
-        Look(0, _option('Sky plastic'), 1.9, seconds: 0.9),
-        // The finger picks on out of sight: the colour is what counts.
-        Look(1.25, _room('Nursery', -50), 2, seconds: 1),
-        const Look.away(4, seconds: 1.1),
+        // Just below the title, which would be cut in half.
+        Look(1.3, _room('Nursery', 8), 1.5, seconds: 1.3),
+        const Look.away(4, seconds: 1.3),
       ],
       loops: true),
 ];
+
+/// All of the store video is dark, and it ends as the app opens.
+const _backdrop = Backdrop.night;
 
 const _end = 'The end';
 const _endSeconds = 3.5, _blend = 0.35;
@@ -193,7 +188,7 @@ void storeVideo() {
           frame: (canvas, shown, finger, part) => paintPoster(
               canvas, plan, shown,
               headline: take.headline!,
-              backdrop: take.backdrop,
+              backdrop: _backdrop,
               finger: finger,
               part: part)));
       parts.add((part(take.id), take.seconds));
@@ -206,9 +201,9 @@ void storeVideo() {
       final mark = await loadMark();
       final card = await drawImage(size, (canvas) {
         canvas.drawRect(
-            Offset.zero & size, Paint()..color = Backdrop.mint.ground);
+            Offset.zero & size, Paint()..color = _backdrop.ground);
         paintTitle(canvas, (Offset.zero & size).deflate(90), mark,
-            line: tagline, ink: Backdrop.mint.ink);
+            line: tagline, ink: _backdrop.ink);
       });
       final pixels = await rawPixels(card);
       digests.add(sha256.convert(pixels).toString());

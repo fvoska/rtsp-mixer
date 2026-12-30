@@ -429,7 +429,7 @@
     "picture-preview",
     "dress-up"
    ],
-   "pixels": "74afc2cf018f198d",
+   "pixels": "2a4eb2bb0a197da6",
    "since": "2.6.0",
    "history": {
     "listen-together": 1,
@@ -1045,6 +1045,14 @@
    "new": 0,
    "changed": 12,
    "same": 46,
+   "gone": 0
+  },
+  {
+   "date": "2026-12-30",
+   "version": "2.6.0",
+   "new": 0,
+   "changed": 1,
+   "same": 57,
    "gone": 0
   },
   {
