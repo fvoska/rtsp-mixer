@@ -60,8 +60,8 @@ class _BlankTape extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = TapeColors.of(
-        context, const TapePlastics(ToyPlastic.tomato, ToyPlastic.sky));
+    final colors = TapeColors.of(context,
+        const [ToyPlastic.tomato, ToyPlastic.sunflower, ToyPlastic.sky]);
     return ExcludeSemantics(
       child: SizedBox(
         width: 240,

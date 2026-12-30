@@ -13,10 +13,13 @@ import 'package:rtsp_mixer/features/monitoring/providers/session_history_provide
 import 'package:rtsp_mixer/features/monitoring/screens/sessions_list_screen.dart';
 import 'package:rtsp_mixer/features/sessions/widgets/cassette_painter.dart';
 import 'package:rtsp_mixer/features/sessions/widgets/live_uptime.dart';
+import 'package:rtsp_mixer/features/sessions/widgets/name_tag.dart';
 import 'package:rtsp_mixer/features/sessions/widgets/night_tape.dart';
 import 'package:rtsp_mixer/features/sessions/widgets/plain_sessions.dart';
+import 'package:rtsp_mixer/features/sessions/widgets/running_session.dart';
 import 'package:rtsp_mixer/features/sessions/widgets/session_tap.dart';
 import 'package:rtsp_mixer/features/sessions/widgets/session_timeline.dart';
+import 'package:rtsp_mixer/features/sessions/widgets/tape_colors.dart';
 import 'package:rtsp_mixer/features/sessions/widgets/tape_row.dart';
 import 'package:rtsp_mixer/features/toy/models/channel_dress.dart';
 import 'package:rtsp_mixer/features/toy/models/channel_palette.dart';
@@ -42,11 +45,12 @@ class _FakeAudio extends AudioPlayerNotifier {
 }
 
 class _FakeSettings extends SettingsNotifier {
-  _FakeSettings(this.look);
+  _FakeSettings(this.look, this.order);
   final AppLook look;
+  final List<String> order;
 
   @override
-  AppSettings build() => AppSettings(look: look);
+  AppSettings build() => AppSettings(look: look, cameraOrder: order);
 }
 
 class _FakeDress extends ChannelDressNotifier {
@@ -91,6 +95,7 @@ Future<GoRouter> _pumpList(
   Session? current,
   List<Session> past = const [],
   Map<String, ChannelDress> dresses = const {},
+  List<String> order = const [],
 }) async {
   final router = GoRouter(
     initialLocation: '/sessions',
@@ -123,7 +128,7 @@ Future<GoRouter> _pumpList(
         ),
         audioPlayerProvider
             .overrideWith(() => _FakeAudio(MonitoringState(cameras: cameras))),
-        settingsProvider.overrideWith(() => _FakeSettings(look)),
+        settingsProvider.overrideWith(() => _FakeSettings(look, order)),
         channelDressProvider.overrideWith(() => _FakeDress(dresses)),
       ],
       child: MaterialApp.router(
@@ -393,31 +398,81 @@ void main() {
     });
   }
 
-  testWidgets('a cassette wears the plastic its room was dressed in',
-      (tester) async {
-    Future<Color> body(Map<String, ChannelDress> dresses) async {
-      await _pumpList(
+  group('names on their own colour', () {
+    const dresses = {
+      'a': ChannelDress(plastic: ToyPlastic.grape),
+      'b': ChannelDress(plastic: ToyPlastic.pink),
+    };
+
+    List<NameTag> tagsIn(WidgetTester tester, Finder card) => tester
+        .widgetList<NameTag>(
+            find.descendant(of: card, matching: find.byType(NameTag)))
+        .toList();
+
+    Future<void> pump(WidgetTester tester,
+        {List<String> order = const [], List<CameraAudioState>? cameras}) {
+      tester.view.physicalSize = const Size(390, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      return _pumpList(
         tester,
         look: AppLook.toy,
-        cameras: const [],
-        withCurrent: false,
-        past: [
-          session(events: begin(night, ['a'])),
-        ],
+        cameras: cameras ??
+            [
+              _cam(CameraConnectionStatus.playing, id: 'a'),
+              _cam(CameraConnectionStatus.playing, id: 'b'),
+            ],
+        current: Session(
+          id: 'now',
+          startedAt: DateTime.now().subtract(const Duration(minutes: 3)),
+          endedAt: null,
+          events: const [],
+          cameras: const [nursery, bigKid],
+        ),
+        past: _nights(2),
         dresses: dresses,
+        order: order,
       );
-      final paint = tester.widget<CustomPaint>(find.byWidgetPredicate(
-          (w) => w is CustomPaint && w.painter is CassettePainter));
-      return (paint.painter! as CassettePainter).colors.body;
     }
 
-    Color plastic(ToyPlastic p) => ChannelPalette.of(p, ToyMode.night).base;
-    expect(await body(const {}),
-        plastic(ChannelDress.defaultFor(0).plastic));
-    expect(
-      await body(const {'a': ChannelDress(plastic: ToyPlastic.grape)}),
-      plastic(ToyPlastic.grape),
-    );
+    testWidgets('every card has all rooms of its session', (tester) async {
+      await pump(tester);
+      for (final card in [ToyRunningSession, NightTape, TapeRow]) {
+        final tags = tagsIn(tester, find.byType(card));
+        expect([for (final t in tags) (t.name, t.plastic)], [
+          ('Nursery', ToyPlastic.grape),
+          ('Big kid room', ToyPlastic.pink),
+        ], reason: '$card');
+      }
+      final cassette = tester.widget<CustomPaint>(find.byWidgetPredicate(
+          (w) => w is CustomPaint && w.painter is CassettePainter));
+      expect((cassette.painter! as CassettePainter).colors.band, [
+        tapeFill(ToyPlastic.grape, ToyMode.night),
+        tapeFill(ToyPlastic.pink, ToyMode.night),
+      ]);
+    });
+
+    testWidgets('in the order of the monitor', (tester) async {
+      await pump(tester, order: ['b', 'a']);
+      for (final card in [ToyRunningSession, NightTape, TapeRow]) {
+        expect([for (final t in tagsIn(tester, find.byType(card))) t.name],
+            ['Big kid room', 'Nursery'],
+            reason: '$card');
+      }
+    });
+
+    testWidgets('the running session reads them out', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pump(tester);
+      expect(tester.getSemantics(find.byType(ToyRunningSession)).label,
+          endsWith('Nursery, Big kid room'));
+      handle.dispose();
+    });
+
+    testWidgets('the plain look has none', (tester) async {
+      await _pumpList(tester, cameras: const [], past: _nights(2));
+      expect(find.byType(NameTag), findsNothing);
+    });
   });
 
   testWidgets('the clock of the running session rests on a hidden tab',

@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/toy_theme.dart';
+import '../../toy/models/channel_dress.dart';
 import '../helpers/session_words.dart';
 import '../models/session_summary.dart';
 import 'cassette_painter.dart';
+import 'name_tag.dart';
 import 'session_tap.dart';
 import 'session_timeline.dart';
 import 'tape_colors.dart';
@@ -41,9 +43,13 @@ class NightTape extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _Cassette(summary, TapeColors.of(context, plastics), now),
+            _Cassette(
+              summary,
+              TapeColors.of(context, plastics.ofRooms(summary.rooms)),
+              now,
+            ),
             const SizedBox(height: 10),
-            TapeRooms(summary: summary, now: now),
+            TapeRooms(summary: summary, plastics: plastics, now: now),
           ],
         ),
       );
@@ -119,9 +125,15 @@ class _Cassette extends StatelessWidget {
 
 /// The tape of every room, on the display.
 class TapeRooms extends StatelessWidget {
-  const TapeRooms({super.key, required this.summary, required this.now});
+  const TapeRooms({
+    super.key,
+    required this.summary,
+    required this.plastics,
+    required this.now,
+  });
 
   final SessionSummary summary;
+  final TapePlastics plastics;
   final DateTime now;
 
   @override
@@ -148,11 +160,14 @@ class TapeRooms extends StatelessWidget {
               ].join(', '),
               style: soft,
             ),
-          if (!summary.recorded || summary.rooms.isEmpty)
-            Text(sessionNote(summary).text, style: soft)
-          else ...[
+          if (!summary.recorded || summary.rooms.isEmpty) ...[
+            if (summary.rooms.isNotEmpty)
+              NameTags(
+                  rooms: summary.rooms, plastics: plastics, on: toy.display),
+            Text(sessionNote(summary).text, style: soft),
+          ] else ...[
             for (final room in summary.rooms)
-              _Room(room, soft, running: summary.running),
+              _Room(room, plastics[room.id], soft, running: summary.running),
             if (summary.reopenedAt != null)
               Text(closedLegend, style: soft.copyWith(fontSize: 13)),
           ],
@@ -163,11 +178,12 @@ class TapeRooms extends StatelessWidget {
 }
 
 class _Room extends StatelessWidget {
-  const _Room(this.room, this.style, {required this.running});
+  const _Room(this.room, this.plastic, this.style, {required this.running});
 
   final bool running;
 
   final RoomSummary room;
+  final ToyPlastic plastic;
   final TextStyle style;
 
   @override
@@ -175,14 +191,19 @@ class _Room extends StatelessWidget {
     final note = roomNote(room, running: running);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 3,
+      spacing: 5,
       children: [
         Wrap(
           alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
           spacing: 12,
+          runSpacing: 3,
           children: [
-            Text(room.name,
-                maxLines: 2, overflow: TextOverflow.ellipsis, style: style),
+            NameTag(room.name,
+                plastic: plastic,
+                on: context.toy.display,
+                size: 15,
+                maxLines: 2),
             Text(
               note.text,
               style: note.trouble

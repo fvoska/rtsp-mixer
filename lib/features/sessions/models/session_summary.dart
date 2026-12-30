@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../../cameras/helpers/camera_ordering.dart' show inOrderOf;
 import '../../monitoring/models/health_event.dart';
 import '../../monitoring/models/session.dart';
 
@@ -135,11 +136,13 @@ const _addedDetail = 'added to mix';
 /// Steps back smaller than this are the clock being trimmed, not changed.
 const _clockSlack = Duration(seconds: 2);
 
-/// Reads [session]'s event log. [now] ends a [running] session.
+/// Reads [session]'s event log. [now] ends a [running] session. The rooms come
+/// in the user's own [order] (camera ids), or as they were started.
 SessionSummary summarizeSession(
   Session session, {
   bool running = false,
   DateTime? now,
+  List<String> order = const [],
 }) {
   final from = session.startedAt;
   final end = session.endedAt ?? (running ? now ?? DateTime.now() : null);
@@ -187,10 +190,14 @@ SessionSummary summarizeSession(
   }
 
   final close = _Moment(to, to, to, last.era);
-  final summaries = [
-    for (final room in rooms.values)
-      room.finish(close, recorded: session.events.isNotEmpty),
-  ];
+  final summaries = inOrderOf(
+    [
+      for (final room in rooms.values)
+        room.finish(close, recorded: session.events.isNotEmpty),
+    ],
+    order,
+    idOf: (room) => room.id,
+  );
   return SessionSummary(
     id: session.id,
     from: from,

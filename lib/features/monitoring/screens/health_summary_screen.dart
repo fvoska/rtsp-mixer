@@ -6,6 +6,7 @@ import '../../../core/theme/app_typography.dart';
 import '../../../core/theme/status_colors.dart';
 import '../../../core/theme/toy_theme.dart';
 import '../../../core/widgets/look_page.dart';
+import '../../cameras/providers/ordered_cameras_provider.dart';
 import '../../sessions/models/session_summary.dart';
 import '../../sessions/widgets/night_tape.dart';
 import '../../sessions/widgets/plain_sessions.dart';
@@ -36,7 +37,12 @@ class HealthSummaryScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final now = DateTime.now();
-    final summary = summarizeSession(session, running: running, now: now);
+    final summary = summarizeSession(
+      session,
+      running: running,
+      now: now,
+      order: context.isToy ? ref.watch(roomOrderProvider) : const [],
+    );
     final events = session.events.reversed.toList();
     return LookPage.filled(
       title: 'Session',
@@ -95,8 +101,9 @@ class HealthSummaryScreen extends ConsumerWidget {
   SessionStatus _status(WidgetRef ref) =>
       ref.watch(audioPlayerProvider.select(resolveSessionStatus));
 
-  Widget _toyNight(WidgetRef ref, SessionSummary summary, DateTime now) =>
-      Padding(
+  Widget _toyNight(WidgetRef ref, SessionSummary summary, DateTime now) {
+    final plastics = TapePlastics.of(session, ref.watchDresses());
+    return Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12),
         child: running
             ? Column(
@@ -108,16 +115,18 @@ class HealthSummaryScreen extends ConsumerWidget {
                     now: now,
                     onTap: null,
                   ),
-                  TapeRooms(summary: summary, now: now),
+                  TapeRooms(
+                      summary: summary, plastics: plastics, now: now),
                 ],
               )
             : NightTape(
                 summary: summary,
-                plastics: TapePlastics.of(session, ref.watchDresses()),
+                plastics: plastics,
                 now: now,
                 onTap: null,
               ),
       );
+  }
 
   Widget _plainNight(WidgetRef ref, SessionSummary summary, DateTime now) =>
       Column(

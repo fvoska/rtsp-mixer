@@ -207,7 +207,11 @@ The live monitor always shows rooms in the user's own order (`AppSettings.camera
 
 `lib/features/landing/`. It is called landing page in the settings and in code, "Home" in the tab bar, and its title is "Roomtone". `AppSettings.startPage` (home cameras unless changed) says where a start leads; `SetupGate._opening` decides it once, and what was running when the app closed, listening or sharing, comes first. Opening never starts anything. `RoomGroup.cameras` and `.phones` each remember the rooms they last listened to (`CameraNotifier.rememberRooms`, called by `SessionStarter`); `chooseGroup` switches between them and must never be called while a session runs. A choice with one camera in it counts as cameras, so somebody who mixes both keeps the mix. The page only warns when something is wrong; keep it that way.
 
-The card of the running session lists the rooms (`RunningRooms`): words and bars as on the monitor, in its order (`roomOrderProvider`), no controls. The same card under Sessions has no rooms.
+The card of the running session lists the rooms (`RunningRooms`): words and bars as on the monitor, in its order (`roomOrderProvider`), no controls. The same card under Sessions only has their name tags (Playful).
+
+### Session cards
+
+In Playful every card under Sessions names all rooms of its session on their own colours (`NameTag`), in the order of the monitor (`summarizeSession(order:)`); the cassette is dark brown, never the colour of one room. Tell a `NameTag` what it lies on (`on`), so that a pale one on a pale label gets an outline. For small pieces of a room's colour use `tapeFill`: on OLED the plastic is almost black, and simply mixing it with white turns it into the grey of a lost room. Colours of rooms may be light or dark, so they never blend: a hard edge with a dark seam. Plain has no colours of rooms.
 
 ### Paired phones through a VPN
 

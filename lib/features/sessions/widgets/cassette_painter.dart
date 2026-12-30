@@ -34,8 +34,7 @@ class CassettePainter extends CustomPainter {
     canvas.save();
     canvas.clipRRect(round(26, 18, 314, 154, 12));
     canvas.drawColor(colors.label, BlendMode.srcOver);
-    canvas.drawRect(
-        const Rect.fromLTWH(26, 92, 314, 80), fill(colors.stripe));
+    _band(canvas, const Rect.fromLTWH(26, 92, 314, 80));
     canvas.restore();
 
     canvas.drawRRect(round(78, 98, 210, 56, 28), fill(ToyColors.black));
@@ -68,6 +67,39 @@ class CassettePainter extends CustomPainter {
     }
   }
 
+  /// Light and dark rooms lie next to each other, so there is a seam between
+  /// any two.
+  void _band(Canvas canvas, Rect band) {
+    const lean = 10.0;
+    final seam = Paint()
+      ..color = ToyColors.black
+      ..strokeWidth = 2;
+    final rooms = colors.band;
+    final width = band.width / rooms.length;
+    canvas.save();
+    canvas.clipRect(band);
+    canvas.drawColor(colors.body, BlendMode.srcOver);
+    for (final (i, color) in rooms.indexed) {
+      final left = band.left + i * width;
+      // The next one is painted over the rest.
+      canvas.drawPath(
+        Path()
+          ..moveTo(i == 0 ? band.left : left + lean, band.top)
+          ..lineTo(band.right, band.top)
+          ..lineTo(band.right, band.bottom)
+          ..lineTo(i == 0 ? band.left : left - lean, band.bottom)
+          ..close(),
+        Paint()..color = color,
+      );
+      if (i > 0) {
+        canvas.drawLine(Offset(left + lean, band.top),
+            Offset(left - lean, band.bottom), seam);
+      }
+    }
+    canvas.drawLine(band.topLeft, band.topRight, seam);
+    canvas.restore();
+  }
+
   void _reel(Canvas canvas, Offset centre, double wound) {
     canvas.drawCircle(centre, wound, Paint()..color = _wound);
     canvas.drawCircle(centre, 13, Paint()..color = ToyColors.cream);
@@ -82,10 +114,5 @@ class CassettePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(CassettePainter old) =>
-      old.colors.body != colors.body ||
-      old.colors.edge != colors.edge ||
-      old.colors.outline != colors.outline ||
-      old.colors.stripe != colors.stripe ||
-      old.colors.label != colors.label;
+  bool shouldRepaint(CassettePainter old) => old.colors != colors;
 }

@@ -2,11 +2,12 @@ import 'package:flutter/material.dart';
 
 import '../helpers/session_words.dart';
 import '../models/session_summary.dart';
+import 'name_tag.dart';
 import 'night_tape.dart';
 import 'session_tap.dart';
 import 'tape_colors.dart';
 
-/// An earlier night: the spine of its cassette.
+/// An earlier night: the spine of its cassette, with the rooms on it.
 class TapeRow extends StatelessWidget {
   const TapeRow({
     super.key,
@@ -23,7 +24,7 @@ class TapeRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = TapeColors.of(context, plastics);
+    final colors = TapeColors.of(context, plastics.ofRooms(summary.rooms));
     final outline = colors.outline;
     final note = sessionNote(summary);
     final length = summary.length;
@@ -46,6 +47,7 @@ class TapeRow extends StatelessWidget {
       length == null ? '?' : lengthLabel(length),
       style: tapeText(18, colors.ink, weight: FontWeight.w900),
     );
+    final big = hasBigText(context);
     return SessionTap(
       label: spokenSession(summary, now: now),
       onTap: onTap,
@@ -67,21 +69,34 @@ class TapeRow extends StatelessWidget {
           ),
           child: Container(
             constraints: const BoxConstraints(minHeight: 51),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            padding: const EdgeInsets.fromLTRB(12, 5, 12, 7),
             alignment: Alignment.centerLeft,
             decoration: BoxDecoration(
               color: colors.label,
               borderRadius: BorderRadius.circular(7),
             ),
-            child: hasBigText(context)
-                ? Column(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              spacing: 5,
+              children: [
+                if (big) ...[
+                  words,
+                  time,
+                ] else
+                  Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [words, time],
-                  )
-                : Row(
                     spacing: 10,
                     children: [Expanded(child: words), time],
                   ),
+                if (summary.rooms.isNotEmpty)
+                  NameTags(
+                    rooms: summary.rooms,
+                    plastics: plastics,
+                    on: colors.label,
+                  ),
+              ],
+            ),
           ),
         ),
       ),

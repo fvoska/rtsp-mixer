@@ -51,6 +51,10 @@ class ToyRunningSession extends StatelessWidget {
   final Widget? rooms;
   final String? spokenRooms;
 
+  /// What [rooms] lie on.
+  static Color ground(BuildContext context, SessionStatus status) =>
+      status.isHealthy ? context.toy.display : ToyColors.yellow;
+
   @override
   Widget build(BuildContext context) {
     final toy = context.toy;
@@ -66,7 +70,7 @@ class ToyRunningSession extends StatelessWidget {
         width: double.infinity,
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
         decoration: BoxDecoration(
-          color: healthy ? toy.display : ToyColors.yellow,
+          color: ground(context, status),
           borderRadius: BorderRadius.circular(18),
         ),
         child: Column(

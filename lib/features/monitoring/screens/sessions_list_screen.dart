@@ -8,8 +8,10 @@ import 'package:go_router/go_router.dart';
 import '../../../core/look/app_look.dart';
 import '../../../core/providers/settings_provider.dart';
 import '../../../core/theme/toy_theme.dart';
+import '../../cameras/providers/ordered_cameras_provider.dart';
 import '../../sessions/helpers/session_words.dart';
 import '../../sessions/models/session_summary.dart';
+import '../../sessions/widgets/name_tag.dart';
 import '../../sessions/widgets/night_tape.dart';
 import '../../sessions/widgets/no_sessions.dart';
 import '../../sessions/widgets/plain_sessions.dart';
@@ -87,13 +89,16 @@ abstract class _Pieces {
   double get inset;
   double get rowGap;
 
+  /// Of the rooms on a card, by camera id; empty for as they were started.
+  List<String> get order => const [];
+
   Widget header(String? count);
   Widget running(Session session);
   Widget latest(Session session);
   Widget earlier(Session session);
 
   SessionSummary summary(Session session, {bool running = false}) =>
-      summarizeSession(session, running: running, now: now);
+      summarizeSession(session, running: running, now: now, order: order);
 
   VoidCallback open(Session session) =>
       () => context.push('/sessions/${session.id}');
@@ -101,9 +106,13 @@ abstract class _Pieces {
 
 class _ToyPieces extends _Pieces {
   _ToyPieces(super.context, WidgetRef ref, super.status)
-      : dresses = ref.watchDresses();
+      : dresses = ref.watchDresses(),
+        order = ref.watch(roomOrderProvider);
 
   final Map<String, ChannelDress> dresses;
+
+  @override
+  final List<String> order;
 
   @override
   AppLook get look => AppLook.toy;
@@ -124,15 +133,32 @@ class _ToyPieces extends _Pieces {
       );
 
   @override
-  Widget running(Session session) => Padding(
-        padding: const EdgeInsets.only(bottom: 12),
-        child: ToyRunningSession(
-          summary: summary(session, running: true),
-          status: status,
-          now: now,
-          onTap: open(session),
-        ),
-      );
+  Widget running(Session session) {
+    final summary = this.summary(session, running: true);
+    final rooms = summary.rooms;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: ToyRunningSession(
+        summary: summary,
+        status: status,
+        now: now,
+        onTap: open(session),
+        rooms: rooms.isEmpty
+            ? null
+            : Padding(
+                padding: const EdgeInsets.only(top: 7),
+                child: NameTags(
+                  rooms: rooms,
+                  plastics: TapePlastics.of(session, dresses),
+                  on: ToyRunningSession.ground(context, status),
+                ),
+              ),
+        spokenRooms: rooms.isEmpty
+            ? null
+            : [for (final room in rooms) room.name].join(', '),
+      ),
+    );
+  }
 
   @override
   Widget latest(Session session) => Padding(
