@@ -147,7 +147,8 @@ final takes = [
       loops: true),
 ];
 
-/// All of the store video is dark, and it ends as the app opens.
+/// All of the store video is dark, the end card too, on a colour that is not
+/// the ground of the app.
 const _backdrop = Backdrop.night;
 
 const _end = 'The end';

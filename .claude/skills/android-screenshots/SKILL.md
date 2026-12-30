@@ -29,7 +29,7 @@ Draws every picture and video of the Android app from the app itself, in a made-
 | :-- | :-- |
 | `play/phone`, `tablet-7`, `tablet-10`, `foldable` | Pictures with a headline, in the order of the page |
 | `play/feature-graphic.png` | The banner, 1024 by 500 |
-| `play/video.mp4` | About 30 seconds, upright, no sound, dark from the first scene to the end card |
+| `play/video.mp4` | About 30 seconds, upright, no sound, dark from the first scene to the end card: the app in dark mode, on a dark backdrop of another colour |
 | `website/phone-*`, `tablet-*` | Only the app, in both looks, light and dark, as PNG and WebP |
 | `website/loop-*.mp4` | Short loops without words, with the first frame as WebP |
 

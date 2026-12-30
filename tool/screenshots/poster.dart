@@ -19,8 +19,8 @@ class Backdrop {
   static const blue = Backdrop(Color(0xFF17506F), ToyColors.cream);
   static const mint = Backdrop(Color(0xFF9FDAD2), ToyColors.black);
 
-  /// The start screen of the app in dark mode (`splash_playful_ground`).
-  static const night = Backdrop(Color(0xFF0C393D), ToyColors.cream);
+  /// As dark as the app at night, but never its green: the app has to stand out.
+  static const night = Backdrop(Color(0xFF3A1D4F), ToyColors.cream);
 }
 
 const _family = 'M PLUS Rounded 1c';
