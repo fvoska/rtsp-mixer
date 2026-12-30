@@ -16,6 +16,7 @@ import 'package:rtsp_mixer/core/router/app_router.dart';
 import 'package:rtsp_mixer/core/storage/storage_service.dart';
 import 'package:rtsp_mixer/core/theme/app_theme.dart';
 import 'package:rtsp_mixer/core/theme/toy_theme.dart';
+import 'package:rtsp_mixer/features/about/providers/whats_new_provider.dart';
 import 'package:rtsp_mixer/features/auth/providers/auth_provider.dart';
 import 'package:rtsp_mixer/features/cameras/models/protect_camera.dart';
 import 'package:rtsp_mixer/features/cameras/providers/camera_provider.dart';
@@ -218,6 +219,7 @@ class SetupHarness {
     this.link = const SettingsLink(),
     this.phonesAnswer = false,
     this.battery,
+    this.changelog,
   })  : console = console ?? FakeConsole(),
         permissions = permissions ?? FakePermissions(needed: false),
         storage = _Storage() {
@@ -237,6 +239,9 @@ class SetupHarness {
 
   /// Of this phone.
   final BatteryStatus? battery;
+
+  /// Instead of the one in the app.
+  final Future<String> Function()? changelog;
   final audio = <FakeAudio>[];
   late ProviderContainer container;
 
@@ -265,6 +270,8 @@ class SetupHarness {
   FakeAudio get player => audio.last;
 
   ProviderContainer _container() => ProviderContainer(overrides: [
+        if (changelog case final changelog?)
+          changelogSourceProvider.overrideWithValue(changelog),
         storageProvider.overrideWithValue(storage),
         apiClientProvider.overrideWithValue(console),
         audioPlayerProvider.overrideWith(() {

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/logging/app_logger.dart';
 import '../../../core/providers/settings_provider.dart';
+import '../../about/providers/whats_new_provider.dart';
 import '../../auth/models/auth_state.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../cameras/models/room_group.dart';
@@ -70,6 +71,10 @@ class SetupGate extends Notifier<SetupGateState> {
       decided = SetupGateState(SetupPhase.done, opening: await _opening());
     }
     if (!ref.mounted) return;
+    // Nobody who sets the app up has an older version to compare with.
+    if (decided.phase == SetupPhase.open && !decided.entry.onlyLook) {
+      _noteVersion();
+    }
     appLog('SETUP', '${decided.phase.name} (${decided.entry.step.name}), '
         'opening ${decided.opening.name}');
     _signedIn = _auth?.isAuthenticated ?? false;
@@ -106,6 +111,9 @@ class SetupGate extends Notifier<SetupGateState> {
     }
     return Opening.monitor;
   }
+
+  void _noteVersion() =>
+      unawaited(ref.read(whatsNewProvider.notifier).noteVersion());
 
   AuthState? get _auth => ref.read(authNotifierProvider).value;
 
@@ -202,7 +210,9 @@ class SetupGate extends Notifier<SetupGateState> {
       entry: SetupEntry(SetupStep.source),
     );
     unawaited(_remember(_begun));
-    // Signing out emptied the storage; the look on screen stays the choice.
+    // Signing out emptied the storage. Signing in again is no update.
+    _noteVersion();
+    // The look on screen stays the choice.
     final settings = ref.read(settingsProvider.notifier);
     settings.setLook(ref.read(settingsProvider).look);
   }
