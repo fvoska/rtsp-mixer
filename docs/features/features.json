@@ -1,0 +1,1241 @@
+{
+  "platforms": {
+    "android": "Android",
+    "linux": "Linux",
+    "macos": "macOS",
+    "windows": "Windows"
+  },
+  "about": {
+    "android": "what Roomtone is made for and tested on.",
+    "linux": "built and tested on Omarchy.",
+    "macos": "builds are released, but nobody has tried every feature.",
+    "windows": "builds are released, but nobody has tried every feature."
+  },
+  "features": [
+    {
+      "id": "listen-together",
+      "area": "Listening",
+      "name": "Several rooms at once",
+      "text": "Hear two or more rooms at the same time, each as loud as you like.",
+      "platforms": {
+        "android": "yes",
+        "linux": "yes",
+        "macos": "yes",
+        "windows": "yes"
+      },
+      "sources": [
+        "lib/features/monitoring/providers/audio_player_provider.dart",
+        "lib/features/monitoring/helpers/session_starter.dart",
+        "lib/features/monitoring/screens/monitoring_screen.dart",
+        "lib/features/monitoring/widgets/live_desk*.dart"
+      ],
+      "history": [
+        {
+          "version": "2.6.0",
+          "change": "First written down."
+        }
+      ]
+    },
+    {
+      "id": "room-volume",
+      "area": "Listening",
+      "name": "Volume and mute per room",
+      "text": "Turn one room down or mute it while the others go on. Both are remembered.",
+      "platforms": {
+        "android": "yes",
+        "linux": "yes",
+        "macos": "yes",
+        "windows": "yes"
+      },
+      "sources": [
+        "lib/features/toy/widgets/toy_fader.dart",
+        "lib/features/toy/widgets/toy_channel_key.dart",
+        "lib/features/plain/widgets/plain_fader.dart",
+        "lib/features/plain/widgets/plain_key.dart"
+      ],
+      "history": [
+        {
+          "version": "2.6.0",
+          "change": "First written down."
+        }
+      ]
+    },
+    {
+      "id": "add-while-listening",
+      "area": "Listening",
+      "name": "Add a room while listening",
+      "text": "Add or remove a room without interrupting the others.",
+      "platforms": {
+        "android": "yes",
+        "linux": "yes",
+        "macos": "yes",
+        "windows": "yes"
+      },
+      "sources": [
+        "lib/features/cameras/widgets/add_camera_*.dart",
+        "lib/features/monitoring/widgets/remove_camera_dialog.dart"
+      ],
+      "history": [
+        {
+          "version": "2.6.0",
+          "change": "First written down."
+        }
+      ]
+    },
+    {
+      "id": "level-meter",
+      "area": "Listening",
+      "name": "See how loud a room is",
+      "text": "Speakers, bars and words show how loud a room is right now, measured from its sound and compared with how quiet that room normally is.",
+      "platforms": {
+        "android": "yes",
+        "linux": "yes",
+        "macos": "yes",
+        "windows": "yes"
+      },
+      "sources": [
+        "lib/features/monitoring/services/pcm_*.dart",
+        "lib/features/monitoring/helpers/audio_level_meter.dart",
+        "lib/features/monitoring/helpers/pcm_level.dart",
+        "lib/features/toy/models/channel_mood.dart"
+      ],
+      "history": [
+        {
+          "version": "2.6.0",
+          "change": "First written down."
+        }
+      ]
+    },
+    {
+      "id": "last-minute",
+      "area": "Listening",
+      "name": "The last 60 seconds",
+      "text": "Bars show the last minute of every room, with everything above your trigger lit.",
+      "platforms": {
+        "android": "yes",
+        "linux": "yes",
+        "macos": "yes",
+        "windows": "yes"
+      },
+      "sources": [
+        "lib/features/monitoring/helpers/audio_level_meter.dart",
+        "lib/features/plain/widgets/plain_chart.dart",
+        "lib/features/toy/widgets/toy_channel_painter.dart"
+      ],
+      "history": [
+        {
+          "version": "2.6.0",
+          "change": "First written down."
+        }
+      ]
+    },
+    {
+      "id": "activity-trigger",
+      "area": "Listening",
+      "name": "Sensitivity",
+      "text": "One slider sets how far above its quiet level a room has to be to light up.",
+      "platforms": {
+        "android": "yes",
+        "linux": "yes",
+        "macos": "yes",
+        "windows": "yes"
+      },
+      "sources": [
+        "lib/features/settings/screens/listening_settings_screen.dart"
+      ],
+      "history": [
+        {
+          "version": "2.6.0",
+          "change": "First written down."
+        }
+      ]
+    },
+    {
+      "id": "stream-mode",
+      "area": "Listening",
+      "name": "Realtime or Buffered",
+      "text": "Choose the lowest delay, or a buffer of the depth you set for a flaky WiFi.",
+      "platforms": {
+        "android": "yes",
+        "linux": "yes",
+        "macos": "yes",
+        "windows": "yes"
+      },
+      "sources": [
+        "lib/features/settings/screens/listening_settings_screen.dart",
+        "lib/features/monitoring/services/drift_watchdog.dart"
+      ],
+      "history": [
+        {
+          "version": "2.6.0",
+          "change": "First written down."
+        }
+      ]
+    },
+    {
+      "id": "battery-saver",
+      "area": "Listening",
+      "name": "Battery saver",
+      "text": "Turns the meters off and keeps pictures small. The sound goes on.",
+      "platforms": {
+        "android": "yes",
+        "linux": "yes",
+        "macos": "yes",
+        "windows": "yes"
+      },
+      "sources": [
+        "lib/features/settings/screens/listening_settings_screen.dart"
+      ],
+      "history": [
+        {
+          "version": "2.6.0",
+          "change": "First written down."
+        }
+      ]
+    },
+    {
+      "id": "screen-off",
+      "area": "Through the night",
+      "name": "Goes on with the screen off",
+      "text": "Keeps listening while the screen is off or another app is open.",
+      "platforms": {
+        "android": "yes",
+        "linux": "yes",
+        "macos": "no",
+        "windows": "no"
+      },
+      "notes": {
+        "linux": "Keeps the computer from going to sleep while listening.",
+        "macos": "Nothing keeps the computer awake.",
+        "windows": "Nothing keeps the computer awake."
+      },
+      "sources": [
+        "lib/core/services/foreground_service.dart",
+        "lib/core/services/sleep_inhibitor.dart"
+      ],
+      "history": [
+        {
+          "version": "2.6.0",
+          "change": "First written down."
+        }
+      ]
+    },
+    {
+      "id": "auto-reconnect",
+      "area": "Through the night",
+      "name": "Comes back by itself",
+      "text": "A room that drops is connected again, for as long as it takes.",
+      "platforms": {
+        "android": "yes",
+        "linux": "yes",
+        "macos": "yes",
+        "windows": "yes"
+      },
+      "sources": [
+        "lib/features/monitoring/services/reconnect_supervisor.dart",
+        "lib/features/monitoring/services/connectivity_listener.dart",
+        "lib/features/monitoring/services/stall_breaker.dart"
+      ],
+      "history": [
+        {
+          "version": "2.6.0",
+          "change": "First written down."
+        }
+      ]
+    },
+    {
+      "id": "dead-streams",
+      "area": "Through the night",
+      "name": "Notices dead connections",
+      "text": "A connection that is open but sends no sound is found and made again.",
+      "platforms": {
+        "android": "yes",
+        "linux": "yes",
+        "macos": "yes",
+        "windows": "yes"
+      },
+      "sources": [
+        "lib/features/monitoring/services/zombie_watchdog.dart",
+        "lib/features/monitoring/helpers/stream_liveness.dart"
+      ],
+      "history": [
+        {
+          "version": "2.6.0",
+          "change": "First written down."
+        }
+      ]
+    },
+    {
+      "id": "stays-live",
+      "area": "Through the night",
+      "name": "Stays live",
+      "text": "After a stall it catches up, so you do not hear the past.",
+      "platforms": {
+        "android": "yes",
+        "linux": "yes",
+        "macos": "yes",
+        "windows": "yes"
+      },
+      "sources": [
+        "lib/features/monitoring/services/drift_watchdog.dart"
+      ],
+      "history": [
+        {
+          "version": "2.6.0",
+          "change": "First written down."
+        }
+      ]
+    },
+    {
+      "id": "only-sound",
+      "area": "Through the night",
+      "name": "Fetches only the sound",
+      "text": "Without a picture only the sound is sent, which suits weak WiFi and saves battery.",
+      "platforms": {
+        "android": "yes",
+        "linux": "yes",
+        "macos": "yes",
+        "windows": "yes"
+      },
+      "sources": [
+        "lib/features/monitoring/services/picture_stream.dart",
+        "lib/features/monitoring/helpers/stream_candidates.dart"
+      ],
+      "history": [
+        {
+          "version": "2.6.0",
+          "change": "First written down."
+        }
+      ]
+    },
+    {
+      "id": "offline-alert",
+      "area": "Through the night",
+      "name": "Alert when a room stays away",
+      "text": "Notifies you when a room has been gone for 5 minutes.",
+      "platforms": {
+        "android": "yes",
+        "linux": "yes",
+        "macos": "no",
+        "windows": "yes"
+      },
+      "notes": {
+        "macos": "Notifications are not set up for macOS."
+      },
+      "sources": [
+        "lib/features/monitoring/services/alert_policy.dart",
+        "lib/core/services/local_notifications.dart"
+      ],
+      "history": [
+        {
+          "version": "2.6.0",
+          "change": "First written down."
+        }
+      ]
+    },
+    {
+      "id": "app-ended-alert",
+      "area": "Through the night",
+      "name": "Alert when the app was ended",
+      "text": "A loud notification when Android ends the app while it listens.",
+      "platforms": {
+        "android": "yes",
+        "linux": "no",
+        "macos": "no",
+        "windows": "no"
+      },
+      "sources": [
+        "lib/core/services/foreground_service.dart",
+        "lib/core/services/local_notifications.dart",
+        "android/app/src/main/AndroidManifest.xml"
+      ],
+      "history": [
+        {
+          "version": "2.6.0",
+          "change": "First written down."
+        }
+      ]
+    },
+    {
+      "id": "low-volume-warning",
+      "area": "Through the night",
+      "name": "Warns when the phone is turned down",
+      "text": "Says so when the media volume is below 20%, and brings up the slider with a tap.",
+      "platforms": {
+        "android": "yes",
+        "linux": "no",
+        "macos": "no",
+        "windows": "no"
+      },
+      "sources": [
+        "lib/features/monitoring/providers/media_volume_provider.dart",
+        "lib/features/monitoring/services/volume_alert.dart",
+        "lib/features/monitoring/widgets/volume_tap.dart",
+        "android/app/src/main/kotlin/**/MediaVolume.kt"
+      ],
+      "history": [
+        {
+          "version": "2.6.0",
+          "change": "First written down."
+        }
+      ]
+    },
+    {
+      "id": "honest-status",
+      "area": "Through the night",
+      "name": "Says what is wrong",
+      "text": "A room that is lost, silent, muted or turned down to 0 is named, never shown as fine.",
+      "platforms": {
+        "android": "yes",
+        "linux": "yes",
+        "macos": "yes",
+        "windows": "yes"
+      },
+      "sources": [
+        "lib/features/monitoring/helpers/session_status.dart",
+        "lib/features/monitoring/helpers/desk_reading.dart",
+        "lib/features/toy/models/channel_mood.dart"
+      ],
+      "history": [
+        {
+          "version": "2.6.0",
+          "change": "First written down."
+        }
+      ]
+    },
+    {
+      "id": "lock-screen",
+      "area": "Through the night",
+      "name": "On the lock screen",
+      "text": "A notification and media controls say how the rooms are, with pause and stop.",
+      "platforms": {
+        "android": "yes",
+        "linux": "no",
+        "macos": "no",
+        "windows": "no"
+      },
+      "sources": [
+        "lib/features/monitoring/services/audio_handler.dart",
+        "lib/core/services/foreground_service.dart"
+      ],
+      "history": [
+        {
+          "version": "2.6.0",
+          "change": "First written down."
+        }
+      ]
+    },
+    {
+      "id": "headphones-gone",
+      "area": "Through the night",
+      "name": "When headphones or the car disconnect",
+      "text": "Choose whether the rooms play on from the phone or go quiet. Listening never stops because of it.",
+      "platforms": {
+        "android": "yes",
+        "linux": "no",
+        "macos": "no",
+        "windows": "no"
+      },
+      "sources": [
+        "lib/features/monitoring/services/output_guard.dart",
+        "lib/features/monitoring/services/audio_outputs.dart",
+        "lib/features/monitoring/models/output_loss.dart"
+      ],
+      "history": [
+        {
+          "version": "2.6.0",
+          "change": "First written down."
+        }
+      ]
+    },
+    {
+      "id": "resume",
+      "area": "Through the night",
+      "name": "Goes on where it was",
+      "text": "If it was listening when it closed, it goes on as soon as it is opened again.",
+      "platforms": {
+        "android": "yes",
+        "linux": "yes",
+        "macos": "yes",
+        "windows": "yes"
+      },
+      "sources": [
+        "lib/features/monitoring/helpers/session_starter.dart",
+        "lib/features/onboarding/providers/setup_gate.dart"
+      ],
+      "history": [
+        {
+          "version": "2.6.0",
+          "change": "First written down."
+        }
+      ]
+    },
+    {
+      "id": "picture-preview",
+      "area": "Pictures",
+      "name": "A picture when you want one",
+      "text": "Off by default, one tap per room to look, up to four on screen at once.",
+      "platforms": {
+        "android": "yes",
+        "linux": "yes",
+        "macos": "yes",
+        "windows": "yes"
+      },
+      "sources": [
+        "lib/features/monitoring/services/picture_stream.dart",
+        "lib/features/monitoring/widgets/camera_video.dart",
+        "lib/features/monitoring/widgets/cropped_picture.dart",
+        "lib/features/toy/models/picture_layout.dart",
+        "lib/features/toy/widgets/picture_*.dart"
+      ],
+      "history": [
+        {
+          "version": "2.6.0",
+          "change": "First written down."
+        }
+      ]
+    },
+    {
+      "id": "picture-zoom",
+      "area": "Pictures",
+      "name": "Zoom that is remembered",
+      "text": "Pinch or double-tap to zoom and drag to move. Every camera opens on the same spot next time.",
+      "platforms": {
+        "android": "yes",
+        "linux": "yes",
+        "macos": "yes",
+        "windows": "yes"
+      },
+      "sources": [
+        "lib/features/monitoring/widgets/zoom_surface.dart",
+        "lib/features/monitoring/providers/video_views_provider.dart",
+        "lib/features/monitoring/models/video_view.dart"
+      ],
+      "history": [
+        {
+          "version": "2.6.0",
+          "change": "First written down."
+        }
+      ]
+    },
+    {
+      "id": "picture-full-screen",
+      "area": "Pictures",
+      "name": "Full screen with the other rooms",
+      "text": "The other rooms stay at the edge of the picture and say how they are.",
+      "platforms": {
+        "android": "yes",
+        "linux": "yes",
+        "macos": "yes",
+        "windows": "yes"
+      },
+      "sources": [
+        "lib/features/toy/screens/toy_picture_screen.dart",
+        "lib/features/toy/widgets/room_tag.dart",
+        "lib/features/toy/helpers/phone_takeover.dart"
+      ],
+      "history": [
+        {
+          "version": "2.6.0",
+          "change": "First written down."
+        }
+      ]
+    },
+    {
+      "id": "picture-quality",
+      "area": "Pictures",
+      "name": "Picture quality by itself",
+      "text": "As sharp as the network allows, or a quality you choose per camera. The sound is never interrupted by it.",
+      "platforms": {
+        "android": "yes",
+        "linux": "yes",
+        "macos": "yes",
+        "windows": "yes"
+      },
+      "sources": [
+        "lib/features/monitoring/services/auto_quality.dart",
+        "lib/features/monitoring/helpers/picture_quality.dart"
+      ],
+      "history": [
+        {
+          "version": "2.6.0",
+          "change": "First written down."
+        }
+      ]
+    },
+    {
+      "id": "unifi",
+      "area": "Where the sound comes from",
+      "name": "UniFi Protect",
+      "text": "Finds the cameras of your console with an API key.",
+      "platforms": {
+        "android": "yes",
+        "linux": "yes",
+        "macos": "yes",
+        "windows": "yes"
+      },
+      "sources": [
+        "lib/core/api/protect_api_client.dart",
+        "lib/features/auth/**",
+        "lib/features/cameras/providers/camera_provider.dart"
+      ],
+      "history": [
+        {
+          "version": "2.6.0",
+          "change": "First written down."
+        }
+      ]
+    },
+    {
+      "id": "rtsp",
+      "area": "Where the sound comes from",
+      "name": "Any RTSP camera",
+      "text": "Reolink, Tapo or any other camera with an RTSP address.",
+      "platforms": {
+        "android": "yes",
+        "linux": "yes",
+        "macos": "yes",
+        "windows": "yes"
+      },
+      "sources": [
+        "lib/features/cameras/widgets/add_rtsp_camera_dialog.dart",
+        "lib/features/onboarding/helpers/rtsp_address.dart"
+      ],
+      "history": [
+        {
+          "version": "2.6.0",
+          "change": "First written down."
+        }
+      ]
+    },
+    {
+      "id": "phone-microphone",
+      "area": "Where the sound comes from",
+      "name": "A spare phone as the microphone",
+      "text": "A phone left in the room shares its microphone, also with its screen off.",
+      "platforms": {
+        "android": "yes",
+        "linux": "partly",
+        "macos": "no",
+        "windows": "partly"
+      },
+      "notes": {
+        "linux": "Works from the desktop, but is made for a phone.",
+        "macos": "The released app may not use the microphone.",
+        "windows": "Works from the desktop, but is made for a phone."
+      },
+      "sources": [
+        "lib/features/peer/screens/host_screen.dart",
+        "lib/features/peer/services/mic_capture.dart",
+        "lib/features/peer/services/peer_host_server.dart",
+        "lib/features/peer/providers/peer_host_provider.dart",
+        "lib/features/settings/screens/phone_settings_screen.dart"
+      ],
+      "history": [
+        {
+          "version": "2.6.0",
+          "change": "First written down."
+        }
+      ]
+    },
+    {
+      "id": "phone-pairing",
+      "area": "Where the sound comes from",
+      "name": "Listen to a paired phone",
+      "text": "Pair once with a code. After that the phones find each other.",
+      "platforms": {
+        "android": "yes",
+        "linux": "partly",
+        "macos": "partly",
+        "windows": "partly"
+      },
+      "notes": {
+        "linux": "By typing the code; there is no QR scanner.",
+        "macos": "By typing the address and the code; the released app may not use the camera or wait for answers from the network.",
+        "windows": "By typing the code; there is no QR scanner."
+      },
+      "sources": [
+        "lib/features/peer/screens/pair_screen.dart",
+        "lib/features/peer/screens/qr_scan_screen.dart",
+        "lib/features/peer/services/discovery.dart",
+        "lib/features/peer/services/peer_pairing_client.dart",
+        "lib/features/peer/providers/peer_pairing_provider.dart"
+      ],
+      "history": [
+        {
+          "version": "2.6.0",
+          "change": "First written down."
+        }
+      ]
+    },
+    {
+      "id": "phone-battery",
+      "area": "Where the sound comes from",
+      "name": "Battery of the other phone",
+      "text": "Shows how full the phone in the other room is, and warns when it runs low unplugged.",
+      "platforms": {
+        "android": "yes",
+        "linux": "yes",
+        "macos": "yes",
+        "windows": "yes"
+      },
+      "sources": [
+        "lib/features/peer/services/battery_monitor.dart",
+        "lib/features/peer/services/peer_level_poller.dart",
+        "lib/features/peer/widgets/battery_icon.dart"
+      ],
+      "history": [
+        {
+          "version": "2.6.0",
+          "change": "First written down."
+        }
+      ]
+    },
+    {
+      "id": "away-from-home",
+      "area": "Where the sound comes from",
+      "name": "Away from home",
+      "text": "Reaches the console, cameras and paired phones through your own VPN, such as Tailscale. At home it uses the local address.",
+      "platforms": {
+        "android": "yes",
+        "linux": "yes",
+        "macos": "yes",
+        "windows": "yes"
+      },
+      "sources": [
+        "lib/features/peer/services/peer_finder.dart",
+        "lib/features/peer/services/local_addresses.dart",
+        "lib/features/monitoring/helpers/stream_candidates.dart",
+        "lib/features/settings/screens/camera_settings_screen.dart"
+      ],
+      "history": [
+        {
+          "version": "2.6.0",
+          "change": "First written down."
+        }
+      ]
+    },
+    {
+      "id": "look-playful",
+      "area": "Looks",
+      "name": "Playful",
+      "text": "The monitor is a toy mixing desk with a plastic channel for every room.",
+      "platforms": {
+        "android": "yes",
+        "linux": "yes",
+        "macos": "yes",
+        "windows": "yes"
+      },
+      "sources": [
+        "lib/features/toy/widgets/toy_monitor.dart",
+        "lib/features/toy/widgets/toy_channel*.dart",
+        "lib/features/toy/widgets/toy_display.dart",
+        "lib/core/theme/toy_theme.dart"
+      ],
+      "history": [
+        {
+          "version": "2.6.0",
+          "change": "First written down."
+        }
+      ]
+    },
+    {
+      "id": "look-plain",
+      "area": "Looks",
+      "name": "Plain",
+      "text": "The same controls as charts and faders, with nothing that moves by itself.",
+      "platforms": {
+        "android": "yes",
+        "linux": "yes",
+        "macos": "yes",
+        "windows": "yes"
+      },
+      "sources": [
+        "lib/features/plain/**",
+        "lib/core/theme/app_theme.dart"
+      ],
+      "history": [
+        {
+          "version": "2.6.0",
+          "change": "First written down."
+        }
+      ]
+    },
+    {
+      "id": "dress-up",
+      "area": "Looks",
+      "name": "Dress up a room",
+      "text": "Any colour, eight speakers, eight faders and an emoji sticker for every room.",
+      "platforms": {
+        "android": "yes",
+        "linux": "yes",
+        "macos": "yes",
+        "windows": "yes"
+      },
+      "sources": [
+        "lib/features/toy/screens/dress_up_screen.dart",
+        "lib/features/toy/models/channel_dress.dart",
+        "lib/features/toy/widgets/color_sheet.dart",
+        "lib/features/toy/widgets/emoji_sheet.dart",
+        "lib/features/toy/helpers/dress_preview.dart"
+      ],
+      "history": [
+        {
+          "version": "2.6.0",
+          "change": "First written down."
+        }
+      ]
+    },
+    {
+      "id": "mufflers",
+      "area": "Looks",
+      "name": "Something in a muted speaker",
+      "text": "A sock, a teddy or a rubber duck goes into the speaker of a muted room.",
+      "platforms": {
+        "android": "yes",
+        "linux": "yes",
+        "macos": "yes",
+        "windows": "yes"
+      },
+      "sources": [
+        "lib/features/toy/models/channel_dress.dart",
+        "lib/features/toy/widgets/toy_channel_art.dart"
+      ],
+      "history": [
+        {
+          "version": "2.6.0",
+          "change": "First written down."
+        }
+      ]
+    },
+    {
+      "id": "own-pictures",
+      "area": "Looks",
+      "name": "Your own pictures",
+      "text": "Use a picture as a sticker or for a muted speaker, cut out of its background if you like.",
+      "platforms": {
+        "android": "yes",
+        "linux": "partly",
+        "macos": "partly",
+        "windows": "partly"
+      },
+      "notes": {
+        "linux": "Only plain backgrounds are found by themselves; the rest is rubbed out by hand.",
+        "macos": "Only plain backgrounds are found by themselves; the rest is rubbed out by hand.",
+        "windows": "Only plain backgrounds are found by themselves; the rest is rubbed out by hand."
+      },
+      "sources": [
+        "lib/features/toy/screens/picture_editor_screen.dart",
+        "lib/features/toy/helpers/background_remover.dart",
+        "lib/features/toy/helpers/cover_picture.dart",
+        "lib/features/toy/helpers/sticker_picture.dart",
+        "lib/features/toy/screens/sticker_place_screen.dart",
+        "android/app/src/main/kotlin/**/CutOut.kt"
+      ],
+      "history": [
+        {
+          "version": "2.6.0",
+          "change": "First written down."
+        }
+      ]
+    },
+    {
+      "id": "themes",
+      "area": "Looks",
+      "name": "Themes and own colours",
+      "text": "Six themes, or your own background, main and second colour.",
+      "platforms": {
+        "android": "yes",
+        "linux": "yes",
+        "macos": "yes",
+        "windows": "yes"
+      },
+      "sources": [
+        "lib/core/theme/theme_colors.dart",
+        "lib/core/theme/oklch.dart",
+        "lib/features/settings/widgets/colors_group.dart",
+        "lib/features/settings/screens/appearance_screen.dart"
+      ],
+      "history": [
+        {
+          "version": "2.6.0",
+          "change": "First written down."
+        }
+      ]
+    },
+    {
+      "id": "dark-mode",
+      "area": "Looks",
+      "name": "Light, dark and OLED black",
+      "text": "In both looks, or as the system is set.",
+      "platforms": {
+        "android": "yes",
+        "linux": "yes",
+        "macos": "yes",
+        "windows": "yes"
+      },
+      "sources": [
+        "lib/features/settings/screens/appearance_screen.dart",
+        "lib/core/theme/toy_theme.dart",
+        "lib/core/theme/app_theme.dart"
+      ],
+      "history": [
+        {
+          "version": "2.6.0",
+          "change": "First written down."
+        }
+      ]
+    },
+    {
+      "id": "matching-icon",
+      "area": "Looks",
+      "name": "App icon follows the look",
+      "text": "The icon and the start screen change with the look. Can be turned off.",
+      "platforms": {
+        "android": "yes",
+        "linux": "no",
+        "macos": "no",
+        "windows": "no"
+      },
+      "sources": [
+        "lib/core/look/look_launcher.dart",
+        "android/app/src/main/kotlin/**/LookSwitch.kt"
+      ],
+      "history": [
+        {
+          "version": "2.6.0",
+          "change": "First written down."
+        }
+      ]
+    },
+    {
+      "id": "any-screen",
+      "area": "Looks",
+      "name": "Phone, tablet and desktop",
+      "text": "One room fills the screen, more share it, upright and sideways.",
+      "platforms": {
+        "android": "yes",
+        "linux": "yes",
+        "macos": "yes",
+        "windows": "yes"
+      },
+      "sources": [
+        "lib/features/toy/models/monitor_layout.dart",
+        "lib/features/toy/models/channel_geometry.dart",
+        "lib/core/widgets/fluid_grid.dart"
+      ],
+      "history": [
+        {
+          "version": "2.6.0",
+          "change": "First written down."
+        }
+      ]
+    },
+    {
+      "id": "landing",
+      "area": "Every day",
+      "name": "Landing page",
+      "text": "One tap to the home cameras, the paired phones or this phone as the microphone, with a word when something could spoil the night.",
+      "platforms": {
+        "android": "yes",
+        "linux": "yes",
+        "macos": "yes",
+        "windows": "yes"
+      },
+      "sources": [
+        "lib/features/landing/**"
+      ],
+      "history": [
+        {
+          "version": "2.6.0",
+          "change": "First written down."
+        }
+      ]
+    },
+    {
+      "id": "start-page",
+      "area": "Every day",
+      "name": "Opens where you want",
+      "text": "Choose what the app opens with. It never starts by itself.",
+      "platforms": {
+        "android": "yes",
+        "linux": "yes",
+        "macos": "yes",
+        "windows": "yes"
+      },
+      "sources": [
+        "lib/features/landing/models/start_page.dart",
+        "lib/features/settings/screens/start_settings_screen.dart"
+      ],
+      "history": [
+        {
+          "version": "2.6.0",
+          "change": "First written down."
+        }
+      ]
+    },
+    {
+      "id": "room-order",
+      "area": "Every day",
+      "name": "Rooms in your order",
+      "text": "Drag rooms into your order, or sort the list by name or use.",
+      "platforms": {
+        "android": "yes",
+        "linux": "yes",
+        "macos": "yes",
+        "windows": "yes"
+      },
+      "sources": [
+        "lib/features/cameras/helpers/camera_ordering.dart",
+        "lib/features/cameras/widgets/camera_sort_sheet.dart",
+        "lib/features/monitoring/widgets/room_order_sheet.dart"
+      ],
+      "history": [
+        {
+          "version": "2.6.0",
+          "change": "First written down."
+        }
+      ]
+    },
+    {
+      "id": "hidden-cameras",
+      "area": "Every day",
+      "name": "Hide cameras",
+      "text": "Leave out cameras of the console that you never listen to.",
+      "platforms": {
+        "android": "yes",
+        "linux": "yes",
+        "macos": "yes",
+        "windows": "yes"
+      },
+      "sources": [
+        "lib/features/cameras/providers/hidden_cameras_provider.dart",
+        "lib/features/cameras/widgets/hidden_cameras_sheet.dart"
+      ],
+      "history": [
+        {
+          "version": "2.6.0",
+          "change": "First written down."
+        }
+      ]
+    },
+    {
+      "id": "sessions",
+      "area": "Every day",
+      "name": "How the night went",
+      "text": "Every session with a timeline per room that shows when it dropped and for how long.",
+      "platforms": {
+        "android": "yes",
+        "linux": "yes",
+        "macos": "yes",
+        "windows": "yes"
+      },
+      "sources": [
+        "lib/features/sessions/**",
+        "lib/features/monitoring/screens/sessions_list_screen.dart",
+        "lib/features/monitoring/screens/health_summary_screen.dart",
+        "lib/features/monitoring/providers/session_history_provider.dart"
+      ],
+      "history": [
+        {
+          "version": "2.6.0",
+          "change": "First written down."
+        }
+      ]
+    },
+    {
+      "id": "session-log",
+      "area": "Every day",
+      "name": "A full log per session",
+      "text": "For the last 30 sessions, to read or save. Passwords and stream keys are taken out.",
+      "platforms": {
+        "android": "yes",
+        "linux": "yes",
+        "macos": "yes",
+        "windows": "yes"
+      },
+      "sources": [
+        "lib/features/monitoring/services/session_log.dart",
+        "lib/features/monitoring/services/session_pulse.dart",
+        "lib/features/monitoring/screens/session_log_screen.dart",
+        "lib/features/monitoring/screens/log_screen.dart",
+        "lib/core/logging/**"
+      ],
+      "history": [
+        {
+          "version": "2.6.0",
+          "change": "First written down."
+        }
+      ]
+    },
+    {
+      "id": "guided-setup",
+      "area": "Setting up",
+      "name": "Guided setup",
+      "text": "A few steps from the first start to a sound check that lets you hear every room.",
+      "platforms": {
+        "android": "yes",
+        "linux": "yes",
+        "macos": "yes",
+        "windows": "yes"
+      },
+      "notes": {
+        "linux": "Without the step for permissions.",
+        "macos": "Without the step for permissions.",
+        "windows": "Without the step for permissions."
+      },
+      "sources": [
+        "lib/features/onboarding/**"
+      ],
+      "history": [
+        {
+          "version": "2.6.0",
+          "change": "First written down."
+        }
+      ]
+    },
+    {
+      "id": "copy-settings",
+      "area": "Setting up",
+      "name": "Copy settings to another phone",
+      "text": "One QR code or a file hands the look, the rooms and, if you choose, the cameras to another phone.",
+      "platforms": {
+        "android": "yes",
+        "linux": "partly",
+        "macos": "partly",
+        "windows": "partly"
+      },
+      "notes": {
+        "linux": "Hands them on both ways, takes them only from a file.",
+        "macos": "Only with a file.",
+        "windows": "Hands them on both ways, takes them only from a file."
+      },
+      "sources": [
+        "lib/features/transfer/**"
+      ],
+      "history": [
+        {
+          "version": "2.6.0",
+          "change": "First written down."
+        }
+      ]
+    },
+    {
+      "id": "help",
+      "area": "Setting up",
+      "name": "Help in the app",
+      "text": "Guides for UniFi, Reolink, Tapo, paired phones and a VPN.",
+      "platforms": {
+        "android": "yes",
+        "linux": "yes",
+        "macos": "yes",
+        "windows": "yes"
+      },
+      "sources": [
+        "lib/features/help/**"
+      ],
+      "history": [
+        {
+          "version": "2.6.0",
+          "change": "First written down."
+        }
+      ]
+    },
+    {
+      "id": "updates",
+      "area": "Setting up",
+      "name": "Says when there is an update",
+      "text": "Offers the new version from GitHub in one tap.",
+      "platforms": {
+        "android": "yes",
+        "linux": "yes",
+        "macos": "yes",
+        "windows": "yes"
+      },
+      "notes": {
+        "linux": "Opens the page of the release.",
+        "macos": "Opens the page of the release.",
+        "windows": "Opens the page of the release."
+      },
+      "sources": [
+        "lib/core/services/update_checker.dart",
+        "lib/core/widgets/update_banner.dart"
+      ],
+      "history": [
+        {
+          "version": "2.6.0",
+          "change": "First written down."
+        }
+      ]
+    },
+    {
+      "id": "safe-login",
+      "area": "Setting up",
+      "name": "Login kept safe",
+      "text": "API keys and camera passwords are kept in the secure storage of the system.",
+      "platforms": {
+        "android": "yes",
+        "linux": "yes",
+        "macos": "partly",
+        "windows": "yes"
+      },
+      "notes": {
+        "macos": "The released app is not signed, so it may keep the login only until it is closed."
+      },
+      "sources": [
+        "lib/core/storage/**"
+      ],
+      "history": [
+        {
+          "version": "2.6.0",
+          "change": "First written down."
+        }
+      ]
+    },
+    {
+      "id": "no-cloud",
+      "area": "Setting up",
+      "name": "No cloud",
+      "text": "The sound goes from the camera to the app. Nothing is relayed.",
+      "platforms": {
+        "android": "yes",
+        "linux": "yes",
+        "macos": "yes",
+        "windows": "yes"
+      },
+      "sources": [
+        "lib/features/monitoring/helpers/rtsp_url.dart",
+        "lib/features/monitoring/helpers/stream_candidates.dart"
+      ],
+      "history": [
+        {
+          "version": "2.6.0",
+          "change": "First written down."
+        }
+      ]
+    },
+    {
+      "id": "bar-widget",
+      "area": "Setting up",
+      "name": "Widget in the Omarchy bar",
+      "text": "Status, volume and level of every room in the bar.",
+      "platforms": {
+        "android": "no",
+        "linux": "yes",
+        "macos": "no",
+        "windows": "no"
+      },
+      "sources": [
+        "lib/features/desktop_control/**",
+        "linux/omarchy-plugin/fvoska.roomtone/BarWidget.qml",
+        "linux/omarchy-plugin/fvoska.roomtone/Model.js"
+      ],
+      "history": [
+        {
+          "version": "2.6.0",
+          "change": "First written down."
+        }
+      ]
+    }
+  ]
+}

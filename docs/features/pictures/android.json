@@ -1,0 +1,1051 @@
+{
+ "no_picture": {
+  "add-while-listening": "The + key is in every picture of the monitor.",
+  "activity-trigger": "A setting. Nothing to see that sells it.",
+  "stream-mode": "A setting. Nothing to see that sells it.",
+  "battery-saver": "A setting. Nothing to see that sells it.",
+  "start-page": "A setting. Nothing to see that sells it.",
+  "hidden-cameras": "A setting. Nothing to see that sells it.",
+  "dead-streams": "Works out of sight. A picture shows nothing of it.",
+  "stays-live": "Works out of sight. A picture shows nothing of it.",
+  "only-sound": "Works out of sight. A picture shows nothing of it.",
+  "picture-quality": "Works out of sight. A picture shows nothing of it.",
+  "safe-login": "Works out of sight. A picture shows nothing of it.",
+  "no-cloud": "Works out of sight. A picture shows nothing of it.",
+  "away-from-home": "Works out of sight. A picture shows nothing of it.",
+  "resume": "Works out of sight. A picture shows nothing of it.",
+  "screen-off": "Only a real phone shows it: record it there when it is needed.",
+  "offline-alert": "Only a real phone shows it: record it there when it is needed.",
+  "app-ended-alert": "Only a real phone shows it: record it there when it is needed.",
+  "lock-screen": "Only a real phone shows it: record it there when it is needed.",
+  "headphones-gone": "Only a real phone shows it: record it there when it is needed.",
+  "matching-icon": "Only a real phone shows it: record it there when it is needed.",
+  "picture-zoom": "A finger gesture on drawn scenes says little. Needs a real camera picture.",
+  "picture-full-screen": "Needs a real camera picture.",
+  "unifi": "The brand of someone else. Say it in the text of the page.",
+  "rtsp": "An address field. Say it in the text of the page.",
+  "phone-pairing": "The spare phone is shown on the landing page; the code is a step on the way.",
+  "own-pictures": "Shown in the README. The editor needs a picture of something real to convince.",
+  "room-order": "A drag that looks like nothing in a still.",
+  "session-log": "Text for when something went wrong.",
+  "guided-setup": "People see it when they have the app.",
+  "help": "People see it when they have the app.",
+  "updates": "Not for a store page: the store updates the app itself."
+ },
+ "headlines": {
+  "feature-graphic": {
+   "history": [
+    {
+     "version": "2.6.0",
+     "text": "Listens all night, so you can sleep",
+     "change": "First written down."
+    }
+   ],
+   "text": "Listens all night, so you can sleep"
+  },
+  "monitor": {
+   "history": [
+    {
+     "version": "2.6.0",
+     "text": "Hear every room at once",
+     "change": "First written down."
+    }
+   ],
+   "text": "Hear every room at once"
+  },
+  "room-lost": {
+   "history": [
+    {
+     "version": "2.6.0",
+     "text": "Tells you when a room drops",
+     "change": "First written down."
+    }
+   ],
+   "text": "Tells you when a room drops"
+  },
+  "picture": {
+   "history": [
+    {
+     "version": "2.6.0",
+     "text": "Have a look without getting up",
+     "change": "First written down."
+    }
+   ],
+   "text": "Have a look without getting up"
+  },
+  "sessions": {
+   "history": [
+    {
+     "version": "2.6.0",
+     "text": "See how the night went",
+     "change": "First written down."
+    }
+   ],
+   "text": "See how the night went"
+  },
+  "spare-phone": {
+   "history": [
+    {
+     "version": "2.6.0",
+     "text": "No camera? Use a spare phone",
+     "change": "First written down."
+    }
+   ],
+   "text": "No camera? Use a spare phone"
+  },
+  "dress-up": {
+   "history": [
+    {
+     "version": "2.6.0",
+     "text": "Give every room its own look",
+     "change": "First written down."
+    }
+   ],
+   "text": "Give every room its own look"
+  },
+  "video": {
+   "history": [
+    {
+     "version": "2.6.0",
+     "text": "Hear every room at once / Turn one down, mute another / If a room drops, it comes back / Have a look without getting up / Give every room its own look / Listens all night, so you can sleep",
+     "change": "First written down."
+    }
+   ],
+   "text": "Hear every room at once / Turn one down, mute another / If a room drops, it comes back / Have a look without getting up / Give every room its own look / Listens all night, so you can sleep"
+  }
+ },
+ "files": {
+  "play/feature-graphic.png": {
+   "scene": "feature-graphic",
+   "features": [
+    "listen-together",
+    "room-volume",
+    "level-meter",
+    "last-minute",
+    "look-playful",
+    "look-plain",
+    "mufflers",
+    "dark-mode",
+    "any-screen"
+   ],
+   "pixels": "16c84181768c84be",
+   "since": "2.6.0",
+   "history": {
+    "listen-together": 1,
+    "room-volume": 1,
+    "level-meter": 1,
+    "last-minute": 1,
+    "look-playful": 1,
+    "look-plain": 1,
+    "mufflers": 1,
+    "dark-mode": 1,
+    "any-screen": 1
+   }
+  },
+  "play/foldable/1-monitor.png": {
+   "scene": "monitor",
+   "features": [
+    "listen-together",
+    "room-volume",
+    "level-meter",
+    "last-minute",
+    "look-playful",
+    "look-plain",
+    "mufflers",
+    "dark-mode",
+    "any-screen"
+   ],
+   "pixels": "e74a6fe3e019bafc",
+   "since": "2.6.0",
+   "history": {
+    "listen-together": 1,
+    "room-volume": 1,
+    "level-meter": 1,
+    "last-minute": 1,
+    "look-playful": 1,
+    "look-plain": 1,
+    "mufflers": 1,
+    "dark-mode": 1,
+    "any-screen": 1
+   }
+  },
+  "play/foldable/2-room-lost.png": {
+   "scene": "room-lost",
+   "features": [
+    "honest-status",
+    "auto-reconnect"
+   ],
+   "pixels": "fb5bfe4c6626a5a1",
+   "since": "2.6.0",
+   "history": {
+    "honest-status": 1,
+    "auto-reconnect": 1
+   }
+  },
+  "play/foldable/3-picture.png": {
+   "scene": "picture",
+   "features": [
+    "picture-preview"
+   ],
+   "pixels": "6a6c9a00a4263c48",
+   "since": "2.6.0",
+   "history": {
+    "picture-preview": 1
+   }
+  },
+  "play/foldable/4-sessions.png": {
+   "scene": "sessions",
+   "features": [
+    "sessions"
+   ],
+   "pixels": "973bffb5e5af02b9",
+   "since": "2.6.0",
+   "history": {
+    "sessions": 1
+   }
+  },
+  "play/phone/1-monitor.png": {
+   "scene": "monitor",
+   "features": [
+    "listen-together",
+    "room-volume",
+    "level-meter",
+    "last-minute",
+    "look-playful",
+    "look-plain",
+    "mufflers",
+    "dark-mode",
+    "any-screen"
+   ],
+   "pixels": "94babfc0ff278674",
+   "since": "2.6.0",
+   "history": {
+    "listen-together": 1,
+    "room-volume": 1,
+    "level-meter": 1,
+    "last-minute": 1,
+    "look-playful": 1,
+    "look-plain": 1,
+    "mufflers": 1,
+    "dark-mode": 1,
+    "any-screen": 1
+   }
+  },
+  "play/phone/2-room-lost.png": {
+   "scene": "room-lost",
+   "features": [
+    "honest-status",
+    "auto-reconnect"
+   ],
+   "pixels": "46f46f76a5b2e337",
+   "since": "2.6.0",
+   "history": {
+    "honest-status": 1,
+    "auto-reconnect": 1
+   }
+  },
+  "play/phone/3-picture.png": {
+   "scene": "picture",
+   "features": [
+    "picture-preview"
+   ],
+   "pixels": "1d43d8d42fdd7fa7",
+   "since": "2.6.0",
+   "history": {
+    "picture-preview": 1
+   }
+  },
+  "play/phone/4-spare-phone.png": {
+   "scene": "spare-phone",
+   "features": [
+    "phone-microphone",
+    "phone-battery",
+    "landing"
+   ],
+   "pixels": "761a539171decc90",
+   "since": "2.6.0",
+   "history": {
+    "phone-microphone": 1,
+    "phone-battery": 1,
+    "landing": 1
+   }
+  },
+  "play/phone/5-sessions.png": {
+   "scene": "sessions",
+   "features": [
+    "sessions"
+   ],
+   "pixels": "b9259366bbcee36d",
+   "since": "2.6.0",
+   "history": {
+    "sessions": 1
+   }
+  },
+  "play/phone/6-dress-up.png": {
+   "scene": "dress-up",
+   "features": [
+    "dress-up"
+   ],
+   "pixels": "98ab3c84bc131628",
+   "since": "2.6.0",
+   "history": {
+    "dress-up": 1
+   }
+  },
+  "play/tablet-10/1-monitor.png": {
+   "scene": "monitor",
+   "features": [
+    "listen-together",
+    "room-volume",
+    "level-meter",
+    "last-minute",
+    "look-playful",
+    "look-plain",
+    "mufflers",
+    "dark-mode",
+    "any-screen"
+   ],
+   "pixels": "d78b7a0ad572b5d0",
+   "since": "2.6.0",
+   "history": {
+    "listen-together": 1,
+    "room-volume": 1,
+    "level-meter": 1,
+    "last-minute": 1,
+    "look-playful": 1,
+    "look-plain": 1,
+    "mufflers": 1,
+    "dark-mode": 1,
+    "any-screen": 1
+   }
+  },
+  "play/tablet-10/2-room-lost.png": {
+   "scene": "room-lost",
+   "features": [
+    "honest-status",
+    "auto-reconnect"
+   ],
+   "pixels": "19343343a3b9ad11",
+   "since": "2.6.0",
+   "history": {
+    "honest-status": 1,
+    "auto-reconnect": 1
+   }
+  },
+  "play/tablet-10/3-picture.png": {
+   "scene": "picture",
+   "features": [
+    "picture-preview"
+   ],
+   "pixels": "bf8fd33071612511",
+   "since": "2.6.0",
+   "history": {
+    "picture-preview": 1
+   }
+  },
+  "play/tablet-10/4-sessions.png": {
+   "scene": "sessions",
+   "features": [
+    "sessions"
+   ],
+   "pixels": "0b6314b899018cc1",
+   "since": "2.6.0",
+   "history": {
+    "sessions": 1
+   }
+  },
+  "play/tablet-7/1-monitor.png": {
+   "scene": "monitor",
+   "features": [
+    "listen-together",
+    "room-volume",
+    "level-meter",
+    "last-minute",
+    "look-playful",
+    "look-plain",
+    "mufflers",
+    "dark-mode",
+    "any-screen"
+   ],
+   "pixels": "326761057f264f71",
+   "since": "2.6.0",
+   "history": {
+    "listen-together": 1,
+    "room-volume": 1,
+    "level-meter": 1,
+    "last-minute": 1,
+    "look-playful": 1,
+    "look-plain": 1,
+    "mufflers": 1,
+    "dark-mode": 1,
+    "any-screen": 1
+   }
+  },
+  "play/tablet-7/2-room-lost.png": {
+   "scene": "room-lost",
+   "features": [
+    "honest-status",
+    "auto-reconnect"
+   ],
+   "pixels": "b3e880627df74e65",
+   "since": "2.6.0",
+   "history": {
+    "honest-status": 1,
+    "auto-reconnect": 1
+   }
+  },
+  "play/tablet-7/3-picture.png": {
+   "scene": "picture",
+   "features": [
+    "picture-preview"
+   ],
+   "pixels": "68c879c8d9dd787d",
+   "since": "2.6.0",
+   "history": {
+    "picture-preview": 1
+   }
+  },
+  "play/tablet-7/4-sessions.png": {
+   "scene": "sessions",
+   "features": [
+    "sessions"
+   ],
+   "pixels": "c54dddadae3b0e75",
+   "since": "2.6.0",
+   "history": {
+    "sessions": 1
+   }
+  },
+  "play/video.mp4": {
+   "scene": "video",
+   "features": [
+    "listen-together",
+    "level-meter",
+    "last-minute",
+    "room-volume",
+    "mufflers",
+    "honest-status",
+    "auto-reconnect",
+    "picture-preview",
+    "dress-up"
+   ],
+   "pixels": "cd3b283fbeb06de2",
+   "since": "2.6.0",
+   "history": {
+    "listen-together": 1,
+    "level-meter": 1,
+    "last-minute": 1,
+    "room-volume": 1,
+    "mufflers": 1,
+    "honest-status": 1,
+    "auto-reconnect": 1,
+    "picture-preview": 1,
+    "dress-up": 1
+   }
+  },
+  "website/loop-dress-up.mp4": {
+   "scene": "loop-dress-up",
+   "features": [
+    "dress-up"
+   ],
+   "pixels": "80fe96b37db6242c",
+   "since": "2.6.0",
+   "history": {
+    "dress-up": 1
+   }
+  },
+  "website/loop-drop.mp4": {
+   "scene": "loop-drop",
+   "features": [
+    "honest-status",
+    "auto-reconnect"
+   ],
+   "pixels": "d22fc770ff8957ce",
+   "since": "2.6.0",
+   "history": {
+    "honest-status": 1,
+    "auto-reconnect": 1
+   }
+  },
+  "website/loop-mix.mp4": {
+   "scene": "loop-mix",
+   "features": [
+    "room-volume",
+    "mufflers"
+   ],
+   "pixels": "804dec6e85a7c3a7",
+   "since": "2.6.0",
+   "history": {
+    "room-volume": 1,
+    "mufflers": 1
+   }
+  },
+  "website/loop-sound.mp4": {
+   "scene": "loop-sound",
+   "features": [
+    "listen-together",
+    "level-meter",
+    "last-minute"
+   ],
+   "pixels": "6aefbfa54975580f",
+   "since": "2.6.0",
+   "history": {
+    "listen-together": 1,
+    "level-meter": 1,
+    "last-minute": 1
+   }
+  },
+  "website/phone-copy-settings-playful-dark.png": {
+   "scene": "copy-settings",
+   "features": [
+    "copy-settings"
+   ],
+   "pixels": "c48d67a13e44cc66",
+   "since": "2.6.0",
+   "history": {
+    "copy-settings": 1
+   }
+  },
+  "website/phone-copy-settings-playful-light.png": {
+   "scene": "copy-settings",
+   "features": [
+    "copy-settings"
+   ],
+   "pixels": "dbbeebc9f5c5f638",
+   "since": "2.6.0",
+   "history": {
+    "copy-settings": 1
+   }
+  },
+  "website/phone-dress-up-playful-dark.png": {
+   "scene": "dress-up",
+   "features": [
+    "dress-up"
+   ],
+   "pixels": "36f157ed01bb5408",
+   "since": "2.6.0",
+   "history": {
+    "dress-up": 1
+   }
+  },
+  "website/phone-dress-up-playful-light.png": {
+   "scene": "dress-up",
+   "features": [
+    "dress-up"
+   ],
+   "pixels": "14f5844be91b0214",
+   "since": "2.6.0",
+   "history": {
+    "dress-up": 1
+   }
+  },
+  "website/phone-low-volume-plain-dark.png": {
+   "scene": "low-volume",
+   "features": [
+    "low-volume-warning"
+   ],
+   "pixels": "e1d159561a704cbb",
+   "since": "2.6.0",
+   "history": {
+    "low-volume-warning": 1
+   }
+  },
+  "website/phone-low-volume-plain-light.png": {
+   "scene": "low-volume",
+   "features": [
+    "low-volume-warning"
+   ],
+   "pixels": "95c5cf41f1a1208f",
+   "since": "2.6.0",
+   "history": {
+    "low-volume-warning": 1
+   }
+  },
+  "website/phone-low-volume-playful-dark.png": {
+   "scene": "low-volume",
+   "features": [
+    "low-volume-warning"
+   ],
+   "pixels": "42856c844bb25a59",
+   "since": "2.6.0",
+   "history": {
+    "low-volume-warning": 1
+   }
+  },
+  "website/phone-low-volume-playful-light.png": {
+   "scene": "low-volume",
+   "features": [
+    "low-volume-warning"
+   ],
+   "pixels": "900fae6a0f5e16d3",
+   "since": "2.6.0",
+   "history": {
+    "low-volume-warning": 1
+   }
+  },
+  "website/phone-monitor-plain-dark.png": {
+   "scene": "monitor",
+   "features": [
+    "listen-together",
+    "room-volume",
+    "level-meter",
+    "last-minute",
+    "look-playful",
+    "look-plain",
+    "mufflers",
+    "dark-mode",
+    "any-screen"
+   ],
+   "pixels": "7696445758377c7c",
+   "since": "2.6.0",
+   "history": {
+    "listen-together": 1,
+    "room-volume": 1,
+    "level-meter": 1,
+    "last-minute": 1,
+    "look-playful": 1,
+    "look-plain": 1,
+    "mufflers": 1,
+    "dark-mode": 1,
+    "any-screen": 1
+   }
+  },
+  "website/phone-monitor-plain-light.png": {
+   "scene": "monitor",
+   "features": [
+    "listen-together",
+    "room-volume",
+    "level-meter",
+    "last-minute",
+    "look-playful",
+    "look-plain",
+    "mufflers",
+    "dark-mode",
+    "any-screen"
+   ],
+   "pixels": "e91feec233d98b58",
+   "since": "2.6.0",
+   "history": {
+    "listen-together": 1,
+    "room-volume": 1,
+    "level-meter": 1,
+    "last-minute": 1,
+    "look-playful": 1,
+    "look-plain": 1,
+    "mufflers": 1,
+    "dark-mode": 1,
+    "any-screen": 1
+   }
+  },
+  "website/phone-monitor-playful-dark.png": {
+   "scene": "monitor",
+   "features": [
+    "listen-together",
+    "room-volume",
+    "level-meter",
+    "last-minute",
+    "look-playful",
+    "look-plain",
+    "mufflers",
+    "dark-mode",
+    "any-screen"
+   ],
+   "pixels": "d289856084e393d6",
+   "since": "2.6.0",
+   "history": {
+    "listen-together": 1,
+    "room-volume": 1,
+    "level-meter": 1,
+    "last-minute": 1,
+    "look-playful": 1,
+    "look-plain": 1,
+    "mufflers": 1,
+    "dark-mode": 1,
+    "any-screen": 1
+   }
+  },
+  "website/phone-monitor-playful-light.png": {
+   "scene": "monitor",
+   "features": [
+    "listen-together",
+    "room-volume",
+    "level-meter",
+    "last-minute",
+    "look-playful",
+    "look-plain",
+    "mufflers",
+    "dark-mode",
+    "any-screen"
+   ],
+   "pixels": "c0cdbf03a38faed6",
+   "since": "2.6.0",
+   "history": {
+    "listen-together": 1,
+    "room-volume": 1,
+    "level-meter": 1,
+    "last-minute": 1,
+    "look-playful": 1,
+    "look-plain": 1,
+    "mufflers": 1,
+    "dark-mode": 1,
+    "any-screen": 1
+   }
+  },
+  "website/phone-picture-playful-dark.png": {
+   "scene": "picture",
+   "features": [
+    "picture-preview"
+   ],
+   "pixels": "4ac681587eaeb697",
+   "since": "2.6.0",
+   "history": {
+    "picture-preview": 1
+   }
+  },
+  "website/phone-picture-playful-light.png": {
+   "scene": "picture",
+   "features": [
+    "picture-preview"
+   ],
+   "pixels": "f946c68ba05e886f",
+   "since": "2.6.0",
+   "history": {
+    "picture-preview": 1
+   }
+  },
+  "website/phone-room-lost-plain-dark.png": {
+   "scene": "room-lost",
+   "features": [
+    "honest-status",
+    "auto-reconnect"
+   ],
+   "pixels": "07c47eec37bb8227",
+   "since": "2.6.0",
+   "history": {
+    "honest-status": 1,
+    "auto-reconnect": 1
+   }
+  },
+  "website/phone-room-lost-plain-light.png": {
+   "scene": "room-lost",
+   "features": [
+    "honest-status",
+    "auto-reconnect"
+   ],
+   "pixels": "6322378fb12e41b0",
+   "since": "2.6.0",
+   "history": {
+    "honest-status": 1,
+    "auto-reconnect": 1
+   }
+  },
+  "website/phone-room-lost-playful-dark.png": {
+   "scene": "room-lost",
+   "features": [
+    "honest-status",
+    "auto-reconnect"
+   ],
+   "pixels": "d41dd188bc8fa422",
+   "since": "2.6.0",
+   "history": {
+    "honest-status": 1,
+    "auto-reconnect": 1
+   }
+  },
+  "website/phone-room-lost-playful-light.png": {
+   "scene": "room-lost",
+   "features": [
+    "honest-status",
+    "auto-reconnect"
+   ],
+   "pixels": "1443e9ed895cecbd",
+   "since": "2.6.0",
+   "history": {
+    "honest-status": 1,
+    "auto-reconnect": 1
+   }
+  },
+  "website/phone-sessions-plain-dark.png": {
+   "scene": "sessions",
+   "features": [
+    "sessions"
+   ],
+   "pixels": "a4d4cc52c2443b18",
+   "since": "2.6.0",
+   "history": {
+    "sessions": 1
+   }
+  },
+  "website/phone-sessions-plain-light.png": {
+   "scene": "sessions",
+   "features": [
+    "sessions"
+   ],
+   "pixels": "ba839a742b3a2abd",
+   "since": "2.6.0",
+   "history": {
+    "sessions": 1
+   }
+  },
+  "website/phone-sessions-playful-dark.png": {
+   "scene": "sessions",
+   "features": [
+    "sessions"
+   ],
+   "pixels": "31ceedd29a23a145",
+   "since": "2.6.0",
+   "history": {
+    "sessions": 1
+   }
+  },
+  "website/phone-sessions-playful-light.png": {
+   "scene": "sessions",
+   "features": [
+    "sessions"
+   ],
+   "pixels": "b8240fbc2a5f65df",
+   "since": "2.6.0",
+   "history": {
+    "sessions": 1
+   }
+  },
+  "website/phone-spare-phone-plain-dark.png": {
+   "scene": "spare-phone",
+   "features": [
+    "phone-microphone",
+    "phone-battery",
+    "landing"
+   ],
+   "pixels": "dd023e42b28f4d7b",
+   "since": "2.6.0",
+   "history": {
+    "phone-microphone": 1,
+    "phone-battery": 1,
+    "landing": 1
+   }
+  },
+  "website/phone-spare-phone-plain-light.png": {
+   "scene": "spare-phone",
+   "features": [
+    "phone-microphone",
+    "phone-battery",
+    "landing"
+   ],
+   "pixels": "8e2d73bae53b81fe",
+   "since": "2.6.0",
+   "history": {
+    "phone-microphone": 1,
+    "phone-battery": 1,
+    "landing": 1
+   }
+  },
+  "website/phone-spare-phone-playful-dark.png": {
+   "scene": "spare-phone",
+   "features": [
+    "phone-microphone",
+    "phone-battery",
+    "landing"
+   ],
+   "pixels": "ab32925c0621c4e6",
+   "since": "2.6.0",
+   "history": {
+    "phone-microphone": 1,
+    "phone-battery": 1,
+    "landing": 1
+   }
+  },
+  "website/phone-spare-phone-playful-light.png": {
+   "scene": "spare-phone",
+   "features": [
+    "phone-microphone",
+    "phone-battery",
+    "landing"
+   ],
+   "pixels": "686f69e2e63bfe07",
+   "since": "2.6.0",
+   "history": {
+    "phone-microphone": 1,
+    "phone-battery": 1,
+    "landing": 1
+   }
+  },
+  "website/phone-themes-plain-dark.png": {
+   "scene": "themes",
+   "features": [
+    "themes",
+    "dark-mode"
+   ],
+   "pixels": "8f83ebead6a2272f",
+   "since": "2.6.0",
+   "history": {
+    "themes": 1,
+    "dark-mode": 1
+   }
+  },
+  "website/phone-themes-plain-light.png": {
+   "scene": "themes",
+   "features": [
+    "themes",
+    "dark-mode"
+   ],
+   "pixels": "6a4dac9a7d8217d0",
+   "since": "2.6.0",
+   "history": {
+    "themes": 1,
+    "dark-mode": 1
+   }
+  },
+  "website/phone-themes-playful-dark.png": {
+   "scene": "themes",
+   "features": [
+    "themes",
+    "dark-mode"
+   ],
+   "pixels": "1b6c5f2b209b49c0",
+   "since": "2.6.0",
+   "history": {
+    "themes": 1,
+    "dark-mode": 1
+   }
+  },
+  "website/phone-themes-playful-light.png": {
+   "scene": "themes",
+   "features": [
+    "themes",
+    "dark-mode"
+   ],
+   "pixels": "d52d5cb60dc0f433",
+   "since": "2.6.0",
+   "history": {
+    "themes": 1,
+    "dark-mode": 1
+   }
+  },
+  "website/tablet-monitor-plain-dark.png": {
+   "scene": "monitor",
+   "features": [
+    "listen-together",
+    "room-volume",
+    "level-meter",
+    "last-minute",
+    "look-playful",
+    "look-plain",
+    "mufflers",
+    "dark-mode",
+    "any-screen"
+   ],
+   "pixels": "720d7d637948b2a2",
+   "since": "2.6.0",
+   "history": {
+    "listen-together": 1,
+    "room-volume": 1,
+    "level-meter": 1,
+    "last-minute": 1,
+    "look-playful": 1,
+    "look-plain": 1,
+    "mufflers": 1,
+    "dark-mode": 1,
+    "any-screen": 1
+   }
+  },
+  "website/tablet-monitor-plain-light.png": {
+   "scene": "monitor",
+   "features": [
+    "listen-together",
+    "room-volume",
+    "level-meter",
+    "last-minute",
+    "look-playful",
+    "look-plain",
+    "mufflers",
+    "dark-mode",
+    "any-screen"
+   ],
+   "pixels": "ac2d952197b41ae8",
+   "since": "2.6.0",
+   "history": {
+    "listen-together": 1,
+    "room-volume": 1,
+    "level-meter": 1,
+    "last-minute": 1,
+    "look-playful": 1,
+    "look-plain": 1,
+    "mufflers": 1,
+    "dark-mode": 1,
+    "any-screen": 1
+   }
+  },
+  "website/tablet-monitor-playful-dark.png": {
+   "scene": "monitor",
+   "features": [
+    "listen-together",
+    "room-volume",
+    "level-meter",
+    "last-minute",
+    "look-playful",
+    "look-plain",
+    "mufflers",
+    "dark-mode",
+    "any-screen"
+   ],
+   "pixels": "46e306521b116aea",
+   "since": "2.6.0",
+   "history": {
+    "listen-together": 1,
+    "room-volume": 1,
+    "level-meter": 1,
+    "last-minute": 1,
+    "look-playful": 1,
+    "look-plain": 1,
+    "mufflers": 1,
+    "dark-mode": 1,
+    "any-screen": 1
+   }
+  },
+  "website/tablet-monitor-playful-light.png": {
+   "scene": "monitor",
+   "features": [
+    "listen-together",
+    "room-volume",
+    "level-meter",
+    "last-minute",
+    "look-playful",
+    "look-plain",
+    "mufflers",
+    "dark-mode",
+    "any-screen"
+   ],
+   "pixels": "2652afed5c030ac7",
+   "since": "2.6.0",
+   "history": {
+    "listen-together": 1,
+    "room-volume": 1,
+    "level-meter": 1,
+    "last-minute": 1,
+    "look-playful": 1,
+    "look-plain": 1,
+    "mufflers": 1,
+    "dark-mode": 1,
+    "any-screen": 1
+   }
+  }
+ },
+ "runs": [
+  {
+   "date": "2026-12-30",
+   "version": "2.6.0",
+   "new": 58,
+   "changed": 0,
+   "same": 0,
+   "gone": 0
+  },
+  {
+   "date": "2026-12-30",
+   "version": "2.6.0",
+   "new": 0,
+   "changed": 12,
+   "same": 46,
+   "gone": 0
+  }
+ ]
+}
