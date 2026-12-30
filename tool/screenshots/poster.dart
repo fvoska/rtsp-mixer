@@ -84,7 +84,10 @@ typedef Finger = ({Offset at, double strength});
 
 /// Draws [app] on [backdrop] with [headline] above it.
 void paintPoster(Canvas canvas, PosterPlan plan, ui.Image app,
-    {required String headline, required Backdrop backdrop, Finger? finger}) {
+    {required String headline,
+    required Backdrop backdrop,
+    Finger? finger,
+    Rect? part}) {
   canvas.drawRect(Offset.zero & plan.size, Paint()..color = backdrop.ground);
   final words =
       _words(headline, plan.headline, backdrop.ink, plan.words.width);
@@ -101,20 +104,29 @@ void paintPoster(Canvas canvas, PosterPlan plan, ui.Image app,
   canvas
     ..save()
     ..clipRRect(RRect.fromRectAndRadius(plan.screen, plan.radius));
-  paintApp(canvas, app, plan.screen, plan.scale, finger);
+  paintApp(canvas, app, plan.screen, plan.scale, finger: finger, part: part);
   canvas.restore();
 }
 
+/// [part] is what of the app is in the picture, in its points; all of it when
+/// null. It fills [to] either way.
 void paintApp(Canvas canvas, ui.Image app, Rect to, double scale,
-    [Finger? finger]) {
+    {Finger? finger, Rect? part}) {
   canvas.drawImageRect(
       app,
-      Offset.zero & Size(app.width.toDouble(), app.height.toDouble()),
+      // A part seldom ends on a whole pixel: the picture is up to one larger
+      // than asked for, and taking all of it would make a slow zoom tremble.
+      Offset.zero &
+          (part == null
+              ? Size(app.width.toDouble(), app.height.toDouble())
+              : to.size),
       to,
       Paint()..filterQuality = FilterQuality.medium);
   if (finger == null) return;
-  final at = to.topLeft + finger.at * scale;
-  final radius = 20 * scale * (1.25 - 0.25 * finger.strength);
+  final zoom = part == null ? 1.0 : to.width / scale / part.width;
+  final at =
+      to.topLeft + (finger.at - (part?.topLeft ?? Offset.zero)) * scale * zoom;
+  final radius = 20 * scale * math.sqrt(zoom) * (1.25 - 0.25 * finger.strength);
   canvas
     ..drawCircle(at, radius,
         Paint()..color = Color.fromRGBO(255, 255, 255, 0.45 * finger.strength))

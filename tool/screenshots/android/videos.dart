@@ -28,6 +28,10 @@ Spot _knob(String room) => (tester) => tester.getCenter(find.descendant(
 Spot _option(String label) =>
     on((w) => w is DressOption && w.label.startsWith(label));
 
+/// The channel of a room, [down] points below the middle of its name.
+Spot _room(String room, [double down = 0]) => (tester) =>
+    tester.getCenter(find.text(room).first) + Offset(0, down);
+
 /// The room drops, or is back.
 Change _connection(double at, String id, CameraConnectionStatus status) =>
     Change(at, (tester, app) {
@@ -51,6 +55,7 @@ class Take {
       this.rooms,
       this.act,
       this.cues = const [],
+      this.looks = const [],
       this.loops = false});
 
   final String id;
@@ -62,6 +67,10 @@ class Take {
   final Act? act;
   final List<Cue> cues;
 
+  /// Where the camera goes in the store video. It is back in time for the next
+  /// take. The loops stay still: they go round beside a text to read.
+  final List<Look> looks;
+
   /// Ends as it began, so that it can go round and round.
   final bool loops;
 }
@@ -71,6 +80,11 @@ final takes = [
       headline: 'Hear every room at once',
       features: const ['listen-together', 'level-meter', 'last-minute'],
       rooms: _audible,
+      looks: [
+        Look(0.6, _room('Nursery', -20), 2.2, seconds: 1.2),
+        Look(2.7, _room('Guest room', -20), 2.2, seconds: 1.6),
+        const Look.away(4.7, seconds: 1.1),
+      ],
       loops: true),
   Take('mix', 6,
       headline: 'Turn one down, mute another',
@@ -83,6 +97,12 @@ final takes = [
         Tap(4.3, _key('Unmute Guest room')),
         Drag(4.7, _knob('Nursery'), const Offset(0, -52), seconds: 0.7),
       ],
+      looks: [
+        Look(0, _knob('Nursery'), 2.1, seconds: 0.9),
+        // From the key that is tapped up to the sock in the speaker.
+        Look(1.6, _room('Guest room', 100), 1.5, seconds: 0.9),
+        const Look.away(4.5, seconds: 1.1),
+      ],
       loops: true),
   Take('drop', 6,
       headline: 'If a room drops, it comes back',
@@ -93,6 +113,12 @@ final takes = [
         _connection(1, 'b', CameraConnectionStatus.reconnecting),
         _connection(4, 'b', CameraConnectionStatus.playing),
       ],
+      looks: [
+        Look(0, _room('Big kid room', -40), 2.4, seconds: 1.1),
+        Look(1.8, (_) => const Offset(112, 40), 1.6, seconds: 0.9),
+        Look(3, _room('Big kid room', -40), 2.4, seconds: 0.9),
+        const Look.away(4.8, seconds: 1.1),
+      ],
       loops: true),
   Take('picture', 4.5,
       headline: 'Have a look without getting up',
@@ -100,7 +126,15 @@ final takes = [
       backdrop: Backdrop.blue,
       rooms: _audible,
       act: showPictures({}),
-      cues: [Tap(0.9, _key('Picture of Nursery'))]),
+      cues: [
+        Tap(0.9, _key('Picture of Nursery')),
+      ],
+      looks: [
+        Look(0, _key('Picture of Nursery'), 2, seconds: 0.9),
+        // The cot in the picture that has opened by then.
+        Look(1.2, (_) => const Offset(165, 160), 1.8, seconds: 1),
+        const Look.away(3.1, seconds: 1.1),
+      ]),
   Take('dress-up', 6,
       headline: 'Give every room its own look',
       features: const ['dress-up'],
@@ -111,6 +145,12 @@ final takes = [
         Tap(2.2, _option('Leaf plastic')),
         Tap(3.4, _option('Sky plastic')),
         Tap(4.8, _option('Tomato plastic')),
+      ],
+      looks: [
+        Look(0, _option('Sky plastic'), 1.9, seconds: 0.9),
+        // The finger picks on out of sight: the colour is what counts.
+        Look(1.25, _room('Nursery', -50), 2, seconds: 1),
+        const Look.away(4, seconds: 1.1),
       ],
       loops: true),
 ];
@@ -149,10 +189,13 @@ void storeVideo() {
           appScale: plan.scale,
           seconds: take.seconds,
           cues: take.cues,
-          frame: (canvas, shown, finger, _) => paintPoster(canvas, plan, shown,
+          looks: take.looks,
+          frame: (canvas, shown, finger, part) => paintPoster(
+              canvas, plan, shown,
               headline: take.headline!,
               backdrop: take.backdrop,
-              finger: finger)));
+              finger: finger,
+              part: part)));
       parts.add((part(take.id), take.seconds));
       await app.close(tester);
     });
@@ -229,7 +272,7 @@ void websiteLoops() {
           cues: take.cues,
           frame: (canvas, shown, finger, _) =>
               paintApp(canvas, shown, Offset.zero & appSize * scale, scale,
-                  finger));
+                  finger: finger));
       await tester.runAsync(() async {
         // The last half second blends into the first, so nothing jumps.
         final cut = '[0:v]split[a][b];'

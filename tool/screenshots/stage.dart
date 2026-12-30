@@ -429,11 +429,12 @@ Future<SetupHarness> openStage(
   return app;
 }
 
-/// What is on the screen right now, [scale] pixels to a point.
+/// What is on the screen right now, [scale] pixels to a point. With [part] only
+/// that much of it, drawn anew at that scale and so as sharp as the whole.
 ///
 /// Only inside `tester.runAsync`.
 Future<ui.Image> captureStage(WidgetTester tester, Size size,
-    {double scale = 2}) {
+    {double scale = 2, Rect? part}) {
   final layer = tester.binding.renderViews.single.debugLayer! as OffsetLayer;
-  return layer.toImage(Offset.zero & size, pixelRatio: scale);
+  return layer.toImage(part ?? Offset.zero & size, pixelRatio: scale);
 }

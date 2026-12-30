@@ -49,12 +49,13 @@ Show the user the old and the new headline, and wait for their yes before you st
 | :-- | :-- |
 | Scenes, their order and headlines | `tool/screenshots/android/scenes.dart` |
 | Shapes and sizes | `_shapes` in `android/pictures_test.dart` |
-| Videos: what is tapped, and when | `takes` in `android/videos.dart` |
+| Videos: what is tapped, when, and where the camera goes | `takes` in `android/videos.dart` |
 | Rooms, nights and drawn camera pictures | `tool/screenshots/stage.dart`, shared with the README pictures: afterwards run `flutter test tool/screenshots/screenshots.dart` and look at `git status` |
 | Rules of Google Play | `PLAY` in `scripts/pictures.py` of `app-features` |
 
 - A scene with a `headline` is on the store page; one without is only on the website. `wide` puts it on tablets and foldables too.
 - A film moves by cues: `Tap`, `Drag`, or `Change` for what happens by itself. Let the finger use the real keys; set the state only for what no finger does, such as a room that drops.
+- In the store video the camera moves by `looks`: `Look` glides to a spot and goes on creeping closer, `Look.away` shows the whole app again. Begin and end every take with the whole app, keep a tap in the picture while it happens, and check that no words are cut off where the camera holds. About 1 second a move; zoom 1.5 to 2.4. The website loops have no camera.
 - Nothing from a real home: no names, addresses, recordings or pictures of children. Camera pictures are drawn (`NightView`).
 - Fix the date (`madeUpToday`) and seed what is random. Otherwise every run says that everything changed.
 
