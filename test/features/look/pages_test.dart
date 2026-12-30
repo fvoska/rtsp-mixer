@@ -15,7 +15,10 @@ import 'package:rtsp_mixer/core/theme/theme_colors.dart';
 import 'package:rtsp_mixer/core/theme/toy_theme.dart';
 import 'package:rtsp_mixer/core/widgets/look_page.dart';
 import 'package:rtsp_mixer/core/widgets/update_banner.dart';
+import 'package:rtsp_mixer/features/about/news.dart';
+import 'package:rtsp_mixer/features/about/providers/whats_new_provider.dart';
 import 'package:rtsp_mixer/features/about/screens/about_screen.dart';
+import 'package:rtsp_mixer/features/about/screens/whats_new_screen.dart';
 import 'package:rtsp_mixer/features/auth/models/auth_state.dart';
 import 'package:rtsp_mixer/features/auth/providers/auth_provider.dart';
 import 'package:rtsp_mixer/features/cameras/models/protect_camera.dart';
@@ -143,6 +146,14 @@ class _Pairing extends PeerPairingNotifier {
   Future<void> startScan() async {}
 }
 
+class _News extends WhatsNew {
+  @override
+  News? build() => News(version: '10.12.10', items: {
+        for (final kind in NewsKind.values)
+          kind: ['Sort the camera list', 'Dress up every room, also $_long'],
+      });
+}
+
 final _started = DateTime(2026, 12, 27, 22, 48);
 
 Session _session({bool ended = true, bool logged = true}) => Session(
@@ -178,6 +189,7 @@ final _pages = <String, Widget Function()>{
   'session log': () => SessionLogScreen(session: _session(), running: true),
   'help': () => const HelpScreen(),
   'about': () => const AboutScreen(),
+  'what is new': () => const WhatsNewScreen(),
   'microphone': () => const HostScreen(),
   'pairing': () => const PairScreen(),
   'copy settings': () => const CopySettingsScreen(),
@@ -218,6 +230,7 @@ Future<void> _pump(
           .overrideWith(() => _Settings(toy ? AppLook.toy : AppLook.plain)),
       peerHostProvider.overrideWith(_Host.new),
       peerPairingProvider.overrideWith(_Pairing.new),
+      whatsNewProvider.overrideWith(_News.new),
       updateCheckProvider.overrideWith((ref) async => const AppUpdate(
           version: '1.18.0',
           releaseUrl: 'https://github.com/x/y/releases/tag/v1.18.0')),
