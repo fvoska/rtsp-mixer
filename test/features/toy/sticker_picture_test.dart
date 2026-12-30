@@ -66,6 +66,37 @@ void main() {
     expect(dress.copyWith(noSticker: true).picture, isNull);
   });
 
+  test('the last picture is kept until another one takes its place', () {
+    final one = base64.encode(img.encodeJpg(img.Image(width: 9, height: 9)));
+    final two = base64.encode(img.encodeJpg(img.Image(width: 8, height: 8)));
+    (String?, String?) pictures(ChannelDress d) => (d.picture, d.lastPicture);
+
+    final dress = const ChannelDress().copyWith(picture: one);
+    expect(pictures(dress), (one, null));
+    final fox = dress.copyWith(emoji: '🦊');
+    expect(pictures(fox), (null, one));
+    expect(pictures(fox.copyWith(emoji: '🐻')), (null, one));
+    expect(pictures(fox.copyWith(noSticker: true)), (null, one));
+    expect(pictures(dress.copyWith(noSticker: true)), (null, one));
+    expect(pictures(fox.copyWith(knob: ToyKnob.sun)), (null, one));
+
+    expect(pictures(fox.copyWith(picture: one)), (one, null));
+    expect(pictures(fox.copyWith(picture: two)), (two, one));
+    final both = dress.copyWith(picture: two);
+    expect(pictures(both), (two, one));
+    expect(pictures(both.copyWith(picture: one)), (one, two));
+    expect(pictures(both.copyWith(emoji: '🦊')), (null, two));
+
+    for (final d in [dress, fox, both]) {
+      expect(ChannelDress.fromJson(jsonDecode(jsonEncode(d.toJson()))), d);
+    }
+    expect(fox, isNot(const ChannelDress(emoji: '🦊')));
+    expect(dress.toJson(), isNot(contains('lastPicture')));
+    expect(ChannelDress.fromJson({'lastPicture': 'x y'}).lastPicture, isNull);
+    expect(pictures(ChannelDress.fromJson({'picture': one, 'lastPicture': one})),
+        (one, null));
+  });
+
   group('place', () {
     test('is kept, and what is no place is the usual one', () {
       const spot = StickerSpot(x: -0.5, y: 0.25, scale: 2, turn: 1.5);
