@@ -1,10 +1,9 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rtsp_mixer/core/services/external_link_launcher.dart';
 import 'package:rtsp_mixer/core/services/update_checker.dart';
+import 'package:rtsp_mixer/core/services/update_watch.dart';
 import 'package:rtsp_mixer/core/storage/storage_service.dart';
 import 'package:rtsp_mixer/core/widgets/update_banner.dart';
 import 'package:rtsp_mixer/features/auth/providers/auth_provider.dart'
@@ -16,6 +15,22 @@ const _update = AppUpdate(
   version: '1.15.0',
   releaseUrl: 'https://github.com/fvoska/rtsp-mixer/releases/tag/v1.15.0',
 );
+
+/// Knows of [_first] without asking anybody.
+class _Watch extends UpdateWatch {
+  _Watch(this._first);
+  final AppUpdate? _first;
+
+  @override
+  UpdateStatus build() =>
+      UpdateStatus(currentVersion: '1.14.0', latest: _first);
+
+  void find(AppUpdate update) => state = UpdateStatus(
+        currentVersion: state.currentVersion,
+        latest: update,
+        dismissed: state.dismissed,
+      );
+}
 
 void main() {
   installAppLoggerTestIsolation();
@@ -41,7 +56,7 @@ void main() {
       ProviderScope(
         overrides: [
           storageProvider.overrideWithValue(storage),
-          updateCheckProvider.overrideWith((ref) async => update),
+          updateWatchProvider.overrideWith(() => _Watch(update)),
         ],
         child: const MaterialApp(
           home: Scaffold(body: Column(children: [UpdateBanner()])),
@@ -98,46 +113,22 @@ void main() {
     expect(tester.getSize(find.byType(UpdateBanner)), Size.zero);
   });
 
-  testWidgets('takes no space while the check is still in flight',
+  testWidgets('a newer version shows without a restart, also after a dismissal',
       (tester) async {
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          storageProvider.overrideWithValue(storage),
-          updateCheckProvider.overrideWith((ref) async {
-            // Never completes during this test — the loading state must look
-            // exactly like "no update".
-            return Completer<AppUpdate?>().future;
-          }),
-        ],
-        child: const MaterialApp(
-          home: Scaffold(body: Column(children: [UpdateBanner()])),
-        ),
-      ),
-    );
+    await pump(tester, null);
+    final container = ProviderScope.containerOf(
+        tester.element(find.byType(UpdateBanner)));
+    final watch = container.read(updateWatchProvider.notifier) as _Watch;
+
+    watch.find(_update);
     await tester.pump();
+    expect(find.textContaining('1.15.0'), findsOneWidget);
 
-    expect(tester.getSize(find.byType(UpdateBanner)), Size.zero);
-    expect(find.byType(TextButton), findsNothing);
-  });
-
-  testWidgets('a failed check renders nothing rather than an error',
-      (tester) async {
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          storageProvider.overrideWithValue(storage),
-          updateCheckProvider
-              .overrideWith((ref) async => throw StateError('offline')),
-        ],
-        child: const MaterialApp(
-          home: Scaffold(body: Column(children: [UpdateBanner()])),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    expect(tester.getSize(find.byType(UpdateBanner)), Size.zero);
+    await tester.tap(find.byTooltip('Dismiss'));
+    await tester.pump();
+    watch.find(const AppUpdate(version: '1.16.0', releaseUrl: 'https://x/y'));
+    await tester.pump();
+    expect(find.textContaining('1.16.0'), findsOneWidget);
   });
 
   testWidgets('a non-http(s) download target offers no download action',

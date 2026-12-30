@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rtsp_mixer/core/storage/storage_service.dart';
 import 'package:rtsp_mixer/core/services/update_checker.dart';
+import 'package:rtsp_mixer/core/services/update_watch.dart';
 
 import '../../support/logging.dart';
 
@@ -439,13 +440,14 @@ void main() {
       expect(updateCheckDisabled, isTrue);
     });
 
-    test('updateCheckProvider resolves to null without a request', () async {
+    test('watching asks nobody', () async {
       final container = ProviderContainer(overrides: [
         updateCheckerProvider.overrideWithValue(_ExplodingChecker()),
       ]);
       addTearDown(container.dispose);
 
-      expect(await container.read(updateCheckProvider.future), isNull);
+      expect(container.read(updateWatchProvider).offered, isNull);
+      await pumpEventQueue();
     });
   });
 }

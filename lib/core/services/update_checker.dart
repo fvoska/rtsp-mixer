@@ -3,9 +3,7 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:package_info_plus/package_info_plus.dart';
 
-import '../../features/auth/providers/auth_provider.dart' show storageProvider;
 import '../logging/app_logger.dart';
 import '../storage/storage_service.dart';
 
@@ -24,13 +22,13 @@ const _latestReleaseUrl =
 /// `SettingsNotifier` owns its own storage key.
 const kDismissedUpdateVersionKey = 'dismissed_update_version';
 
-/// Whether the launch-time update check is suppressed.
+/// Whether the app must not look for updates by itself.
 ///
 /// True under `flutter test`, following [AppLogger.fileSinkEnabled]'s
 /// precedent: no widget test may reach the public internet, and a pending
 /// request would leave a live timer behind at the end of a test. Only
-/// [updateCheckProvider] consults this — [UpdateChecker] itself stays
-/// exercisable through its injected adapter.
+/// `UpdateWatch` consults this — [UpdateChecker] itself stays exercisable
+/// through its injected adapter.
 final bool updateCheckDisabled =
     kIsWeb ? false : Platform.environment.containsKey('FLUTTER_TEST');
 
@@ -225,8 +223,8 @@ Future<void> rememberDismissedUpdate(
 /// Reads the newest published release of the app's own GitHub repository.
 ///
 /// Unauthenticated GitHub API calls are rate limited to 60/hour per IP. This
-/// makes exactly one call per app launch, which stays far under that ceiling;
-/// a 403 from the limiter is treated like any other failure — no banner.
+/// makes a few calls a day (see `UpdateWatch`), which stays far under that
+/// ceiling; a 403 from the limiter is treated like any other failure.
 class UpdateChecker {
   late Dio _dio;
 
@@ -288,36 +286,3 @@ class UpdateChecker {
 
 /// The checker instance, as a provider so widget tests can override it.
 final updateCheckerProvider = Provider<UpdateChecker>((_) => UpdateChecker());
-
-/// One update check per app launch, resolving to the release worth showing.
-///
-/// `keepAlive` matters: Riverpod 3 providers are auto-dispose by default, so
-/// without it every rebuild that momentarily drops the last listener would
-/// re-run the request. Everything is wrapped in one try/catch — per CLAUDE.md
-/// this is a nice-to-have, so it degrades to "no banner" rather than
-/// surfacing an error state or delaying anything.
-final updateCheckProvider = FutureProvider<AppUpdate?>((ref) async {
-  ref.keepAlive();
-  if (updateCheckDisabled) return null;
-  try {
-    final currentVersion = (await PackageInfo.fromPlatform()).version;
-    String? dismissed;
-    try {
-      dismissed = await ref.read(storageProvider).read(kDismissedUpdateVersionKey);
-    } catch (e) {
-      appLog(_tag, 'Could not read the dismissed version: $e');
-    }
-    final latest = await ref.read(updateCheckerProvider).fetchLatestRelease();
-    final selected = selectUpdate(
-      latest: latest,
-      currentVersion: currentVersion,
-      dismissedVersion: dismissed,
-    );
-    appLog(_tag,
-        selected == null ? 'Running $currentVersion — nothing to offer' : 'Update available: ${selected.version}');
-    return selected;
-  } catch (e) {
-    appLog(_tag, 'Update check skipped: $e');
-    return null;
-  }
-});
