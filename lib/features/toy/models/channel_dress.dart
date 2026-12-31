@@ -188,6 +188,10 @@ class ChannelDress {
   /// or none. Never both.
   final String? emoji;
   final String? picture;
+
+  /// The picture worn before the sticker of now, to come back to. Kept until
+  /// another picture comes off; never the same as [picture].
+  final String? lastPicture;
   final StickerSpot spot;
 
   /// A picture of one's own in place of [muffler]; see [packCover].
@@ -200,6 +204,7 @@ class ChannelDress {
     this.muffler = ToyMuffler.sock,
     this.emoji,
     this.picture,
+    this.lastPicture,
     this.spot = StickerSpot.usual,
     this.cover,
   });
@@ -231,20 +236,25 @@ class ChannelDress {
     StickerSpot? spot,
     String? cover,
     bool noSticker = false,
-  }) =>
-      ChannelDress(
-        plastic: plastic ?? this.plastic,
-        speaker: speaker ?? this.speaker,
-        knob: knob ?? this.knob,
-        // There is one place for a sticker: a new one replaces the other.
-        emoji: emoji ??
-            (noSticker || picture != null ? null : this.emoji),
-        picture: picture ??
-            (noSticker || emoji != null ? null : this.picture),
-        spot: spot ?? this.spot,
-        muffler: muffler ?? this.muffler,
-        cover: cover ?? (muffler == null ? this.cover : null),
-      );
+  }) {
+    // There is one place for a sticker: a new one replaces the other.
+    final worn =
+        picture ?? (noSticker || emoji != null ? null : this.picture);
+    return ChannelDress(
+      plastic: plastic ?? this.plastic,
+      speaker: speaker ?? this.speaker,
+      knob: knob ?? this.knob,
+      emoji: emoji ?? (noSticker || picture != null ? null : this.emoji),
+      picture: worn,
+      lastPicture: _notWorn(worn, this.picture) ?? _notWorn(worn, lastPicture),
+      spot: spot ?? this.spot,
+      muffler: muffler ?? this.muffler,
+      cover: cover ?? (muffler == null ? this.cover : null),
+    );
+  }
+
+  static String? _notWorn(String? worn, String? picture) =>
+      picture == worn ? null : picture;
 
   Map<String, dynamic> toJson() => {
         'plastic': plastic.name,
@@ -253,6 +263,7 @@ class ChannelDress {
         'muffler': muffler.name,
         'emoji': ?emoji,
         'picture': ?picture,
+        'lastPicture': ?lastPicture,
         if (spot != StickerSpot.usual) 'spot': spot.toJson(),
         'cover': ?cover,
       };
@@ -278,6 +289,7 @@ class ChannelDress {
           ? null
           : emojiIn(raw['emoji']) ?? _formerStickers[raw['sticker']],
       picture: picture,
+      lastPicture: _notWorn(picture, stickerPictureIn(raw['lastPicture'])),
       spot: StickerSpot.fromJson(raw['spot']),
       cover: coverIn(raw['cover']),
     );
@@ -292,10 +304,11 @@ class ChannelDress {
       muffler == other.muffler &&
       emoji == other.emoji &&
       picture == other.picture &&
+      lastPicture == other.lastPicture &&
       spot == other.spot &&
       cover == other.cover;
 
   @override
-  int get hashCode => 
-      Object.hash(plastic, speaker, knob, muffler, emoji, picture, spot, cover);
+  int get hashCode => Object.hash(plastic, speaker, knob, muffler, emoji,
+      picture, lastPicture, spot, cover);
 }

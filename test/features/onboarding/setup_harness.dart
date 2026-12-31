@@ -313,6 +313,7 @@ class SetupHarness {
     Size size = const Size(390, 844),
     double textScale = 1,
     bool still = true,
+    bool light = false,
     AppLook? look,
   }) async {
     tester.view
@@ -332,9 +333,12 @@ class SetupHarness {
             ref.watch(settingsProvider.select((s) => (s.look, s.colors)));
         return MaterialApp.router(
           debugShowCheckedModeBanner: false,
-          theme: look == AppLook.toy
-              ? ToyTheme.darkFor(oled: false, colors: colors)
-              : AppTheme.darkFor(oled: false, colors: colors),
+          theme: switch ((look == AppLook.toy, light)) {
+            (true, true) => ToyTheme.dayFor(colors),
+            (true, false) => ToyTheme.darkFor(oled: false, colors: colors),
+            (false, true) => AppTheme.lightFor(colors),
+            (false, false) => AppTheme.darkFor(oled: false, colors: colors),
+          },
           routerConfig: router,
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(context).copyWith(

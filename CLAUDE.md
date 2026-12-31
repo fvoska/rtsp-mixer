@@ -10,7 +10,7 @@ A baby monitor app that connects to Unifi Protect cameras, extracts audio from R
 
 - **Platform**: Android primary, web nice-to-have — Flutter is the candidate framework
 - **Network**: Same LAN only — no need for cloud relay or remote tunneling
-- **Audio only by default**: Video decoding disabled at runtime (`vid=no`). Optional video preview toggle available but auto-suspends when app is backgrounded/screen off.
+- **Audio only by default**: Video decoding disabled at runtime (`vid=no`). Optional video preview toggle available but auto-suspends 30 s after the app is backgrounded/screen off (`_pictureGrace` in `MonitoringScreen`), so a quick return finds the pictures still on.
 - **Reliability**: Must survive 8+ hours unattended — auto-reconnect is non-negotiable
 - **Background**: Android must not kill the app — foreground service with persistent notification
 
@@ -187,7 +187,7 @@ The first level of the settings (`SettingsScreen`) is a card per page, and each 
 
 ### Colours, stickers and cables
 
-A `ToyPlastic` is one of seven named colours or any colour (`ToyPlastic.own`), which is moved away from grey, as grey means lost; `ChannelPalette` works out its edges and inks. A `ChannelDress` has one place for a sticker, an `emoji` or a `picture`; `copyWith` with one clears the other. A picture is packed like a cover (below) at 160 px, white rim included, so that it travels with copied settings. The first ones were square JPEGs without that packing (`isCutSticker` is false) and are still worn. Open both only through `openSticker`, which refuses files that claim to be huge. Where the sticker is (`StickerSpot`) is kept in radii of the speaker from its middle, so it is right in every layout; it is painted below words and keys and never hides them.
+A `ToyPlastic` is one of seven named colours or any colour (`ToyPlastic.own`), which is moved away from grey, as grey means lost; `ChannelPalette` works out its edges and inks. A `ChannelDress` has one place for a sticker, an `emoji` or a `picture`; `copyWith` with one clears the other. A picture that comes off stays in `lastPicture`, one per room, and the dress-up screen offers it beside the picture that is worn. A picture is packed like a cover (below) at 160 px, white rim included, so that it travels with copied settings. The first ones were square JPEGs without that packing (`isCutSticker` is false) and are still worn. Open both only through `openSticker`, which refuses files that claim to be huge. Where the sticker is (`StickerSpot`) is kept in radii of the speaker from its middle, so it is right in every layout; it is painted below words and keys and never hides them.
 
 A `cover` is a picture in place of the `muffler`, made in `PictureEditorScreen` (which also makes the stickers, `PictureUse`): a 224 px JPEG with its transparency packed beside it (`packCover`, `openCover`), as a PNG would be five times as long. `BackgroundRemover` asks ML Kit through `CutOut.kt` on Android (Play services load the model on first use; the ready-made plugin needs AGP 9) and falls back to `plainBackground`, so it works, less well, on every platform. It must never be needed: rubbing out by hand always works.
 
@@ -218,6 +218,10 @@ The card of the running session lists the rooms (`RunningRooms`): words and bars
 ### Paired phones through a VPN
 
 A VPN carries no broadcast, so discovery finds nobody there. A host therefore tells all its addresses (`localAddresses`, sorted Wi-Fi, VPN, mobile; read again every 10 s) in the QR code, in `/pair` and in `/status`, never in the open `/info`. The monitor keeps them (`ProtectCamera.peerAddresses`), and `findPeer` tries all at once; only an answer with the right host id counts, as a stranger may have the same private address, and only then is the pairing code sent. Tell the kind of an address by its interface, never by its number: carriers use 100.64.0.0/10 like Tailscale. When either phone is on mobile data the URL gets `format=ulaw` (`peerUrlInFormat`; never save that URL) and there is no meter tap: that is 101 instead of 334 MB an hour, measured on a tailnet. `PeerHostServer` must not write to a socket while a flush is on its way, `dart:io` throws then; what comes meanwhile waits in the listener.
+
+### Feature list and store pictures
+
+`docs/features/features.json` is the one list of what the app does on which platform, with the words that stores and the website use; the skill `app-features` keeps it. Its stored words stay unless they are no longer true. `android-screenshots` draws the pictures and videos for Google Play and the website from `tool/screenshots/android`. Both store what a run found (`docs/features/state.json`, `docs/features/pictures/`), so the next one only looks at what changed: never edit those two by hand, except `no_picture`. Rooms and nights in all pictures are made up in `tool/screenshots/stage.dart`.
 
 ### Copying settings
 

@@ -513,6 +513,8 @@ void main() {
       ]) {
         tester.binding.handleAppLifecycleStateChanged(s);
       }
+      expect(audio.calls, isEmpty);
+      await tester.pump(const Duration(seconds: 30));
       expect(audio.calls, ['video c1 off']);
       audio.calls.clear();
       for (final s in const [

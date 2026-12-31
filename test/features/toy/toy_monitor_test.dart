@@ -247,6 +247,12 @@ void _background(WidgetTester tester) {
   }
 }
 
+/// In the background for so long that the pictures rest.
+Future<void> _away(WidgetTester tester) async {
+  _background(tester);
+  await tester.pump(const Duration(seconds: 30));
+}
+
 void _foreground(WidgetTester tester) {
   for (final s in const [
     AppLifecycleState.hidden,
@@ -716,7 +722,7 @@ void main() {
       final audio = await _pump(tester, _rooms(2));
       audio.videoFails = true;
       await _show(tester, ['c0']);
-      _background(tester);
+      await _away(tester);
       _foreground(tester);
       await _settle(tester);
       expect(tester.takeException(), isNull);
@@ -790,7 +796,7 @@ void main() {
       final audio = await open(tester, ['c0']);
       await goTo(tester, 'c1');
       audio.calls.clear();
-      _background(tester);
+      await _away(tester);
       expect(audio.calls, ['video c0 off', 'video c1 off']);
       audio.calls.clear();
       _foreground(tester);
@@ -817,7 +823,7 @@ void main() {
       final audio = await _pump(tester, _rooms(3));
       await _show(tester, ['c1']);
       audio.calls.clear();
-      _background(tester);
+      await _away(tester);
       expect(audio.calls, ['video c1 off']);
       audio.calls.clear();
       _foreground(tester);
@@ -825,9 +831,60 @@ void main() {
       expect(_pictures(tester), {'c1'});
     });
 
+    testWidgets('back within 30 seconds the pictures never went off',
+        (tester) async {
+      final audio = await _pump(tester, _rooms(2));
+      await _show(tester, ['c1']);
+      audio.calls.clear();
+      _background(tester);
+      await tester.pump(const Duration(seconds: 29));
+      _foreground(tester);
+      await tester.pump(const Duration(minutes: 1));
+      expect(audio.calls, isEmpty);
+
+      // The next time away has its full 30 seconds again.
+      _background(tester);
+      await tester.pump(const Duration(seconds: 29));
+      expect(audio.calls, isEmpty);
+      await tester.pump(const Duration(seconds: 1));
+      expect(audio.calls, ['video c1 off']);
+    });
+
+    testWidgets('the 30 seconds begin when the app loses the focus',
+        (tester) async {
+      final audio = await _pump(tester, _rooms(2));
+      await _show(tester, ['c1']);
+      audio.calls.clear();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump(const Duration(seconds: 20));
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pump(const Duration(seconds: 10));
+      expect(audio.calls, ['video c1 off']);
+      _foreground(tester);
+    });
+
+    testWidgets('a camera that connects just after leaving goes dark with the '
+        'others', (tester) async {
+      final audio = await _pump(tester, [
+        _room('c0'),
+        _room('c1', status: CameraConnectionStatus.connecting),
+      ]);
+      await _show(tester, ['c0', 'c1']);
+      _background(tester);
+      audio.calls.clear();
+      audio.put(_rooms(2));
+      await tester.pump(const Duration(seconds: 10));
+      expect(audio.calls, ['video c1 on']);
+      audio.calls.clear();
+      await tester.pump(const Duration(seconds: 20));
+      expect(audio.calls, ['video c0 off', 'video c1 off']);
+      _foreground(tester);
+    });
+
     testWidgets('without pictures nothing is touched', (tester) async {
       final audio = await _pump(tester, _rooms(2));
-      _background(tester);
+      await _away(tester);
       _foreground(tester);
       expect(audio.calls, isEmpty);
     });
@@ -839,7 +896,7 @@ void main() {
         _room('c1', status: CameraConnectionStatus.connecting),
       ]);
       await _show(tester, ['c1']);
-      _background(tester);
+      await _away(tester);
       audio.calls.clear();
       audio.put(_rooms(2));
       await tester.pump();
@@ -857,7 +914,7 @@ void main() {
       expect(_pictures(tester), {'c0'});
 
       audio.calls.clear();
-      _background(tester);
+      await _away(tester);
       _foreground(tester);
       expect(audio.calls, ['video c0 off', 'video c0 on']);
 
@@ -885,7 +942,7 @@ void main() {
       ]);
 
       audio.calls.clear();
-      _background(tester);
+      await _away(tester);
       _foreground(tester);
       expect(audio.calls, isEmpty);
     });

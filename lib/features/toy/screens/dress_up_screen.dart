@@ -671,6 +671,14 @@ class _DressUpScreenState extends ConsumerState<DressUpScreen> {
                     size: 26, color: ToyColors.black)
                 : StickerPictureView(dress.picture!, size: 36),
           ),
+          if (dress.lastPicture case final last?)
+            DressOption(
+              label: 'Last picture sticker',
+              selected: false,
+              pitch: pitch,
+              onTap: () => _pickAwake((d) => d.copyWith(picture: last)),
+              child: StickerPictureView(last, size: 36),
+            ),
           if (dress.emoji != null || dress.picture != null)
             DressOption(
               label: 'Move, size and turn the sticker',

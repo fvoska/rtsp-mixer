@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -37,6 +39,12 @@ class _MonitoringScreenState extends ConsumerState<MonitoringScreen>
   /// have none.
   final Map<String, bool> _perCameraVideo = {};
 
+  /// Pictures stay on this long after the app is left, so that a quick look at
+  /// another app does not cost them: opening one again takes seconds.
+  static const _pictureGrace = Duration(seconds: 30);
+
+  /// Runs from leaving the app until its pictures go off.
+  Timer? _videoSuspendTimer;
   bool _videoSuspendedByLifecycle = false;
   bool _disposed = false;
 
@@ -95,6 +103,7 @@ class _MonitoringScreenState extends ConsumerState<MonitoringScreen>
     _disposed = true;
     appLog('UI', 'MonitoringScreen disposing');
     WidgetsBinding.instance.removeObserver(this);
+    _videoSuspendTimer?.cancel();
     super.dispose();
   }
 
@@ -116,17 +125,14 @@ class _MonitoringScreenState extends ConsumerState<MonitoringScreen>
       if (state == AppLifecycleState.inactive ||
           state == AppLifecycleState.hidden ||
           state == AppLifecycleState.paused) {
-        if (_perCameraVideo.values.any((on) => on)) {
-          appLog('LIFECYCLE', 'App backgrounded — disabling video preview (D-06)');
-          final already = _videoSuspendedByLifecycle;
-          _videoSuspendedByLifecycle = true;
-          // The way out and the way back both pass through several states.
-          if (already) return;
-          for (final id in _picturesOf(_cameras)) {
-            _applyVideo(id, false);
-          }
+        // The way out and the way back both pass through several states.
+        if (!_videoSuspendedByLifecycle &&
+            _perCameraVideo.values.any((on) => on)) {
+          _videoSuspendTimer ??= Timer(_pictureGrace, _suspendVideo);
         }
       } else if (state == AppLifecycleState.resumed) {
+        _videoSuspendTimer?.cancel();
+        _videoSuspendTimer = null;
         if (_videoSuspendedByLifecycle) {
           appLog('LIFECYCLE', 'App resumed — re-enabling video preview (D-06)');
           _videoSuspendedByLifecycle = false;
@@ -137,6 +143,22 @@ class _MonitoringScreenState extends ConsumerState<MonitoringScreen>
       }
     } catch (e) {
       appLog('LIFECYCLE', 'Error toggling video on lifecycle change: $e');
+    }
+  }
+
+  /// The app was left and nobody came back in time.
+  void _suspendVideo() {
+    _videoSuspendTimer = null;
+    if (_disposed) return;
+    try {
+      appLog('LIFECYCLE',
+          'In the background for ${_pictureGrace.inSeconds}s — disabling video preview (D-06)');
+      _videoSuspendedByLifecycle = true;
+      for (final id in _picturesOf(_cameras)) {
+        _applyVideo(id, false);
+      }
+    } catch (e) {
+      appLog('LIFECYCLE', 'Error disabling video in the background: $e');
     }
   }
 

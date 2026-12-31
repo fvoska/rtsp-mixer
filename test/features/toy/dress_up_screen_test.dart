@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -5,6 +6,7 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:rtsp_mixer/core/providers/settings_provider.dart';
 import 'package:rtsp_mixer/core/storage/storage_service.dart';
 import 'package:rtsp_mixer/core/theme/toy_theme.dart';
@@ -262,6 +264,42 @@ void main() {
       );
       await pick(tester, 'No sticker');
       expect(dress(), const ChannelDress(plastic: ToyPlastic.leaf));
+    });
+
+    testWidgets('goes back to the last picture sticker, also after a restart',
+        (tester) async {
+      final one = base64.encode(img.encodeJpg(img.Image(width: 9, height: 9)));
+      final two = base64.encode(img.encodeJpg(img.Image(width: 8, height: 8)));
+      const last = 'Last picture sticker';
+      open();
+      container
+          .read(channelDressProvider.notifier)
+          .setDress('a', ChannelDress(picture: one));
+      await show(tester);
+      expect(option(last), findsNothing, reason: 'it is the one worn');
+      await stick(tester, 'Fox');
+      await tester.pumpWidget(const SizedBox());
+      container.dispose();
+
+      open();
+      await show(tester);
+      expect(dress().emoji, '🦊');
+      await pick(tester, last);
+      expect((dress().picture, dress().emoji), (one, null));
+      expect(option(last), findsNothing);
+      await pick(tester, 'No sticker');
+      await pick(tester, last);
+      expect(dress().picture, one);
+
+      // Two pictures take turns.
+      container
+          .read(channelDressProvider.notifier)
+          .setDress('a', dress().copyWith(picture: two));
+      await tester.pump();
+      await pick(tester, last);
+      expect(dress().picture, one);
+      await pick(tester, last);
+      expect(dress().picture, two);
     });
 
     testWidgets('starts from what the camera wears by its place in the mix',

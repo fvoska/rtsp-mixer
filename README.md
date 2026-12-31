@@ -65,7 +65,7 @@ Your ears, your mix.
 One app, two faces, switchable during setup and in Settings. Six themes, or your own background, main and second colour, in light, dark and OLED black, under *Settings > Appearance*. Text stays readable whatever you pick, and the colours that warn you never change.
 
 - **Playful** — the live monitor is a toy mixing desk with a plastic channel for every room. A muted room has something stuffed into its speaker and tape across it, a lost room turns grey with its cable hanging loose.
-- **Dress up each room** — any colour, eight speakers, eight faders, and a sticker: any emoji or your own picture, wherever you want it on the speaker, in any size and turned any way. Only grey is not on offer: it always means that a room is lost.
+- **Dress up each room** — any colour, eight speakers, eight faders, and a sticker: any emoji or your own picture, wherever you want it on the speaker, in any size and turned any way. The last picture you wore stays at hand when you try something else. Only grey is not on offer: it always means that a room is lost.
 - **Stuff something into a muted speaker** — a sock, a teddy, a rubber duck, or your own picture.
 - **An editor for your own pictures**, for stickers and muted speakers alike — as they are, see-through parts included, round, or cut out of their background, with a brush to rub out and paint back. Pictures never leave the phone; Android fetches Google's model for finding the background the first time.
 - **Plain** — the same controls and layouts as charts and faders, and nothing that moves by itself.
@@ -87,7 +87,7 @@ One app, two faces, switchable during setup and in Settings. Six themes, or your
 
 - **Headphones or the car switch off? Your choice** — the rooms go on playing from the phone, or go quiet. Monitoring itself never stops because a Bluetooth device left (Android).
 - **Audio-only by default** — video decoding is turned off (`vid=no`) to save CPU and battery, which is what matters for an all-night monitor.
-- Optional **video preview per room**, one tap on the room's camera key, for when you want to peek. It stays off unless you ask for it, and pauses while the app is in the background.
+- Optional **video preview per room**, one tap on the room's camera key, for when you want to peek. It stays off unless you ask for it, and pauses once the app has been in the background for 30 seconds.
 - **Several pictures at once** — up to four are always on screen together, and only the channels below them scroll. In Playful a cable leads from a room to its picture.
 - **Zoom and position are remembered per camera** — pinch or double-tap a picture on the monitor or in full screen, and drag to move. The next session opens on the same spot.
 - **Full screen keeps an eye on the rest** — the other rooms stay at the edge of the picture and say how they are, also after the zoom keys have faded. Tap one to go to its picture.
