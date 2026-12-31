@@ -2,7 +2,7 @@
 
 Written by the `app-features` skill from `features.json`. Do not edit this page.
 
-Checked against the code of version 2.6.0. ✓ means the code does it on that platform, – that it does not.
+Checked against the code of version 2.7.0. ✓ means the code does it on that platform, – that it does not.
 
 - **Android:** what Roomtone is made for and tested on.
 - **Linux:** built and tested on Omarchy.
@@ -107,7 +107,7 @@ Checked against the code of version 2.6.0. ✓ means the code does it on that pl
 | **Guided setup**<br>A few steps from the first start to a sound check that lets you hear every room. | ✓ | ✓* | ✓* | ✓* |
 | **Copy settings to another phone**<br>One QR code or a file hands the look, the rooms and, if you choose, the cameras to another phone. | ✓ | partly* | partly* | partly* |
 | **Help in the app**<br>Guides for UniFi, Reolink, Tapo, paired phones and a VPN. | ✓ | ✓ | ✓ | ✓ |
-| **Says when there is an update**<br>Offers the new version from GitHub in one tap. | ✓ | ✓* | ✓* | ✓* |
+| **Says when there is an update**<br>Offers the new version from GitHub in one tap. Afterwards it shows once what is new. | ✓ | ✓* | ✓* | ✓* |
 | **Login kept safe**<br>API keys and camera passwords are kept in the secure storage of the system. | ✓ | ✓ | partly* | ✓ |
 | **No cloud**<br>The sound goes from the camera to the app. Nothing is relayed. | ✓ | ✓ | ✓ | ✓ |
 | **Widget in the Omarchy bar**<br>Status, volume and level of every room in the bar. | – | ✓ | – | – |
