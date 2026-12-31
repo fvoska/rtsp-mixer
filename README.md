@@ -102,11 +102,11 @@ The scenes in these pictures are drawn.
 
 The whole point: you fall asleep trusting it's still listening.
 
-- **Made for weak WiFi** — at night only the sound is fetched, about 0.03 Mbit/s a room instead of several with the picture. After a stall the app jumps back to live on the same connection, and after an outage it reconnects the moment the network is back. A picture has a connection of its own and never holds up the sound.
+- **Made for weak WiFi** — at night only the sound is fetched, about 0.03 Mbit/s a room instead of several with the picture. After a stall the app jumps back to live on the same connection, and when a connection is stuck it changes over to a new one as soon as that has sound. A picture has a connection of its own and never holds up the sound.
 - **Auto-reconnect** with exponential backoff and retry-forever — a dropped stream comes back on its own.
 - **Zombie-stream detection** catches connections that are TCP-open but silently dead and forces a real reconnect.
 - **Live-edge catch-up** — every stall leaves a little backlog; the player quietly speeds up (pitch-corrected) until it's back at the live edge, and only rebuilds the connection if the backlog is too big to trim.
-- **Realtime or Buffered** — lowest delay that plays straight through jitter, or a jitter buffer of your chosen depth that never interrupts on a flaky WiFi.
+- **Realtime or Buffered** — lowest delay that plays straight through jitter, or a buffer of up to 10 s: gaps shorter than that are not heard at all, you just hear everything that much later.
 - **WiFi-drop detection** and **stream liveness verification** so a flaky network doesn't leave you listening to nothing.
 
 ## Android background operation

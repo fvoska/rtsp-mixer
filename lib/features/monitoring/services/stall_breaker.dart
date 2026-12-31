@@ -1,44 +1,24 @@
 import 'dart:async';
-import 'dart:io';
 
 import '../../../core/logging/app_logger.dart';
-
-/// Whether a connection to where [url] points can be opened right now.
-Future<bool> canReach(String url) async {
-  try {
-    final uri = Uri.parse(url);
-    final port = uri.hasPort
-        ? uri.port
-        : switch (uri.scheme) {
-            'rtsps' => 322,
-            'rtsp' => 554,
-            'https' => 443,
-            _ => 80,
-          };
-    final socket = await Socket.connect(uri.host, port,
-        timeout: const Duration(seconds: 1));
-    socket.destroy();
-    return true;
-  } catch (_) {
-    return false;
-  }
-}
+import 'fresh_sound.dart';
 
 /// Ends a stall as soon as the network is back.
 ///
 /// TCP waits twice as long after every packet that is lost again: 0.2 s, 0.4,
-/// 0.8 … 6.4. After an outage it may keep quiet for as long once more, although
-/// the way is free. So while nothing arrives this tries that way itself, and
-/// says when it is open again: a new connection has sound within a second.
+/// 0.8 … 6.4. A gap of two seconds in the network becomes six in the sound, and
+/// one of eight becomes fourteen. So while nothing arrives this asks for the
+/// sound on a new connection, and says when it is there: then the old one is
+/// stuck, and changing over takes less than a second.
 ///
-/// While the way was never gone, the fault is beyond it, at the camera or the
-/// console, and a new connection would only add a gap: it is left alone.
+/// When a new connection has no sound either, the fault is at the camera or the
+/// console, and changing over would only add a gap: the old one is left alone.
 class StallBreaker {
-  StallBreaker({required this.onBack, this.probe = canReach});
+  StallBreaker({required this.onBack, this.probe = lookAfresh});
 
-  /// The way is open again, and nothing has come for [quiet].
+  /// There is sound to be had, and nothing has come for [quiet].
   final void Function(String cameraId, Duration quiet) onBack;
-  final Future<bool> Function(String url) probe;
+  final Future<FreshLook> Function(String url) probe;
 
   /// Shorter stalls end by themselves about as fast.
   static const patience = Duration(milliseconds: 2500);
@@ -73,33 +53,35 @@ class StallBreaker {
   Future<void> _ask(
       String cameraId, String name, String url, _Stall stall) async {
     final started = DateTime.now();
-    var open = false;
+    var look = FreshLook.unreachable;
     try {
-      open = await probe(url);
+      look = await probe(url);
     } catch (_) {}
     stall.asking = false;
     // Over, or another one by now.
     if (!identical(_stalls[cameraId], stall)) return;
     final where = Uri.tryParse(url)?.authority.split('@').last ?? '?';
-    if (!open) {
-      if (!stall.wayLost) {
-        appLog('STALL', '$name: nothing arrives, and $where cannot be reached');
-      }
-      stall.wayLost = true;
-      return;
-    }
-    if (!stall.wayLost) {
-      if (!stall.said) {
-        appLog('STALL', '$name: nothing arrives, but $where answers: '
-            'the fault is at the camera or the console');
-      }
-      stall.said = true;
+    final found = switch (look) {
+      FreshLook.sound => 'a new connection to $where has sound: the old one '
+          'is stuck, so packets were lost on the way to this device',
+      FreshLook.unreachable => '$where cannot be reached from this device',
+      FreshLook.nothing => 'a new connection to $where has no sound either: '
+          'the fault is at the camera or the console',
+      FreshLook.answers => '$where answers; where the fault is cannot be told',
+    };
+    if (stall.found != look) appLog('STALL', '$name: nothing arrives, $found');
+    stall.found = look;
+    if (look == FreshLook.unreachable) stall.wayLost = true;
+    // Where the sound itself cannot be asked for, a way that was gone and is
+    // back has to do.
+    if (look != FreshLook.sound &&
+        !(look == FreshLook.answers && stall.wayLost)) {
       return;
     }
     stall.done = true;
     final quiet =
         stall.asked!.difference(stall.since) + DateTime.now().difference(started);
-    appLog('STALL', '$name: $where is back after ${_seconds(quiet)}');
+    appLog('STALL', '$name: changing over after ${_seconds(quiet)}');
     try {
       onBack(cameraId, quiet);
     } catch (e) {
@@ -118,5 +100,6 @@ class _Stall {
   _Stall(this.since);
   final DateTime since;
   DateTime? asked;
-  bool asking = false, wayLost = false, said = false, done = false;
+  FreshLook? found;
+  bool asking = false, wayLost = false, done = false;
 }

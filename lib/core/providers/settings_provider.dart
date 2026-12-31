@@ -85,10 +85,11 @@ StreamMode _streamModeFromName(Object? raw) {
 
 /// Default [AppSettings.bufferedDelaySeconds] and the range the slider (and
 /// the decoder) clamp it to. 0.5 s is already enough to ride out typical LAN
-/// jitter; 5 s is the most delay that still feels "live" on a monitor.
+/// jitter; 10 s outlasts the gaps of a WiFi that loses packets for two or three
+/// seconds, which TCP makes 3 and 6.6 s long, with room to spare.
 const kDefaultBufferedDelaySeconds = 2.0;
 const kMinBufferedDelaySeconds = 0.5;
-const kMaxBufferedDelaySeconds = 5.0;
+const kMaxBufferedDelaySeconds = 10.0;
 
 /// Tolerant double decode with clamping: a missing, wrong-typed or absurd
 /// value reads as the default instead of throwing out of the whole blob.

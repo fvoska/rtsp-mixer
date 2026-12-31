@@ -92,13 +92,18 @@ class ListeningSettingsScreen extends ConsumerWidget {
               SettingAmount(
                 title: 'Buffer delay',
                 reading: _delayLabel(settings.bufferedDelaySeconds),
-                explanation: 'How far behind live the rooms play, and how '
-                    'much is refilled after a dropout.',
+                explanation: settings.bufferedDelaySeconds >= 8
+                    ? 'Gaps of up to '
+                        '${_delayLabel(settings.bufferedDelaySeconds)} are '
+                        'not heard. You hear everything that much later.'
+                    : 'How far behind live the rooms play, and the longest '
+                        'gap you do not hear. Weak WiFi can have gaps of '
+                        '7 s.',
                 value: settings.bufferedDelaySeconds,
                 min: kMinBufferedDelaySeconds,
                 max: kMaxBufferedDelaySeconds,
-                // 0.5 s steps from 0.5 s to 5 s.
-                divisions: 9,
+                // 0.5 s steps from 0.5 s to 10 s.
+                divisions: 19,
                 onChanged: (v) =>
                     notifier.setBufferedDelaySeconds((v * 2).round() / 2.0),
               ),

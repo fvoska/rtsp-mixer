@@ -38,6 +38,7 @@ import '../services/reconnect_supervisor.dart';
 import '../services/session_pulse.dart';
 import '../services/stall_breaker.dart';
 import '../services/volume_alert.dart';
+import '../services/wifi_watch.dart';
 import '../services/zombie_watchdog.dart';
 import 'health_events_provider.dart';
 import 'media_volume_provider.dart';
@@ -261,6 +262,7 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
   late final StallBreaker _stallBreaker = StallBreaker(
     onBack: (cameraId, quiet) {
       recordMissed(cameraId, quiet.inMilliseconds / 1000);
+      appLog('STALL', _wifi.words);
       _reconnectSupervisor.requestReconnect(cameraId,
           cause: 'stalled', immediate: true);
       unawaited(_pictures[cameraId]?.open());
@@ -1265,10 +1267,14 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
   /// Android reports changes of the volume; this is for one it did not.
   static const _volumeEveryNthTick = 60;
 
+  /// Often enough to have been there just before or during a gap.
+  static const _wifiEveryNthTick = 8;
+
   void _startLevelPolling() {
     _levelPollTimer?.cancel();
     _pollTick = 0;
     _pulse.start(DateTime.now());
+    unawaited(_wifi.look());
     _levelPollTimer = Timer.periodic(_pollInterval, (_) {
       _beat();
       _pollAudioLevels();
@@ -1276,13 +1282,15 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
   }
 
   final _pulse = SessionPulse((line) => appLog('PULSE', line));
+  final _wifi = WifiWatch();
 
   void _beat() {
     try {
       _pulse.beat(DateTime.now(), state.value?.cameras ?? const [], () {
         final volume = ref.read(mediaVolumeProvider);
         return 'App ${WidgetsBinding.instance.lifecycleState?.name ?? 'unknown'}, '
-            'media volume ${volume == null ? 'unknown' : '${(volume * 100).round()} %'}';
+            'media volume ${volume == null ? 'unknown' : '${(volume * 100).round()} %'}, '
+            '${_wifi.words}';
       });
     } catch (e) {
       appLog('PULSE', 'Not taken (continuing): $e');
@@ -1315,6 +1323,9 @@ class AudioPlayerNotifier extends AsyncNotifier<MonitoringState> {
     final readMetadata = _pollTick % _metadataEveryNthTick == 0;
     if (_pollTick % _volumeEveryNthTick == 0) {
       unawaited(ref.read(mediaVolumeProvider.notifier).refresh());
+    }
+    if (_pollTick % _wifiEveryNthTick == 0) {
+      unawaited(_wifi.look());
     }
 
     for (final cam in current.cameras) {
