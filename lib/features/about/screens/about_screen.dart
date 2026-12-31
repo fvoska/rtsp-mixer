@@ -1,10 +1,12 @@
 import 'package:flutter/gestures.dart' show TapGestureRecognizer;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../../core/services/external_link_launcher.dart'
     show openExternalLink, openMailtoLink, tryParseLaunchableLink;
+import '../../../core/services/update_watch.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/widgets/look_page.dart';
@@ -65,6 +67,7 @@ class AboutScreen extends StatelessWidget {
             );
           },
         ),
+        const LookGroup(children: [_UpdateRow()]),
         LookGroup(
           title: 'Made by',
           children: [
@@ -141,6 +144,59 @@ class AboutScreen extends StatelessWidget {
       ];
     }
     return [for (final release in releases) _ReleaseTile(release: release)];
+  }
+}
+
+/// Looks for a newer version now, and leads to it when there is one.
+class _UpdateRow extends ConsumerStatefulWidget {
+  const _UpdateRow();
+
+  @override
+  ConsumerState<_UpdateRow> createState() => _UpdateRowState();
+}
+
+class _UpdateRowState extends ConsumerState<_UpdateRow> {
+  bool _checking = false;
+
+  /// How the last check from here went.
+  UpdateAnswer? _answer;
+
+  Future<void> _check() async {
+    setState(() => _checking = true);
+    final answer = await ref.read(updateWatchProvider.notifier).check();
+    if (!mounted) return;
+    setState(() {
+      _checking = false;
+      _answer = answer;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final newer = ref.watch(updateWatchProvider.select((s) => s.newer));
+    final link =
+        newer == null ? null : tryParseLaunchableLink(newer.downloadUrl);
+    return LookLink(
+      icon: Icons.system_update_rounded,
+      title: 'Check for updates',
+      subtitle: _checking
+          ? 'Checking…'
+          : newer != null
+              ? 'Roomtone ${newer.version} is available.'
+                  '${link == null ? '' : ' Tap to download.'}'
+              : switch (_answer) {
+                  UpdateAnswer.failed =>
+                    'Could not check. Is this phone online?',
+                  UpdateAnswer.current => 'This is the newest version',
+                  _ => 'See if there is a newer version',
+                },
+      trailing: null,
+      onTap: _checking
+          ? null
+          : link != null
+              ? () => openExternalLink(link)
+              : _check,
+    );
   }
 }
 

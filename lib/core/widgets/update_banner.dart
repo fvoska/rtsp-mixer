@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../features/auth/providers/auth_provider.dart' show storageProvider;
 import '../services/external_link_launcher.dart';
-import '../services/update_checker.dart';
+import '../services/update_watch.dart';
 import 'look_page.dart';
 
 /// Strip telling the parent a newer Roomtone build is on GitHub, with a
@@ -16,34 +15,13 @@ import 'look_page.dart';
 ///
 /// Dismissal is per version: hiding 1.15.0 stays hidden across relaunches,
 /// but 1.16.0 re-arms the strip.
-class UpdateBanner extends ConsumerStatefulWidget {
+class UpdateBanner extends ConsumerWidget {
   const UpdateBanner({super.key});
 
   @override
-  ConsumerState<UpdateBanner> createState() => _UpdateBannerState();
-}
-
-class _UpdateBannerState extends ConsumerState<UpdateBanner> {
-  /// Dismissed during this run. The persisted key handles later launches;
-  /// this makes the strip disappear in the frame the user taps.
-  bool _dismissed = false;
-
-  void _dismiss(AppUpdate update) {
-    setState(() => _dismissed = true);
-    // Fire-and-forget: the helper swallows its own failures, and losing the
-    // memory costs one re-shown banner, never an exception in the UI.
-    rememberDismissedUpdate(ref.read(storageProvider), update.version);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    // Watched before the early return so the pinned result is not re-fetched
-    // after a dismissal.
-    // `.value` (not the removed `valueOrNull`) — in Riverpod 3 it is the
-    // nullable accessor: loading and error both read as null, which is
-    // exactly the "nothing to say" this widget wants.
-    final update = ref.watch(updateCheckProvider).value;
-    if (update == null || _dismissed) return const SizedBox.shrink();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final update = ref.watch(updateWatchProvider.select((s) => s.offered));
+    if (update == null) return const SizedBox.shrink();
 
     final theme = Theme.of(context);
     // A non-http(s) target renders no action at all rather than a button that
@@ -71,7 +49,7 @@ class _UpdateBannerState extends ConsumerState<UpdateBanner> {
         IconButton(
           icon: const Icon(Icons.close_rounded),
           tooltip: 'Dismiss',
-          onPressed: () => _dismiss(update),
+          onPressed: ref.read(updateWatchProvider.notifier).dismiss,
         ),
       ],
     );

@@ -209,6 +209,12 @@ The live monitor always shows rooms in the user's own order (`AppSettings.camera
 
 The card of the running session lists the rooms (`RunningRooms`): words and bars as on the monitor, in its order (`roomOrderProvider`), no controls. The same card under Sessions has no rooms.
 
+### After an update
+
+`WhatsNew` (`lib/features/about/providers/whats_new_provider.dart`) shows `/whats-new` once, on the first start after an update. The words are the entries of `CHANGELOG.md` without scope and links (`newsSince`), so the title of a `feat`, `fix` or `perf` PR is read by parents: write it for them. `MainShell` asks once per run and pushes the page over the app. It never stands before a session or microphone that goes on by itself; then it waits for another start. `last_version` is written when the page was handed out, and by `SetupGate` on a new install and after signing out, which empties the storage: neither is an update.
+
+`UpdateWatch` (`lib/core/services/update_watch.dart`) looks for a newer release at the start, every 6 hours on screen and on coming back, never with the screen off. A failed check leaves what is known. The strip shows `offered`, About shows `newer`, which a dismissed strip does not hide.
+
 ### Paired phones through a VPN
 
 A VPN carries no broadcast, so discovery finds nobody there. A host therefore tells all its addresses (`localAddresses`, sorted Wi-Fi, VPN, mobile; read again every 10 s) in the QR code, in `/pair` and in `/status`, never in the open `/info`. The monitor keeps them (`ProtectCamera.peerAddresses`), and `findPeer` tries all at once; only an answer with the right host id counts, as a stranger may have the same private address, and only then is the pairing code sent. Tell the kind of an address by its interface, never by its number: carriers use 100.64.0.0/10 like Tailscale. When either phone is on mobile data the URL gets `format=ulaw` (`peerUrlInFormat`; never save that URL) and there is no meter tap: that is 101 instead of 334 MB an hour, measured on a tailnet. `PeerHostServer` must not write to a socket while a flush is on its way, `dart:io` throws then; what comes meanwhile waits in the listener.

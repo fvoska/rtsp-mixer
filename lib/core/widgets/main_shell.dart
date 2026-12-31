@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/about/providers/whats_new_provider.dart';
 import '../../features/monitoring/widgets/active_session_bar.dart';
 import '../providers/settings_provider.dart';
 import 'look_icons.dart';
@@ -55,6 +56,21 @@ class _MainShellState extends ConsumerState<MainShell> {
   /// User-controlled rail expansion (icon-only vs icon+label). Applies only
   /// when the rail is shown (width ≥ _kRailBreakpoint).
   bool _railExtended = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _showWhatsNew());
+  }
+
+  /// Over the app rather than before it: whoever does not care is one tap away
+  /// from the rooms, which are loading meanwhile.
+  Future<void> _showWhatsNew() async {
+    if (!mounted) return;
+    if (await ref.read(whatsNewProvider.notifier).take() && mounted) {
+      GoRouter.of(context).push('/whats-new');
+    }
+  }
 
   /// Switch to branch [index]. Tapping the already-selected tab pops that
   /// branch back to its initial location — standard bottom-nav behaviour.

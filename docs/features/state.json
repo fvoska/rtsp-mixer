@@ -205,8 +205,8 @@
    "wording": "109aa3350f95"
   },
   "updates": {
-   "history": 1,
-   "wording": "d4843e8ab40b"
+   "history": 2,
+   "wording": "308c20f083cb"
   }
  },
  "files": {
@@ -255,12 +255,13 @@
   "lib/core/look/look_launcher.dart": "3ead1e4fb23d",
   "lib/core/models/app_error.dart": "f9e61cbe5ecf",
   "lib/core/providers/settings_provider.dart": "9b1378f7d7ca",
-  "lib/core/router/app_router.dart": "439bdc0bc210",
+  "lib/core/router/app_router.dart": "e08855983baf",
   "lib/core/services/external_link_launcher.dart": "154cac4b1a1a",
   "lib/core/services/foreground_service.dart": "5500b001ee8a",
   "lib/core/services/local_notifications.dart": "4834d053c079",
   "lib/core/services/sleep_inhibitor.dart": "55640f8fb41a",
-  "lib/core/services/update_checker.dart": "b20e9aa5ffe1",
+  "lib/core/services/update_checker.dart": "eea11b86faf9",
+  "lib/core/services/update_watch.dart": "6c101c504ef1",
   "lib/core/storage/app_state_directory.dart": "a4a64c830bba",
   "lib/core/storage/key_value_backend.dart": "8557f90048f7",
   "lib/core/storage/linux_storage.dart": "189a3eafb94c",
@@ -276,11 +277,14 @@
   "lib/core/widgets/fluid_grid.dart": "d7a8ccfedbd2",
   "lib/core/widgets/look_icons.dart": "09580dee0e7a",
   "lib/core/widgets/look_page.dart": "884235ff22e3",
-  "lib/core/widgets/main_shell.dart": "78d5d9b36495",
+  "lib/core/widgets/main_shell.dart": "765783cbeceb",
   "lib/core/widgets/scan_code.dart": "d93a25f07715",
-  "lib/core/widgets/update_banner.dart": "fa71e0a6c219",
+  "lib/core/widgets/update_banner.dart": "8ee735143d5a",
   "lib/features/about/changelog.dart": "b18591ae24c9",
-  "lib/features/about/screens/about_screen.dart": "a01a8cd9db89",
+  "lib/features/about/news.dart": "91d3e60ce6a0",
+  "lib/features/about/providers/whats_new_provider.dart": "88c4c81ee0e5",
+  "lib/features/about/screens/about_screen.dart": "61221755bc44",
+  "lib/features/about/screens/whats_new_screen.dart": "50b8497c0479",
   "lib/features/auth/models/auth_state.dart": "7c2021baffb7",
   "lib/features/auth/providers/auth_provider.dart": "d88e04ebed7f",
   "lib/features/cameras/helpers/camera_ordering.dart": "e5a4d70a3a05",
@@ -340,7 +344,7 @@
   "lib/features/monitoring/providers/video_views_provider.dart": "9e0a679b1107",
   "lib/features/monitoring/screens/health_summary_screen.dart": "f83e590d73d8",
   "lib/features/monitoring/screens/log_screen.dart": "9ffac256473e",
-  "lib/features/monitoring/screens/monitoring_screen.dart": "a8348bff22a9",
+  "lib/features/monitoring/screens/monitoring_screen.dart": "6172dade806f",
   "lib/features/monitoring/screens/session_log_screen.dart": "7a0c03e6c78d",
   "lib/features/monitoring/screens/sessions_list_screen.dart": "f529b2ea07cc",
   "lib/features/monitoring/services/alert_policy.dart": "ea93c6e0132c",
@@ -378,7 +382,7 @@
   "lib/features/onboarding/helpers/setup_again.dart": "fa77e65c0ab6",
   "lib/features/onboarding/models/refusal_words.dart": "8ad298013c0a",
   "lib/features/onboarding/models/setup_gate_state.dart": "299a39622174",
-  "lib/features/onboarding/providers/setup_gate.dart": "ddb0bad4f5f5",
+  "lib/features/onboarding/providers/setup_gate.dart": "06f6de214fb6",
   "lib/features/onboarding/screens/setup_screen.dart": "e216d92b4979",
   "lib/features/onboarding/services/setup_permissions.dart": "d84b27aea184",
   "lib/features/onboarding/services/setup_snapshot.dart": "fa9313c01e46",
@@ -472,14 +476,14 @@
   "lib/features/toy/helpers/some_emojis.dart": "d480084569cd",
   "lib/features/toy/helpers/sticker_picture.dart": "5b57e759c910",
   "lib/features/toy/models/channel_contract.dart": "bbcd87d179cc",
-  "lib/features/toy/models/channel_dress.dart": "501f5cb7ec06",
+  "lib/features/toy/models/channel_dress.dart": "2f3cb6ba11e6",
   "lib/features/toy/models/channel_geometry.dart": "86dc7d92bbf1",
   "lib/features/toy/models/channel_mood.dart": "983a3c954298",
   "lib/features/toy/models/channel_palette.dart": "9d982c28e0c1",
   "lib/features/toy/models/monitor_layout.dart": "cfa1b906b0f4",
   "lib/features/toy/models/picture_layout.dart": "878de21a0280",
   "lib/features/toy/providers/channel_dress_provider.dart": "7097163b9fc8",
-  "lib/features/toy/screens/dress_up_screen.dart": "0a62e31d4c80",
+  "lib/features/toy/screens/dress_up_screen.dart": "ec7261b82d66",
   "lib/features/toy/screens/picture_editor_screen.dart": "f6ab0699314e",
   "lib/features/toy/screens/sticker_place_screen.dart": "0556ef8e5e73",
   "lib/features/toy/screens/toy_picture_screen.dart": "2ca4710d1b42",
@@ -627,7 +631,19 @@
    "mode": "first",
    "retired": [],
    "version": "2.6.0"
+  },
+  {
+   "added": [],
+   "changed": [
+    "updates"
+   ],
+   "checked": 6,
+   "date": "2026-12-31",
+   "kept": 51,
+   "mode": "diff",
+   "retired": [],
+   "version": "2.7.0"
   }
  ],
- "version": "2.6.0"
+ "version": "2.7.0"
 }

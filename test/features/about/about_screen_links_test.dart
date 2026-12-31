@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rtsp_mixer/core/services/external_link_launcher.dart';
@@ -67,10 +68,15 @@ void main() {
   /// Pumps the About screen with the stub changelog and expands the release,
   /// since ExpansionTile starts collapsed.
   Future<void> pumpExpandedAbout(WidgetTester tester) async {
+    // High enough for all of it.
+    tester.view
+      ..physicalSize = const Size(800, 1600)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(
       DefaultAssetBundle(
         bundle: _StubAssetBundle(),
-        child: const MaterialApp(home: AboutScreen()),
+        child: const ProviderScope(child: MaterialApp(home: AboutScreen())),
       ),
     );
     await tester.pumpAndSettle();
@@ -160,7 +166,7 @@ void main() {
       await tester.pumpWidget(
         DefaultAssetBundle(
           bundle: _StubAssetBundle(),
-          child: const MaterialApp(home: AboutScreen()),
+          child: const ProviderScope(child: MaterialApp(home: AboutScreen())),
         ),
       );
       await tester.pumpAndSettle();

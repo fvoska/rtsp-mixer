@@ -1,0 +1,76 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:rtsp_mixer/features/about/changelog.dart';
+import 'package:rtsp_mixer/features/about/news.dart';
+
+import 'news_fixtures.dart';
+
+void main() {
+  group('a line', () {
+    test('loses its scope and its references', () {
+      expect(
+        newsLine('**settings:** let it go up to 95% ([#73](https://x/73)) '
+            '([8f07272](https://x/c))'),
+        'Let it go up to 95%',
+      );
+      expect(newsLine('fix it ([a1](https://x)), closes [#2](https://x/2)'),
+          'Fix it');
+    });
+
+    test('keeps the words of a link inside it', () {
+      expect(newsLine('see [the guide](https://x) for more'),
+          'See the guide for more');
+    });
+  });
+
+  group('an update', () {
+    final releases = parseChangelog(newsChangelog);
+    News? since(String? seen, String running) =>
+        newsSince(releases, running: running, seen: seen);
+
+    test('tells everything since the last version, newest first', () {
+      final news = since('2.1.0', '2.3.0')!;
+      expect(news.version, '2.3.0');
+      expect(news.items, {
+        NewsKind.added: ['Add C', 'Add B'],
+        NewsKind.fixed: ['Repair F'],
+      });
+    });
+
+    test('stops at the running version and begins with what is different', () {
+      final news = since('2.0.0', '2.2.0')!;
+      expect(news.items, {
+        NewsKind.changed: ['X is different.'],
+        NewsKind.added: ['Add B', 'Add A'],
+        NewsKind.fixed: ['Repair F'],
+        NewsKind.faster: ['Start sooner'],
+      });
+      expect(news.items.keys, NewsKind.values);
+    });
+
+    test('from an unknown version tells only the running one', () {
+      expect(since(null, '2.2.0')!.items, {
+        NewsKind.added: ['Add B'],
+        NewsKind.fixed: ['Repair F'],
+      });
+    });
+
+    test('has nothing to tell without a change for people', () {
+      expect(since(null, '2.0.0'), isNull);
+      expect(since('2.3.0', '2.3.0'), isNull);
+      expect(since(null, '9.9.9'), isNull);
+    });
+  });
+
+  test('the real changelog leaves no markup behind', () {
+    final releases = parseChangelog(File('CHANGELOG.md').readAsStringSync());
+    final news = newsSince(releases,
+        running: releases.first.version, seen: '0.0.0')!;
+    final lines = [for (final l in news.items.values) ...l];
+    expect(lines.length, greaterThan(20));
+    for (final line in lines) {
+      expect(line, isNot(matches(RegExp(r'\]\(|http|\*\*'))));
+    }
+  });
+}

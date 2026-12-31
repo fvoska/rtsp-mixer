@@ -3,10 +3,12 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rtsp_mixer/core/look/app_look.dart';
 import 'package:rtsp_mixer/core/providers/settings_provider.dart';
+import 'package:rtsp_mixer/features/about/providers/whats_new_provider.dart';
 import 'package:rtsp_mixer/features/auth/providers/auth_provider.dart';
 import 'package:rtsp_mixer/features/onboarding/models/setup_gate_state.dart';
 import 'package:rtsp_mixer/features/onboarding/providers/setup_gate.dart';
 
+import '../about/news_fixtures.dart';
 import 'setup_harness.dart';
 
 void main() {
@@ -92,6 +94,32 @@ void main() {
       app.container.read(settingsProvider.notifier).setLook(AppLook.plain);
       await Future<void>.delayed(Duration.zero);
       expect(await app.flag, 'true');
+    });
+  });
+
+  group('the version that ran last', () {
+    setUp(() => runVersion('2.3.0'));
+    Future<String?> last(SetupHarness app) => app.storage.read(kLastVersionKey);
+
+    test('is written down by a fresh install', () async {
+      final (_, app) = await start({});
+      expect(await last(app), '2.3.0');
+    });
+
+    test('stays unknown while someone who updated is asked for the look',
+        () async {
+      final (_, app) = await start(SetupHarness.consoleUser);
+      expect(await last(app), isNull);
+    });
+
+    test('is still known after signing out', () async {
+      final (_, app) = await start(
+          {...SetupHarness.consoleUser, ...done, kLastVersionKey: '2.3.0'});
+      await app.container.read(authNotifierProvider.notifier).logout();
+      for (var i = 0; i < 20; i++) {
+        await Future<void>.delayed(Duration.zero);
+      }
+      expect(await last(app), '2.3.0');
     });
   });
 

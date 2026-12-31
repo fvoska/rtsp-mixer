@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/about/screens/about_screen.dart';
+import '../../features/about/screens/whats_new_screen.dart';
 import '../../features/help/screens/help_screen.dart';
 import '../../features/landing/screens/landing_screen.dart';
 import '../../features/monitoring/providers/session_history_provider.dart';
@@ -105,6 +106,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       // About lives ABOVE the shell (like /help) so it stacks as a normal
       // detail page with its own AppBar + back button.
       GoRoute(path: '/about', builder: (_, _) => const AboutScreen()),
+      // Pushed over the app by MainShell, once after an update.
+      GoRoute(path: '/whats-new', builder: (_, _) => const WhatsNewScreen()),
       // Phone-as-microphone host mode, from Settings. ABOVE the shell.
       GoRoute(path: '/host', builder: (_, _) => const HostScreen()),
       // Monitor side of phone pairing: discovery list, QR scan, manual entry.
