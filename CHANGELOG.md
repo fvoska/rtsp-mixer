@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.7.0](https://github.com/fvoska/rtsp-mixer/compare/v2.6.0...v2.7.0) (2026-12-30)
+
+
+### Features
+
+* **look:** keep the last picture sticker to come back to ([#86](https://github.com/fvoska/rtsp-mixer/issues/86)) ([d3c8ca5](https://github.com/fvoska/rtsp-mixer/commit/d3c8ca5ff5cc072731d2bf83d4ad05de53e5a1f5))
+* **monitoring:** keep pictures on for 30 seconds after leaving the app ([#88](https://github.com/fvoska/rtsp-mixer/issues/88)) ([0b15d8c](https://github.com/fvoska/rtsp-mixer/commit/0b15d8c2d9cea27b4cbd98f109fb8c76157f7e6d))
+
+
+### Chores
+
+* **skills:** add skills for the feature list and Android store pictures ([#87](https://github.com/fvoska/rtsp-mixer/issues/87)) ([65049b9](https://github.com/fvoska/rtsp-mixer/commit/65049b9daf34e4951e9df53841f494930fe53b7a))
+
 ## [2.6.0](https://github.com/fvoska/rtsp-mixer/compare/v2.5.0...v2.6.0) (2026-12-30)
 
 
