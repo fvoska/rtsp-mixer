@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.8.0](https://github.com/fvoska/rtsp-mixer/compare/v2.7.0...v2.8.0) (2026-12-31)
+
+
+### Features
+
+* **updates:** show what is new after an update and check for updates while the app is open ([#90](https://github.com/fvoska/rtsp-mixer/issues/90)) ([d4e8803](https://github.com/fvoska/rtsp-mixer/commit/d4e8803e9d7f50e8827e6a6188a92866b4eb2901))
+
 ## [2.7.0](https://github.com/fvoska/rtsp-mixer/compare/v2.6.0...v2.7.0) (2026-12-30)
 
 
