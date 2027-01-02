@@ -12,6 +12,7 @@ import '../models/channel_dress.dart';
 import '../models/channel_geometry.dart';
 import '../models/channel_mood.dart';
 import '../models/channel_palette.dart';
+import 'plug_button.dart';
 import 'toy_channel_art.dart';
 import 'toy_channel_key.dart';
 import 'toy_channel_label.dart';
@@ -39,6 +40,7 @@ class ToyChannel extends StatefulWidget {
     this.showMenu = true,
     this.lift,
     this.wired = false,
+    this.unplugged = false,
   });
 
   final CameraAudioState camera;
@@ -52,14 +54,17 @@ class ToyChannel extends StatefulWidget {
   /// so the fader keeps its length, and the video key is lit.
   final bool pictureOn;
 
-  /// False leaves out the more key and its menu, for a channel that is only
-  /// being looked at.
+  /// False leaves out the more key and its menu, and the plug cannot be pulled,
+  /// for a channel that is only being looked at.
   final bool showMenu;
 
   /// Someone draws a cable from the edge of the channel to its picture. Without
   /// one the cable goes over the edge and down the back, so it never ends in
   /// the air or seems to lead into what is next to it.
   final bool wired;
+
+  /// The room is on its way out of the session: its plug is pulled.
+  final bool unplugged;
 
   /// Makes the plastic itself, without keys and fader, the handle to move the
   /// channel by.
@@ -260,6 +265,7 @@ class _ToyChannelState extends State<ToyChannel>
             still: still,
             idle: showing && !widget.batterySaver,
             speaker: holes != null,
+            unplugged: widget.unplugged,
           );
           // Inside the LayoutBuilder, which repaints with every rebuild: a
           // level change in one room rebuilds the channels of all rooms.
@@ -400,6 +406,23 @@ class _ToyChannelState extends State<ToyChannel>
                 name: name,
                 alarm: mood.isAlarm,
               ),
+            ),
+          ),
+        // Below fader and keys, which go first where they come close.
+        if (widget.showMenu)
+          Positioned.fromRect(
+            rect: g.unplug,
+            child: unlessCovered(
+              g.unplug,
+              // Held, the plug lifts the channel like the plastic around it.
+              // Keyboards have the menu: with the focus, the plug would come
+              // before the fader of every room.
+              (widget.lift ?? _fixed)(ExcludeFocus(
+                child: PlugButton(
+                  label: 'Unplug $name to remove it',
+                  onTap: () => _choose(widget.actions.onRemove),
+                ),
+              )),
             ),
           ),
         Positioned.fill(

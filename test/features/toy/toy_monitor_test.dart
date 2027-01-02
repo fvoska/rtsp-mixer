@@ -40,6 +40,7 @@ class _Audio extends AudioPlayerNotifier {
   final MonitoringState? start;
   final calls = <String>[];
   bool videoFails = false;
+  bool keepsRooms = false;
 
   @override
   Future<MonitoringState> build() =>
@@ -66,6 +67,7 @@ class _Audio extends AudioPlayerNotifier {
   @override
   Future<void> removeCamera(String cameraId) async {
     calls.add('remove $cameraId');
+    if (keepsRooms) return;
     put([...rooms.where((c) => c.cameraId != cameraId)]);
   }
 
@@ -1157,6 +1159,116 @@ void main() {
       expect(_channel('c0'), findsNothing);
     });
 
+    testWidgets('pulling the plug asks, then the room fades and is removed',
+        (tester) async {
+      final audio = await _pump(tester, _rooms(3));
+      await _pullPlug(tester, 'c1');
+      expect(find.textContaining('Stops just this camera.'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await _settle(tester);
+      expect(audio.calls, isEmpty);
+      expect(_opacity(tester, 'c1'), 1);
+
+      await _pullPlug(tester, 'c1');
+      await tester.tap(find.text('Remove'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      // Still on its way out, and no longer to be used.
+      expect(audio.calls, isEmpty);
+      expect(tester.widget<ToyChannel>(_channel('c1')).unplugged, isTrue);
+      expect(_opacity(tester, 'c1'), inExclusiveRange(0, 1));
+      expect(_opacity(tester, 'c0'), 1);
+      expect(_channel('c1').hitTestable(), findsNothing);
+      _actions(tester, 'c1').onRemove();
+      await tester.pump();
+
+      final before = tester.getTopLeft(_channel('c2'));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(audio.calls, ['remove c1']);
+      await tester.pump();
+      expect(_channel('c1'), findsNothing);
+      // The others close the gap instead of jumping.
+      await tester.pump(const Duration(milliseconds: 60));
+      final between = tester.getTopLeft(_channel('c2'));
+      await _settle(tester);
+      final after = tester.getTopLeft(_channel('c2'));
+      expect(between.dx, inExclusiveRange(after.dx, before.dx));
+      expect(audio.calls, ['remove c1']);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the last room can be unplugged as well', (tester) async {
+      final audio = await _pump(tester, _rooms(1));
+      await _pullPlug(tester, 'c0');
+      await tester.tap(find.text('Remove'));
+      await _settle(tester);
+      expect(audio.calls, ['remove c0']);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a room goes with its picture, and its cable comes off at once',
+        (tester) async {
+      final audio = await _pump(tester, _rooms(2));
+      await _show(tester, ['c0']);
+      bool wired() => tester.widget<ToyChannel>(_channel('c0')).wired;
+      expect(wired(), isTrue);
+      await _pullPlug(tester, 'c0');
+      await tester.tap(find.text('Remove'));
+      await tester.pump();
+      expect(wired(), isFalse);
+      await _settle(tester);
+      expect(audio.calls.last, 'remove c0');
+      expect(_tile('c0'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a room that could not be removed comes back into view',
+        (tester) async {
+      final audio = await _pump(tester, _rooms(2));
+      audio.keepsRooms = true;
+      await _removeByMenu(tester, 'c0');
+      expect(audio.calls, ['remove c0']);
+      expect(_opacity(tester, 'c0'), 1);
+      expect(tester.widget<ToyChannel>(_channel('c0')).unplugged, isFalse);
+    });
+
+    testWidgets('the room is removed even when the screen goes off meanwhile',
+        (tester) async {
+      final audio = await _pump(tester, _rooms(2));
+      await _pullPlug(tester, 'c0');
+      await tester.tap(find.text('Remove'));
+      await tester.pump();
+      _background(tester);
+      // No frame is drawn in the background, only time passes.
+      await tester.binding.delayed(const Duration(milliseconds: 600));
+      expect(audio.calls, ['remove c0']);
+      _foreground(tester);
+      await _settle(tester);
+      expect(_channel('c0'), findsNothing);
+    });
+
+    testWidgets('with reduced motion it is gone at once', (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      final audio = await _pump(tester, _rooms(2));
+      await _pullPlug(tester, 'c0');
+      await tester.tap(find.text('Remove'));
+      await tester.pump();
+      await tester.pump();
+      expect(audio.calls, ['remove c0']);
+      await _settle(tester);
+    });
+
+    testWidgets('a channel held by its plug is lifted, not removed',
+        (tester) async {
+      await _pump(tester, _rooms(2));
+      final hold = await tester.startGesture(_plugOf(tester, 'c0'));
+      await tester.pump(const Duration(milliseconds: 600));
+      await hold.up();
+      await _settle(tester);
+      expect(find.textContaining('Stops just this camera.'), findsNothing);
+    });
+
     testWidgets('dress up opens for the right room', (tester) async {
       await _pump(tester, _rooms(2));
       _actions(tester, 'c1').onDressUp();
@@ -1167,6 +1279,25 @@ void main() {
     });
   });
 }
+
+Offset _plugOf(WidgetTester tester, String id) =>
+    tester.getTopLeft(_channel(id)) +
+    tester
+        .widget<ToyFader>(
+            find.descendant(of: _channel(id), matching: find.byType(ToyFader)))
+        .geometry
+        .plug;
+
+Future<void> _pullPlug(WidgetTester tester, String id) async {
+  await tester.tapAt(_plugOf(tester, id));
+  await _settle(tester);
+}
+
+/// How much of a channel can be seen while it leaves.
+double _opacity(WidgetTester tester, String id) => tester
+    .widget<Opacity>(
+        find.ancestor(of: _channel(id), matching: find.byType(Opacity)).first)
+    .opacity;
 
 void _tapShowAllPictures(WidgetTester tester) {
   final props = tester.widget<ToyMonitor>(find.byType(ToyMonitor)).props;

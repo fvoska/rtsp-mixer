@@ -115,6 +115,20 @@ void main() {
       }
     });
 
+    test('the plug can be pulled without hitting anything else', () {
+      for (final (why, g) in _all()) {
+        final at = g.unplug;
+        expect(at.contains(g.plug), isTrue, reason: why);
+        expect((Offset.zero & g.size).intersect(at), at, reason: why);
+        expect(at.height, greaterThanOrEqualTo(48), reason: why);
+        // Between the edge and the fader of the narrowest slim ones.
+        expect(at.width, greaterThanOrEqualTo(28), reason: why);
+        for (final other in [g.grip, g.mute, g.more!, ?g.video]) {
+          expect(at.overlaps(other), isFalse, reason: '$why: $at $other');
+        }
+      }
+    });
+
     test('the fader always keeps 90 dp of slot and its cap inside', () {
       for (final (why, g) in _all()) {
         final length = _standing(g.form) ? g.slot.height : g.slot.width;

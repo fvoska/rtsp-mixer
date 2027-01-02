@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,6 +12,7 @@ import '../helpers/desk_reading.dart';
 import '../models/video_view.dart';
 import '../providers/audio_player_provider.dart';
 import '../providers/video_views_provider.dart';
+import 'live_desk.dart';
 import 'room_order_sheet.dart';
 
 /// What people can do on the live monitor, the same in both looks.
@@ -26,6 +29,13 @@ mixin LiveDeskActions<W extends ConsumerStatefulWidget> on ConsumerState<W> {
     required Widget? Function(String cameraId) picture,
     required ValueChanged<String> onGoTo,
   });
+
+  /// Rooms that somebody removed and that are still on their way off the
+  /// screen, by camera id.
+  final leaving = <String>{};
+
+  /// How long that takes. The room is heard until then.
+  Duration get leaveTime => LiveDesk.fade;
 
   /// Only in a look that has something to dress up.
   void dressUp(String id) {}
@@ -108,9 +118,21 @@ mixin LiveDeskActions<W extends ConsumerStatefulWidget> on ConsumerState<W> {
 
   Future<void> _remove(String id) async {
     final camera = _camera(id);
-    if (camera == null) return;
+    if (camera == null || leaving.contains(id)) return;
     final sure = await confirmRemoveRoom(context, camera);
-    if (sure && mounted && _camera(id) != null) props.onRemoveRoom(id);
+    if (!sure || !mounted || _camera(id) == null) return;
+    final remove = props.onRemoveRoom;
+    if (MediaQuery.disableAnimationsOf(context)) return remove(id);
+    if (!leaving.add(id)) return;
+    setState(() {});
+    // By the clock and not by the animation, which stands still while the
+    // screen is off: a room somebody removed must not stay on.
+    Timer(leaveTime, () {
+      // Together, so that it is never seen again in between. Should it not go,
+      // it comes back into view.
+      if (mounted) setState(() => leaving.remove(id));
+      remove(id);
+    });
   }
 
   void _reorder() => showRoomOrder(

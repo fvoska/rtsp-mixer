@@ -119,6 +119,24 @@ class ChannelGeometry {
         .shift(plug);
   }
 
+  /// Where a finger can take hold of the plug: 48 around it, as far as the
+  /// channel goes and nothing else begins that can be used.
+  Rect get unplug {
+    const reach = 48.0;
+    double from(double at, double most) =>
+        (at - reach / 2).clamp(0.0, math.max(0.0, most - reach)).toDouble();
+    var rect = Rect.fromLTWH(
+            from(plug.dx, size.width), from(plug.dy, size.height), reach, reach)
+        .intersect(Offset.zero & size);
+    // Both are to the right of it.
+    for (final other in [grip, ?video]) {
+      if (!rect.overlaps(other)) continue;
+      rect = Rect.fromLTRB(rect.left, rect.top,
+          math.max(rect.left, other.left), rect.bottom);
+    }
+    return rect;
+  }
+
   double get batteryScale => form == ChannelForm.slim ? 0.7 : 1;
   Rect get battery => Rect.fromLTRB(
         batteryAt.dx - 13 * batteryScale,

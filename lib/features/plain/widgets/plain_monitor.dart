@@ -131,6 +131,8 @@ class _PlainMonitorState extends ConsumerState<PlainMonitor>
         cameras: cameras,
         status: props.status,
         pictures: pictures,
+        leaving: leaving,
+        leaveTime: leaveTime,
         tile: tile,
         channel: channel,
         onReorder: props.onReorder,

@@ -193,7 +193,7 @@ A `cover` is a picture in place of the `muffler`, made in `PictureEditorScreen` 
 
 Cables to pictures come from `pictureWires`, which routes them clear of every other channel (`picture_wires_test.dart` checks all combinations). A channel draws only its own end (`wired`). Without a wire the cable bows over the edge and goes behind the channel (`ToyArt.cableLoop`, `looseLoop`): painted before the body, its rising half once more after it. No cable ends in the air.
 
-The preview on the dress-up screen never shows the real room, only its volume and mute to begin with: its sound is made up (`sampleLevel`), and its plug can be pulled (`ChannelGeometry.plugReach`), which draws it as a lost room and says "Just a preview". Nothing done to the preview may reach a stream. On the monitor a cable shows the connection and is never a button.
+The preview on the dress-up screen never shows the real room, only its volume and mute to begin with: its sound is made up (`sampleLevel`), and its plug can be pulled (`ChannelGeometry.plugReach`), which draws it as a lost room and says "Just a preview". Nothing done to the preview may reach a stream. On the monitor the cable shows the connection, and its plug is a quick way to remove the room (`ChannelGeometry.unplug`, `RoomActions.onRemove`): it always asks first, as a tap in the dark can land there. Once confirmed the room is in `LiveDeskActions.leaving`: the plug comes out, the channel fades (`LiveDesk`), and a timer, not the end of the animation, removes it, as no frame is drawn with the screen off. With reduced motion it goes at once. The Plain look has no plug and removes from the menu, with the same fade.
 
 ### Order of the rooms
 

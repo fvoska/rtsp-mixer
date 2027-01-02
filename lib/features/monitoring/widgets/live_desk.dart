@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../toy/models/channel_contract.dart' show ChannelForm;
 import '../../toy/models/monitor_layout.dart';
 import '../helpers/session_status.dart';
 import '../models/player_state.dart';
@@ -26,12 +28,17 @@ class LiveDesk extends StatefulWidget {
     required this.cameras,
     required this.status,
     required this.pictures,
+    this.leaving = const {},
+    this.leaveTime = fade,
     required this.tile,
     required this.channel,
     this.onReorder,
     this.over,
     this.spacing = DeskSpacing.apart,
   });
+
+  /// How long a room takes to fade away, at the end of [leaveTime].
+  static const fade = Duration(milliseconds: 260);
 
   /// Everything, header included.
   final Size size;
@@ -42,6 +49,11 @@ class LiveDesk extends StatefulWidget {
 
   /// Ids of the cameras whose picture is on.
   final Set<String> pictures;
+
+  /// Ids of rooms that are about to be removed. They fade away within
+  /// [leaveTime] and cannot be used any more.
+  final Set<String> leaving;
+  final Duration leaveTime;
 
   /// Builds one screen of the wall. [named] is false right above the room's
   /// own channel; [more] is the wording of the key that brings the others.
@@ -84,6 +96,13 @@ class _LiveDeskState extends State<LiveDesk> {
   Offset _hold = Offset.zero;
   Timer? _rest;
 
+  /// The others are closing the gap of a room that left.
+  Timer? _closing;
+
+  /// Of the last build, to tell which rooms have left since.
+  Set<String> _left = const {};
+  Map<String, bool> _stood = const {};
+
   /// Of the last build, in the order on screen.
   List<RoomSpot> _spots = const [];
 
@@ -97,11 +116,22 @@ class _LiveDeskState extends State<LiveDesk> {
       _lifted = null;
       _order = null;
     }
+    // The set belongs to the look and has changed already, so the one of the
+    // last build counts.
+    final gone = _left.any((id) =>
+        !widget.cameras.any((c) => c.cameraId == id));
+    if (gone && widget.cameras.isNotEmpty) {
+      _closing?.cancel();
+      _closing = Timer(_glide, () {
+        if (mounted) setState(() => _closing = null);
+      });
+    }
   }
 
   @override
   void dispose() {
     _rest?.cancel();
+    _closing?.cancel();
     _scroll.dispose();
     super.dispose();
   }
@@ -119,6 +149,9 @@ class _LiveDeskState extends State<LiveDesk> {
 
     return all..sort((a, b) => rank(a).compareTo(rank(b)));
   }
+
+  static bool _stands(ChannelForm form) =>
+      form == ChannelForm.strip || form == ChannelForm.radio;
 
   Offset? _onDesk(Offset global) {
     final box = _deskKey.currentContext?.findRenderObject();
@@ -202,9 +235,16 @@ class _LiveDeskState extends State<LiveDesk> {
       spacing: widget.spacing,
     ).withRooms(shown);
     _spots = layout.rooms;
-    // Things only glide while somebody rearranges them. After turning the
-    // phone or adding a room everything is in its place at once.
-    final glide = _order == null || MediaQuery.disableAnimationsOf(context)
+    _left = {...widget.leaving};
+    final stood = _stood;
+    _stood = {
+      for (final spot in layout.rooms) _idAt(spot.room): _stands(spot.form),
+    };
+    // Things only glide while somebody rearranges them or a room has left.
+    // After turning the phone or adding a room everything is in its place at
+    // once.
+    final resting = _order == null && _closing == null;
+    final glide = resting || MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
         : _glide;
     final movable = widget.onReorder != null && cameras.length > 1;
@@ -214,6 +254,12 @@ class _LiveDeskState extends State<LiveDesk> {
         : null;
     ValueKey<String> key(String what, int room) =>
         ValueKey('$what-${_idAt(room)}');
+
+    Widget leaves(int room, Widget child) => _Leaving(
+          leaving: widget.leaving.contains(_idAt(room)),
+          time: widget.leaveTime,
+          child: child,
+        );
 
     Widget place(Key key, Rect rect, Widget child, {bool held = false}) =>
         AnimatedPositioned.fromRect(
@@ -231,14 +277,18 @@ class _LiveDeskState extends State<LiveDesk> {
         // layout around it changes.
         key('room', spot.room),
         held ? (_finger - _hold) & spot.rect.size : spot.rect,
-        held: held,
+        // One that stands up after lying down would be neither on the way.
+        held: held || stood[id] != null && stood[id] != _stands(spot.form),
         AnimatedScale(
           scale: held ? 1.04 : 1,
           duration: glide,
-          child: widget.channel(
-              spot,
-              movable ? (body) => _handle(id, body) : null,
-              _order == null ? layout : null),
+          child: leaves(
+            spot.room,
+            widget.channel(
+                spot,
+                movable ? (body) => _handle(id, body) : null,
+                resting ? layout : null),
+          ),
         ),
       );
     }
@@ -255,8 +305,11 @@ class _LiveDeskState extends State<LiveDesk> {
           place(
             key('wall', spot.room),
             spot.rect.translate(0, headerHeight),
-            tile(spot,
-                named: true, more: layout.wall.length == 1 ? more : null),
+            leaves(
+              spot.room,
+              tile(spot,
+                  named: true, more: layout.wall.length == 1 ? more : null),
+            ),
           ),
         // Above the wall, below the header: that is where the cables go.
         Positioned.fromRect(
@@ -277,7 +330,7 @@ class _LiveDeskState extends State<LiveDesk> {
                   for (final spot in layout.rooms)
                     if (spot.picture case final picture?)
                       place(key('stand', spot.room), picture.rect,
-                          tile(picture, named: false)),
+                          leaves(spot.room, tile(picture, named: false))),
                   for (final spot in layout.rooms)
                     if (_idAt(spot.room) != _lifted) channel(spot),
                   // On top of all the others.
@@ -288,7 +341,7 @@ class _LiveDeskState extends State<LiveDesk> {
             ),
           ),
         ),
-        if (widget.over case final over? when _order == null)
+        if (widget.over case final over? when resting)
           Positioned.fill(
             key: const ValueKey('over'),
             top: headerHeight,
@@ -303,6 +356,48 @@ class _LiveDeskState extends State<LiveDesk> {
           child: header,
         ),
       ],
+    );
+  }
+}
+
+/// Fades [child] away at the end of [time] once it is [leaving]. Until then it
+/// changes nothing.
+class _Leaving extends StatelessWidget {
+  const _Leaving({
+    required this.leaving,
+    required this.time,
+    required this.child,
+  });
+
+  final bool leaving;
+  final Duration time;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final wait = 1 -
+        LiveDesk.fade.inMicroseconds / math.max(1, time.inMicroseconds);
+    return IgnorePointer(
+      ignoring: leaving,
+      child: ExcludeFocus(
+        excluding: leaving,
+        child: ExcludeSemantics(
+          excluding: leaving,
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(end: leaving ? 1 : 0),
+            duration: leaving ? time : Duration.zero,
+            curve: Interval(wait.clamp(0.0, 1.0), 1, curve: Curves.easeIn),
+            builder: (_, gone, child) => Opacity(
+              opacity: 1 - gone,
+              child: Transform.translate(
+                offset: Offset(0, 24 * gone),
+                child: Transform.scale(scale: 1 - 0.12 * gone, child: child),
+              ),
+            ),
+            child: child,
+          ),
+        ),
+      ),
     );
   }
 }

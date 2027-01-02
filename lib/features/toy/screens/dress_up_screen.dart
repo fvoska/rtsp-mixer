@@ -23,6 +23,7 @@ import '../widgets/dress_icons.dart';
 import '../widgets/dress_option.dart';
 import '../widgets/color_sheet.dart';
 import '../widgets/emoji_sheet.dart';
+import '../widgets/plug_button.dart';
 import '../widgets/sticker_picture_view.dart';
 import 'picture_editor_screen.dart';
 import 'sticker_place_screen.dart';
@@ -512,7 +513,7 @@ class _DressUpScreenState extends ConsumerState<DressUpScreen> {
               // Over the speaker where it has to grow: that is no key.
               rect: Rect.fromLTWH(reach.left, reach.top,
                   math.max(thumb, reach.width), math.max(thumb, reach.height)),
-              child: _PlugButton(
+              child: PlugButton(
                 label: _plugged ? 'Unplug $name' : 'Plug in $name',
                 onTap: () => setState(() => _plugged = !_plugged),
               ),
@@ -834,53 +835,6 @@ class _SampleClockState extends State<_SampleClock>
 
   @override
   Widget build(BuildContext context) => widget.builder(context, _sample);
-}
-
-/// Lies unseen over the plug and its cable.
-class _PlugButton extends StatefulWidget {
-  const _PlugButton({required this.label, required this.onTap});
-
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  State<_PlugButton> createState() => _PlugButtonState();
-}
-
-class _PlugButtonState extends State<_PlugButton> {
-  bool _focused = false;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-        container: true,
-        button: true,
-        label: widget.label,
-        child: FocusableActionDetector(
-          mouseCursor: SystemMouseCursors.click,
-          onShowFocusHighlight: (on) => setState(() => _focused = on),
-          actions: {
-            ActivateIntent: CallbackAction<ActivateIntent>(
-              onInvoke: (_) {
-                widget.onTap();
-                return null;
-              },
-            ),
-          },
-          child: GestureDetector(
-            key: const ValueKey('plug face'),
-            behavior: HitTestBehavior.opaque,
-            onTap: widget.onTap,
-            child: _focused
-                ? DecoratedBox(
-                    decoration: BoxDecoration(
-                      border: Border.all(color: context.toy.ink, width: 3),
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                  )
-                : null,
-          ),
-        ),
-      );
 }
 
 /// Admits that the preview is not the room: neither the sound it shows nor the

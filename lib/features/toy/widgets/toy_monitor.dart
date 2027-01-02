@@ -39,6 +39,10 @@ class _ToyMonitorState extends ConsumerState<ToyMonitor> with LiveDeskActions {
   @override
   LiveDeskProps get props => widget.props;
 
+  /// Time to pull the plug before the channel goes.
+  @override
+  Duration get leaveTime => const Duration(milliseconds: 500);
+
   @override
   Route<void> pictureRoute(
     String cameraId, {
@@ -104,8 +108,11 @@ class _ToyMonitorState extends ConsumerState<ToyMonitor> with LiveDeskActions {
             for (final (i, c) in cameras.indexed)
               if (pictures.contains(c.cameraId)) i,
           },
-          // A room that is gone has its cable hanging loose.
-          wired: (room) => ChannelMotion.isPlugged(rooms[room].mood),
+          // A room that is gone has its cable hanging loose, and one that is
+          // being removed has just been unplugged.
+          wired: (room) =>
+              ChannelMotion.isPlugged(rooms[room].mood) &&
+              !leaving.contains(rooms[room].id),
         );
 
     ToyChannel channel(
@@ -120,6 +127,7 @@ class _ToyMonitorState extends ConsumerState<ToyMonitor> with LiveDeskActions {
           levelThreshold: threshold,
           batterySaver: saver,
           pictureOn: pictures.contains(rooms[spot.room].id),
+          unplugged: leaving.contains(rooms[spot.room].id),
           actions: actionsFor(rooms[spot.room].camera),
         );
 
@@ -146,6 +154,8 @@ class _ToyMonitorState extends ConsumerState<ToyMonitor> with LiveDeskActions {
         cameras: cameras,
         status: props.status,
         pictures: pictures,
+        leaving: leaving,
+        leaveTime: leaveTime,
         tile: tile,
         channel: channel,
         over: (layout, scroll) => CustomPaint(

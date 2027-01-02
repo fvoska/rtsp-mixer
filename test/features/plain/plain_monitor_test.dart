@@ -723,4 +723,25 @@ void main() {
     expect(order(), ['c1', 'c0']);
     expect(audio.calls, isEmpty);
   });
+
+  testWidgets('a removed room fades away, and the others close the gap',
+      (tester) async {
+    final audio = await _pump(tester, _rooms(3));
+    _actions(tester, 0).onRemove();
+    await _settle(tester);
+    await tester.tap(find.text('Remove'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(audio.calls, isEmpty);
+    final fading = tester.widget<Opacity>(
+        find.ancestor(of: _channel(0), matching: find.byType(Opacity)).first);
+    expect(fading.opacity, inExclusiveRange(0, 1));
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 40));
+      expect(tester.takeException(), isNull);
+    }
+    expect(audio.calls, ['remove c0']);
+    expect(_channel(0), findsNothing);
+    expect(tester.getTopLeft(_channel(1)).dx, 0);
+  });
 }

@@ -98,14 +98,17 @@ class ChannelMotion extends ChangeNotifier {
           vsync: vsync,
           duration: _hushTime,
           value: 1,
-        ) {
+        ),
+        _pull = AnimationController(vsync: vsync, duration: _pullTime) {
     _plug.addListener(notifyListeners);
+    _pull.addListener(notifyListeners);
     _hush.addListener(notifyListeners);
   }
 
   static const _plugTime = Duration(milliseconds: 350);
   static const _rippleTime = Duration(milliseconds: 900);
   static const _hushTime = Duration(milliseconds: 460);
+  static const _pullTime = Duration(milliseconds: 260);
 
   /// Parts that swing or jump get 10 frames a second, the breathing light 5.
   static const swinging = Duration(milliseconds: 100);
@@ -113,6 +116,7 @@ class ChannelMotion extends ChangeNotifier {
 
   final AnimationController _plug;
   final AnimationController _hush;
+  final AnimationController _pull;
   Duration? _every;
   Duration _elapsed = Duration.zero;
   bool? _wasPlugged;
@@ -129,14 +133,23 @@ class ChannelMotion extends ChangeNotifier {
 
   /// Follows the room. [still] draws every change in its final state; [idle]
   /// allows motion without a cause; [speaker] says whether there is a speaker
-  /// to breathe or dangle. The first call never plays an entrance.
+  /// to breathe or dangle; [unplugged] pulls the plug for good. The first call
+  /// never plays an entrance.
   void follow(
     ChannelMood mood, {
     required bool still,
     required bool idle,
     required bool speaker,
+    bool unplugged = false,
   }) {
     final plugged = isPlugged(mood);
+    if (!unplugged) {
+      if (_pull.value != 0) _pull.value = 0;
+    } else if (still) {
+      if (_pull.value != 1) _pull.value = 1;
+    } else if (_pull.value == 0 && !_pull.isAnimating) {
+      _pull.forward();
+    }
     if (still) {
       if (_plug.value != 1) _plug.value = 1;
       if (_hush.value != 1) _hush.value = 1;
@@ -177,12 +190,17 @@ class ChannelMotion extends ChangeNotifier {
 
   double _phase(int period) => (_elapsed.inMilliseconds % period) / period;
 
-  /// The plug dropping into its socket, along the cable.
-  double get plugDrop => _play(
-        [(0, _pose(dy: -34)), (0.7, _pose(dy: 4)), (1, _pose())],
+  /// The plug dropping into its socket, along the cable, or being pulled out.
+  double get plugDrop =>
+      _play(
+        [(0, _pose(dy: -_out)), (0.7, _pose(dy: 4)), (1, _pose())],
         ((_plug.value * 1250) / 500).clamp(0.0, 1.0),
         const Cubic(.3, 1.4, .5, 1),
-      ).dy;
+      ).dy -
+      // It sticks a little before it gives.
+      _out * Curves.easeInCubic.transform(_pull.value);
+
+  static const _out = 34.0;
 
   /// The ring running outwards once sound is back, or null.
   ({double scale, double opacity})? get ripple {
@@ -270,6 +288,7 @@ class ChannelMotion extends ChangeNotifier {
     _IdleClock.run(this, null);
     _plug.dispose();
     _hush.dispose();
+    _pull.dispose();
     super.dispose();
   }
 }

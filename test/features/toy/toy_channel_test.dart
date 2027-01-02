@@ -630,6 +630,32 @@ void main() {
       handle.dispose();
     });
 
+    for (final form in ChannelForm.values) {
+      testWidgets('${form.name}: pulling the plug asks to remove the room',
+          (tester) async {
+        final desk = _Desk(_cam());
+        await _pump(tester, desk, form: form);
+        await tester.tapAt(_at(tester, _geometry(tester).plug));
+        await tester.pump();
+        expect(desk.calls, ['remove']);
+        expect(desk.volumes, isEmpty);
+      });
+    }
+
+    testWidgets('a loose plug does the same, and is read out', (tester) async {
+      final desk = _Desk(_cam(status: CameraConnectionStatus.error));
+      await _pump(tester, desk);
+      await tester.tap(find.bySemanticsLabel('Unplug Nursery to remove it'));
+      expect(desk.calls, ['remove']);
+    });
+
+    testWidgets('a channel to look at keeps its plug', (tester) async {
+      final desk = _Desk(_cam());
+      await _pump(tester, desk, showMenu: false);
+      await tester.tapAt(_at(tester, _geometry(tester).plug));
+      expect(desk.calls, isEmpty);
+    });
+
     testWidgets('the menu shields the fader under it', (tester) async {
       final handle = tester.ensureSemantics();
       final desk = _Desk(_cam(volume: 50));
